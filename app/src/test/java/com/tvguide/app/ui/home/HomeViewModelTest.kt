@@ -240,6 +240,25 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `tv top list ranks by popularity first then rating and leaves out ended shows`() = runTest {
+        val hit = title("p1", "Hit", popularity = 99, rating = 5.0)
+        val solid = title("p2", "Solid", popularity = 60, rating = 9.0)
+        val ended = title("p3", "Over", popularity = 100, rating = 9.9, isEnded = true)
+        val viewModel = start(defaultScanner { _, _ -> fresh(listOf(solid, ended, hit)) })
+        assertEquals(listOf("Hit", "Solid"), names(viewModel.state().top))
+        assertEquals(listOf("Hit", "Solid"), names(viewModel.state().hero.map { it.title }))
+    }
+
+    @Test
+    fun `ended shows are not suggested either`() = runTest {
+        favourite(severance)
+        val ended = title("p3", "Over", genres = listOf("Drama"), isEnded = true)
+        val running = title("p4", "Going", genres = listOf("Drama"))
+        val viewModel = start(defaultScanner { _, _ -> fresh(listOf(ended, running, severance)) })
+        assertEquals(listOf("Going"), names(viewModel.state().suggested.map { it.title }))
+    }
+
+    @Test
     fun `movie top list keeps the source order`() = runTest {
         val viewModel = start(preferences = FakeUserPreferencesStore(UserPreferences(kind = TitleKind.MOVIE)))
         assertEquals(listOf("Coraline", "Weapons", "Past Lives"), names(viewModel.state().top))

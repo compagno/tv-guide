@@ -10,6 +10,7 @@ import com.tvguide.app.data.remote.asTextList
 import com.tvguide.app.data.remote.leadingYear
 import com.tvguide.app.data.remote.serviceFromChannelName
 import com.tvguide.app.data.remote.toHttps
+import com.tvguide.app.domain.TopRanking
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.Title
@@ -53,6 +54,9 @@ object TvMazeParser {
             imageUrl = show["image"].asObject()?.get("medium").asText()?.toHttps(),
             year = show["premiered"].asText().leadingYear(),
             rating = show["rating"].asObject()?.get("average").asDouble(),
+            popularity = show["weight"].asInt(),
+            premiered = show["premiered"].asText()?.takeIf { it.leadingYear() != null },
+            isEnded = show["status"].asText().equals("Ended", ignoreCase = true),
         )
     }
 
@@ -73,8 +77,8 @@ object TvMazeParser {
 }
 
 /**
- * Fetches [ScanRequest.TvService] requests from TVmaze: only shows of that service, best rated first,
- * no duplicates. Any other request type is a programming error.
+ * Fetches [ScanRequest.TvService] requests from TVmaze: only shows of that service that have not ended,
+ * in [TopRanking] order (popularity, rating, newest), no duplicates. Any other request type is a programming error.
  * Parsed pages are remembered while the app runs so six service requests read each page only once.
  */
 class TvMazeCatalogSource(private val api: TvMazeApi) : CatalogSource {
@@ -83,7 +87,7 @@ class TvMazeCatalogSource(private val api: TvMazeApi) : CatalogSource {
     override suspend fun fetch(request: ScanRequest): List<Title> {
         require(request is ScanRequest.TvService) { "TVmaze can only fetch TV requests, got $request" }
         val matching = allPages().filter { it.service == request.service }
-        return matching.distinctBy { it.id }.sortedWith(compareByDescending<Title> { it.rating != null }.thenByDescending { it.rating })
+        return TopRanking.rank(matching.distinctBy { it.id })
     }
 
     private suspend fun allPages(): List<Title> = buildList {

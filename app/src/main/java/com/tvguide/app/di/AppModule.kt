@@ -9,6 +9,7 @@ import com.tvguide.app.data.local.DataStoreNotifiedEpisodes
 import com.tvguide.app.data.local.DataStoreUserPreferencesStore
 import com.tvguide.app.data.local.UserPreferencesStore
 import com.tvguide.app.data.local.db.AppDatabase
+import com.tvguide.app.data.local.db.MIGRATION_1_2
 import com.tvguide.app.data.local.db.RoomFavouritesStore
 import com.tvguide.app.data.local.db.RoomScanLog
 import com.tvguide.app.data.local.db.RoomTitleCache
@@ -25,6 +26,7 @@ import com.tvguide.app.data.system.AndroidNetworkStatus
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.favourites.FavouritesRepository
 import com.tvguide.app.domain.notify.NewEpisodeChecker
+import com.tvguide.app.domain.notify.NewEpisodeJob
 import com.tvguide.app.domain.notify.NotifiedEpisodes
 import com.tvguide.app.domain.scan.CatalogSource
 import com.tvguide.app.domain.scan.NetworkStatus
@@ -65,7 +67,9 @@ object AppModule {
 
     @Provides @Singleton
     fun database(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "tv_guide.db").build()
+        Room.databaseBuilder(context, AppDatabase::class.java, "tv_guide.db")
+            .addMigrations(MIGRATION_1_2)
+            .build()
 
     @Provides @Singleton
     fun favourites(db: AppDatabase, clock: Clock): FavouritesRepository =
@@ -103,10 +107,11 @@ object AppModule {
         ScanTitles(source, RoomTitleCache(db.cachedTitleDao()), RoomScanLog(db.scanLogDao()), network, clock)
 
     @Provides
-    fun newEpisodeChecker(
+    fun newEpisodeJob(
         favourites: FavouritesRepository,
         episodes: EpisodeSource,
         notified: NotifiedEpisodes,
+        network: NetworkStatus,
         clock: Clock,
-    ) = NewEpisodeChecker(favourites, episodes, notified, clock)
+    ) = NewEpisodeJob(NewEpisodeChecker(favourites, episodes, notified, clock), network)
 }

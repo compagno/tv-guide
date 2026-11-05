@@ -22,7 +22,7 @@ import com.tvguide.app.MainActivity
 import com.tvguide.app.R
 import com.tvguide.app.domain.episodes.EpisodeInfoFormatter
 import com.tvguide.app.domain.notify.NewEpisodeAlert
-import com.tvguide.app.domain.notify.NewEpisodeChecker
+import com.tvguide.app.domain.notify.NewEpisodeJob
 import dagger.assisted.Assisted
 import kotlinx.coroutines.CancellationException
 import dagger.assisted.AssistedInject
@@ -36,20 +36,20 @@ import java.util.concurrent.TimeUnit
 class NewEpisodeWorker @AssistedInject constructor(
     @Assisted private val context: Context,
     @Assisted params: WorkerParameters,
-    private val checker: NewEpisodeChecker,
+    private val job: NewEpisodeJob,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val alerts = try {
-            checker.findNewAlerts()
+        return try {
+            // Not on Wi-Fi: the job does nothing and we report success (no retry; the next daily run tries again).
+            // Only alerts that were really shown are remembered; without permission they stay pending.
+            job.run { alert -> NewEpisodeNotifier.show(context, alert) }
+            Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled // WorkManager stopped us: do not turn that into a retry
         } catch (problem: Exception) {
-            return Result.retry()
+            Result.retry()
         }
-        // Only alerts that were really shown are remembered; without permission they stay pending.
-        alerts.forEach { if (NewEpisodeNotifier.show(context, it)) checker.markNotified(it) }
-        return Result.success()
     }
 }
 
@@ -93,7 +93,7 @@ object NewEpisodeScheduler {
     private const val WORK_NAME = "new_episode_check"
 
     fun schedule(context: Context) {
-        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
+        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build() // only a hint; the job re-checks strict Wi-Fi itself
         val request = PeriodicWorkRequestBuilder<NewEpisodeWorker>(1, TimeUnit.DAYS).setConstraints(constraints).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
     }

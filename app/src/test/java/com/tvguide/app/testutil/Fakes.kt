@@ -45,7 +45,10 @@ fun title(
     rating: Double? = null,
     year: Int? = null,
     imageUrl: String? = null,
-) = Title(id, kind, name, service, genres, imageUrl, year, rating)
+    popularity: Int? = null,
+    premiered: String? = null,
+    isEnded: Boolean = false,
+) = Title(id, kind, name, service, genres, imageUrl, year, rating, popularity, premiered, isEnded)
 
 /** A clock tests can move forward. */
 class MutableClock(private var now: Instant) : Clock() {

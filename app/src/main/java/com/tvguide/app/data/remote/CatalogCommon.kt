@@ -19,7 +19,7 @@ class CatalogParseException(message: String, cause: Throwable? = null) : Excepti
 fun serviceFromChannelName(name: String?): Service? = when (name?.trim()?.lowercase()) {
     "netflix" -> Service.NETFLIX
     "hbo", "hbo max", "max" -> Service.HBO
-    "apple tv+", "apple tv plus" -> Service.APPLE_TV_PLUS
+    "apple tv+", "apple tv", "apple tv plus" -> Service.APPLE_TV_PLUS
     "prime video", "amazon prime video" -> Service.PRIME_VIDEO
     "disney+", "disney plus" -> Service.DISNEY_PLUS
     "hulu" -> Service.HULU

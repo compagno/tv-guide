@@ -1,5 +1,6 @@
 package com.tvguide.app.data.local.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.tvguide.app.domain.model.Service
@@ -19,6 +20,9 @@ data class CachedTitleEntity(
     val imageUrl: String?,
     val year: Int?,
     val rating: Double?,
+    val popularity: Int?,
+    val premiered: String?,
+    @ColumnInfo(defaultValue = "0") val isEnded: Boolean,
 )
 
 /** A favourite: a full snapshot of the title (it must survive the scan cache changing) plus when it was added. */
@@ -32,6 +36,9 @@ data class FavouriteTitleEntity(
     val imageUrl: String?,
     val year: Int?,
     val rating: Double?,
+    val popularity: Int?,
+    val premiered: String?,
+    @ColumnInfo(defaultValue = "0") val isEnded: Boolean,
     val addedAtMillis: Long,
 )
 
@@ -59,21 +66,25 @@ private fun kindFromName(name: String): TitleKind = TitleKind.entries.firstOrNul
 internal fun Title.toCachedEntity(position: Int) = CachedTitleEntity(
     id = id, kind = kind.name, position = position, name = name, service = service?.name,
     genres = genres.joinGenres(), imageUrl = imageUrl, year = year, rating = rating,
+    popularity = popularity, premiered = premiered, isEnded = isEnded,
 )
 
 internal fun CachedTitleEntity.toTitle() = Title(
     id = id, kind = kindFromName(kind), name = name, service = serviceFromName(service),
     genres = genres.splitGenres(), imageUrl = imageUrl, year = year, rating = rating,
+    popularity = popularity, premiered = premiered, isEnded = isEnded,
 )
 
 internal fun Title.toFavouriteEntity(addedAtMillis: Long) = FavouriteTitleEntity(
     id = id, kind = kind.name, name = name, service = service?.name, genres = genres.joinGenres(),
-    imageUrl = imageUrl, year = year, rating = rating, addedAtMillis = addedAtMillis,
+    imageUrl = imageUrl, year = year, rating = rating, popularity = popularity, premiered = premiered,
+    isEnded = isEnded, addedAtMillis = addedAtMillis,
 )
 
 internal fun FavouriteTitleEntity.toTitle() = Title(
     id = id, kind = kindFromName(kind), name = name, service = serviceFromName(service),
     genres = genres.splitGenres(), imageUrl = imageUrl, year = year, rating = rating,
+    popularity = popularity, premiered = premiered, isEnded = isEnded,
 )
 
 /** Text form of a [ScanRequest] used as database key. */

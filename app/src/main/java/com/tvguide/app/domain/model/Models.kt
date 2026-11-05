@@ -29,6 +29,12 @@ data class Title(
     val imageUrl: String?,
     val year: Int?,
     val rating: Double?,
+    /** TVmaze popularity "weight" (0-100); null for movies and when unknown. */
+    val popularity: Int? = null,
+    /** First air date as ISO text ("2024-03-20"); ISO dates sort correctly as plain text. */
+    val premiered: String? = null,
+    /** True for shows that have ended (they are not part of "Top"). */
+    val isEnded: Boolean = false,
 )
 
 /** One episode of a show. [airdate] is null when the date is not known yet. */

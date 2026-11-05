@@ -7,6 +7,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** Saved scan results. */
@@ -55,11 +57,25 @@ interface FavouriteDao {
 /** The app's local database. */
 @Database(
     entities = [CachedTitleEntity::class, FavouriteTitleEntity::class, ScanLogEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun cachedTitleDao(): CachedTitleDao
     abstract fun scanLogDao(): ScanLogDao
     abstract fun favouriteDao(): FavouriteDao
+}
+
+/**
+ * Version 1 -> 2: titles get popularity, premiere date and an ended flag.
+ * Only columns are added, so favourites and the cache keep all their data.
+ */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        for (table in listOf("cached_titles", "favourites")) {
+            db.execSQL("ALTER TABLE $table ADD COLUMN popularity INTEGER")
+            db.execSQL("ALTER TABLE $table ADD COLUMN premiered TEXT")
+            db.execSQL("ALTER TABLE $table ADD COLUMN isEnded INTEGER NOT NULL DEFAULT 0")
+        }
+    }
 }

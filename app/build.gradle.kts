@@ -40,6 +40,10 @@ android {
         // Robolectric (Room tests) needs the merged resources and manifest.
         unitTests.isIncludeAndroidResources = true
     }
+    sourceSets {
+        // Room migration tests read the exported schema JSON files (debug builds only, not shipped in release).
+        getByName("debug").assets.srcDir("$projectDir/schemas")
+    }
 }
 
 ksp {
@@ -88,4 +92,5 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.room.testing)
 }

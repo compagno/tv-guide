@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tvguide.app.data.local.UserPreferences
 import com.tvguide.app.data.local.UserPreferencesStore
+import com.tvguide.app.domain.TopRanking
 import com.tvguide.app.domain.episodes.EpisodeInfoResolver
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.favourites.FavouriteChange
@@ -151,7 +152,9 @@ class HomeViewModel @Inject constructor(
         val filters = inputs.prefs.filters.forKind(kind)
         val catalog = if (inputs.scan.kind == kind) inputs.scan.titles.filter { it.kind == kind } else emptyList()
 
-        val top = sortedForTop(kind, catalog.filter { filters.matches(it) })
+        // TV: only shows that have not ended. Movies: everything, in the order Cinemeta gave.
+        val relevant = if (kind == TitleKind.TV) catalog.filter(TopRanking::isRelevant) else catalog
+        val top = sortedForTop(kind, relevant.filter { filters.matches(it) })
         val favouriteItems = episodeInfoFor(inputs.favourites).map { (title, info) -> FavouriteItem(title, info) }
         val newEpisodes: Map<String, EpisodeRef> = favouriteItems
             .mapNotNull { item -> item.episodeInfo.newEpisode?.let { item.title.id to it } }
@@ -167,7 +170,7 @@ class HomeViewModel @Inject constructor(
             savedDataReason = inputs.scan.reason,
             hero = HeroSelector.select(top, inputs.favourites, newEpisodes, filters),
             favourites = favouriteItems,
-            suggested = SuggestionEngine.suggest(catalog, inputs.favourites, filters),
+            suggested = SuggestionEngine.suggest(relevant, inputs.favourites, filters),
             top = top,
             searchResults = if (query.isEmpty()) null else top.filter { it.name.contains(query, ignoreCase = true) },
             showUpToDate = inputs.upToDate,
@@ -175,10 +178,9 @@ class HomeViewModel @Inject constructor(
         )
     }
 
-    /** TV: best rated first. Movies: keep Cinemeta's popularity order (its ratings are not comparable). */
+    /** TV: [TopRanking] order. Movies: keep the popularity order Cinemeta gave (its ratings are not comparable). */
     private fun sortedForTop(kind: TitleKind, titles: List<Title>): List<Title> =
-        if (kind == TitleKind.TV) titles.sortedWith(compareByDescending<Title> { it.rating != null }.thenByDescending { it.rating })
-        else titles
+        if (kind == TitleKind.TV) titles.sortedWith(TopRanking.comparator) else titles
 
     /** Looks up episode info for each favourite; a failed lookup only affects that favourite. */
     private suspend fun episodeInfoFor(titles: List<Title>): List<Pair<Title, EpisodeInfo>> = coroutineScope {

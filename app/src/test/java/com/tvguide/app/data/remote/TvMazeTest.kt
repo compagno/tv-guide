@@ -25,12 +25,14 @@ private fun show(
     network: String? = null,
     webChannel: String? = null,
     rating: String = "8.9",
+    status: String = "Running",
+    weight: Int = 98,
     premiered: String = "\"2011-04-17\"",
     image: String = """{"medium":"https://static.tvmaze.com/uploads/images/medium_portrait/498/1245274.jpg","original":"x"}""",
 ) = """
     {"id":$id,"url":"https://www.tvmaze.com/shows/$id","name":"$name","type":"Scripted","language":"English",
-     "genres":["Drama","Fantasy"],"status":"Ended","premiered":$premiered,
-     "rating":{"average":$rating},"weight":98,
+     "genres":["Drama","Fantasy"],"status":"$status","premiered":$premiered,
+     "rating":{"average":$rating},"weight":$weight,
      "network":${network?.let { """{"id":8,"name":"$it","country":{"name":"United States"}}""" } ?: "null"},
      "webChannel":${webChannel?.let { """{"id":1,"name":"$it"}""" } ?: "null"},
      "image":$image,"summary":"<p>Text</p>","_links":{}}
@@ -50,11 +52,30 @@ class TvMazeParserTest {
                     genres = listOf("Drama", "Fantasy"),
                     rating = 8.9,
                     year = 2011,
+                    popularity = 98,
+                    premiered = "2011-04-17",
                     imageUrl = "https://static.tvmaze.com/uploads/images/medium_portrait/498/1245274.jpg",
                 ),
             ),
             titles,
         )
+    }
+
+    @Test
+    fun `status Ended marks the show as ended and other statuses do not`() {
+        val ended = TvMazeParser.parseShows("[${show(1, "A", status = "Ended")}]").single()
+        val running = TvMazeParser.parseShows("[${show(2, "B", status = "Running")}]").single()
+        val tbd = TvMazeParser.parseShows("[${show(3, "C", status = "To Be Determined")}]").single()
+        assertTrue(ended.isEnded)
+        assertEquals(listOf(false, false), listOf(running.isEnded, tbd.isEnded))
+    }
+
+    @Test
+    fun `popularity is read from weight and missing weight gives null`() {
+        val withWeight = TvMazeParser.parseShows("[${show(1, "A", weight = 42)}]").single()
+        val noWeight = TvMazeParser.parseShows("""[{"id":2,"name":"B","status":"Running"}]""").single()
+        assertEquals(42, withWeight.popularity)
+        assertNull(noWeight.popularity)
     }
 
     @Test
@@ -164,6 +185,8 @@ class ServiceFromChannelNameTest {
             "HBO Max" to Service.HBO,
             "Max" to Service.HBO,
             "Apple TV+" to Service.APPLE_TV_PLUS,
+            "Apple TV" to Service.APPLE_TV_PLUS, // the name TVmaze really uses
+            "Apple TV plus" to Service.APPLE_TV_PLUS,
             "Prime Video" to Service.PRIME_VIDEO,
             "Amazon Prime Video" to Service.PRIME_VIDEO,
             "Disney+" to Service.DISNEY_PLUS,
@@ -179,7 +202,7 @@ class ServiceFromChannelNameTest {
 
     @Test
     fun `unrelated or lookalike names give null`() {
-        listOf("BBC One", "Cinemax", "", "   ").forEach {
+        listOf("BBC One", "Cinemax", "Hulu Japan", "Disney Channel", "Newsmax", "Amazon Freevee", "Apple Music", "", "   ").forEach {
             assertNull("'$it'", serviceFromChannelName(it))
         }
         assertNull(serviceFromChannelName(null))

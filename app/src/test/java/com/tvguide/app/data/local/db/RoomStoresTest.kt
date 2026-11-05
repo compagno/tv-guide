@@ -71,6 +71,18 @@ class RoomStoresTest {
     }
 
     @Test
+    fun `popularity premiere date and ended flag survive in the cache and in favourites`() = runBlocking {
+        val show = title("tv7", "Paradise", popularity = 100, premiered = "2025-01-26", isEnded = true, rating = 7.4)
+        val cache = RoomTitleCache(db.cachedTitleDao())
+        cache.replaceAll(TitleKind.TV, listOf(show))
+        assertEquals(listOf(show), cache.load(TitleKind.TV))
+
+        val favourites = RoomFavouritesStore(db.favouriteDao())
+        favourites.upsert(FavouriteEntry(show, Instant.EPOCH))
+        assertEquals(show, favourites.observeAll().first().single().title)
+    }
+
+    @Test
     fun `empty cache loads as empty list`() = runBlocking {
         assertTrue(RoomTitleCache(db.cachedTitleDao()).load(TitleKind.TV).isEmpty())
     }
