@@ -1,0 +1,103 @@
+package com.tvguide.app.data.local.db
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import com.tvguide.app.domain.model.Service
+import com.tvguide.app.domain.model.Title
+import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.domain.scan.ScanRequest
+
+/** A title saved by the scan, so the app has data offline. [position] keeps the scan's order. */
+@Entity(tableName = "cached_titles")
+data class CachedTitleEntity(
+    @PrimaryKey val id: String,
+    val kind: String,
+    val position: Int,
+    val name: String,
+    val service: String?,
+    val genres: String,
+    val imageUrl: String?,
+    val year: Int?,
+    val rating: Double?,
+    val popularity: Int?,
+    val premiered: String?,
+    @ColumnInfo(defaultValue = "0") val isEnded: Boolean,
+)
+
+/** A favourite: a full snapshot of the title (it must survive the scan cache changing) plus when it was added. */
+@Entity(tableName = "favourites")
+data class FavouriteTitleEntity(
+    @PrimaryKey val id: String,
+    val kind: String,
+    val name: String,
+    val service: String?,
+    val genres: String,
+    val imageUrl: String?,
+    val year: Int?,
+    val rating: Double?,
+    val popularity: Int?,
+    val premiered: String?,
+    @ColumnInfo(defaultValue = "0") val isEnded: Boolean,
+    val addedAtMillis: Long,
+)
+
+/** When one scan request was last fetched successfully. [requestKey] comes from [requestKey]. */
+@Entity(tableName = "scan_log", primaryKeys = ["kind", "requestKey"])
+data class ScanLogEntity(
+    val kind: String,
+    val requestKey: String,
+    val scannedAtMillis: Long,
+)
+
+// ---- conversions between database rows and domain objects ----------------------------------------
+
+/** Genres are stored in one text column; this separator cannot appear in a genre name. */
+private const val GENRE_SEPARATOR = "\u001F"
+
+internal fun List<String>.joinGenres(): String = joinToString(GENRE_SEPARATOR)
+
+internal fun String.splitGenres(): List<String> = if (isEmpty()) emptyList() else split(GENRE_SEPARATOR)
+
+private fun serviceFromName(name: String?): Service? = Service.entries.firstOrNull { it.name == name }
+
+private fun kindFromName(name: String): TitleKind = TitleKind.entries.firstOrNull { it.name == name } ?: TitleKind.TV
+
+internal fun Title.toCachedEntity(position: Int) = CachedTitleEntity(
+    id = id, kind = kind.name, position = position, name = name, service = service?.name,
+    genres = genres.joinGenres(), imageUrl = imageUrl, year = year, rating = rating,
+    popularity = popularity, premiered = premiered, isEnded = isEnded,
+)
+
+internal fun CachedTitleEntity.toTitle() = Title(
+    id = id, kind = kindFromName(kind), name = name, service = serviceFromName(service),
+    genres = genres.splitGenres(), imageUrl = imageUrl, year = year, rating = rating,
+    popularity = popularity, premiered = premiered, isEnded = isEnded,
+)
+
+internal fun Title.toFavouriteEntity(addedAtMillis: Long) = FavouriteTitleEntity(
+    id = id, kind = kind.name, name = name, service = service?.name, genres = genres.joinGenres(),
+    imageUrl = imageUrl, year = year, rating = rating, popularity = popularity, premiered = premiered,
+    isEnded = isEnded, addedAtMillis = addedAtMillis,
+)
+
+internal fun FavouriteTitleEntity.toTitle() = Title(
+    id = id, kind = kindFromName(kind), name = name, service = serviceFromName(service),
+    genres = genres.splitGenres(), imageUrl = imageUrl, year = year, rating = rating,
+    popularity = popularity, premiered = premiered, isEnded = isEnded,
+)
+
+/** Text form of a [ScanRequest] used as database key. */
+internal fun ScanRequest.requestKey(): String = when (this) {
+    is ScanRequest.TvService -> "tv:${service.name}"
+    is ScanRequest.MovieGenre -> "movie:genre:$genre"
+    ScanRequest.MovieTop -> "movie:top"
+}
+
+/** Reverse of [requestKey]; null for unknown text (e.g. a service removed in a later app version). */
+internal fun requestFromKey(key: String): ScanRequest? = when {
+    key == "movie:top" -> ScanRequest.MovieTop
+    key.startsWith("movie:genre:") -> ScanRequest.MovieGenre(key.removePrefix("movie:genre:"))
+    key.startsWith("tv:") -> serviceFromName(key.removePrefix("tv:"))?.let { ScanRequest.TvService(it) }
+    else -> null
+}

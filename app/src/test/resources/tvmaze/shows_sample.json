@@ -1,0 +1,1245 @@
+[
+ {
+  "id": 75138,
+  "url": "https://www.tvmaze.com/shows/75138/homicide",
+  "name": "Homicide",
+  "type": "Documentary",
+  "language": "English",
+  "genres": [
+   "Crime"
+  ],
+  "status": "Running",
+  "runtime": null,
+  "averageRuntime": 53,
+  "premiered": "2024-03-20",
+  "ended": null,
+  "officialSite": "https://www.netflix.com/title/81562383",
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": 7.2
+  },
+  "weight": 95,
+  "network": null,
+  "webChannel": {
+   "id": 1,
+   "name": "Netflix",
+   "country": null,
+   "officialSite": "https://www.netflix.com/"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 447029,
+   "imdb": "tt31556143"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/619/1548339.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/619/1548339.jpg"
+  },
+  "updated": 1774456168,
+  "_links": {}
+ },
+ {
+  "id": 82595,
+  "url": "https://www.tvmaze.com/shows/82595/everybodys-live-with-john-mulaney",
+  "name": "Everybody's Live with John Mulaney",
+  "type": "Variety",
+  "language": "English",
+  "genres": [
+   "Comedy"
+  ],
+  "status": "Running",
+  "runtime": null,
+  "averageRuntime": 60,
+  "premiered": "2025-03-12",
+  "ended": null,
+  "officialSite": "https://www.netflix.com/title/81912996",
+  "schedule": {
+   "time": "",
+   "days": [
+    "Wednesday"
+   ]
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 93,
+  "network": null,
+  "webChannel": {
+   "id": 1,
+   "name": "Netflix",
+   "country": null,
+   "officialSite": "https://www.netflix.com/"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 459842,
+   "imdb": "tt35630627"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/559/1398192.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/559/1398192.jpg"
+  },
+  "updated": 1748625312,
+  "_links": {}
+ },
+ {
+  "id": 77725,
+  "url": "https://www.tvmaze.com/shows/77725/agatha-christies-seven-dials",
+  "name": "Agatha Christie's Seven Dials",
+  "type": "Scripted",
+  "language": "English",
+  "genres": [
+   "Drama",
+   "Crime",
+   "Mystery"
+  ],
+  "status": "Ended",
+  "runtime": null,
+  "averageRuntime": 54,
+  "premiered": "2026-01-15",
+  "ended": "2026-01-15",
+  "officialSite": "https://www.netflix.com/title/81314952",
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": 6.7
+  },
+  "weight": 97,
+  "network": null,
+  "webChannel": {
+   "id": 1,
+   "name": "Netflix",
+   "country": null,
+   "officialSite": "https://www.netflix.com/"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 448466,
+   "imdb": "tt31974288"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/608/1521771.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/608/1521771.jpg"
+  },
+  "updated": 1768739606,
+  "_links": {}
+ },
+ {
+  "id": 82707,
+  "url": "https://www.tvmaze.com/shows/82707/neagley",
+  "name": "Neagley",
+  "type": "Scripted",
+  "language": "English",
+  "genres": [
+   "Drama",
+   "Action",
+   "Thriller"
+  ],
+  "status": "Running",
+  "runtime": null,
+  "averageRuntime": 49,
+  "premiered": "2026-09-16",
+  "ended": null,
+  "officialSite": "https://www.amazon.com/dp/B0GY916X2W/",
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": 7.6
+  },
+  "weight": 100,
+  "network": null,
+  "webChannel": {
+   "id": 3,
+   "name": "Prime Video",
+   "country": null,
+   "officialSite": "https://www.primevideo.com"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 455064,
+   "imdb": "tt33539520"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/641/1604422.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/641/1604422.jpg"
+  },
+  "updated": 1790894007,
+  "_links": {}
+ },
+ {
+  "id": 75046,
+  "url": "https://www.tvmaze.com/shows/75046/friends-in-low-places",
+  "name": "Friends in Low Places",
+  "type": "Documentary",
+  "language": "English",
+  "genres": [
+   "Music"
+  ],
+  "status": "Running",
+  "runtime": null,
+  "averageRuntime": 46,
+  "premiered": "2024-03-07",
+  "ended": null,
+  "officialSite": "https://www.amazon.com/Friends-Low-Places-Season-1/dp/B0CVLK3WVR",
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 82,
+  "network": null,
+  "webChannel": {
+   "id": 3,
+   "name": "Prime Video",
+   "country": null,
+   "officialSite": "https://www.primevideo.com"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 447249,
+   "imdb": "tt9164926"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/506/1266505.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/506/1266505.jpg"
+  },
+  "updated": 1712869594,
+  "_links": {}
+ },
+ {
+  "id": 82618,
+  "url": "https://www.tvmaze.com/shows/82618/kill-jackie",
+  "name": "Kill Jackie",
+  "type": "Scripted",
+  "language": "English",
+  "genres": [
+   "Thriller"
+  ],
+  "status": "Ended",
+  "runtime": null,
+  "averageRuntime": 45,
+  "premiered": "2026-10-02",
+  "ended": "2026-10-02",
+  "officialSite": "https://www.amazon.co.uk/dp/B0HGDGRQZC",
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": 6.3
+  },
+  "weight": 99,
+  "network": null,
+  "webChannel": {
+   "id": 3,
+   "name": "Prime Video",
+   "country": null,
+   "officialSite": "https://www.primevideo.com"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 460247,
+   "imdb": "tt35726020"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/643/1609925.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/643/1609925.jpg"
+  },
+  "updated": 1791065281,
+  "_links": {}
+ },
+ {
+  "id": 82549,
+  "url": "https://www.tvmaze.com/shows/82549/harlem-ice",
+  "name": "Harlem Ice",
+  "type": "Documentary",
+  "language": "English",
+  "genres": [
+   "Sports"
+  ],
+  "status": "Running",
+  "runtime": null,
+  "averageRuntime": null,
+  "premiered": "2025-02-12",
+  "ended": null,
+  "officialSite": null,
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 20,
+  "network": null,
+  "webChannel": {
+   "id": 287,
+   "name": "Disney+",
+   "country": null,
+   "officialSite": "https://www.disneyplus.com/"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": null,
+   "imdb": "tt35439807"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/555/1388894.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/555/1388894.jpg"
+  },
+  "updated": 1739378367,
+  "_links": {}
+ },
+ {
+  "id": 82550,
+  "url": "https://www.tvmaze.com/shows/82550/entre-paredes",
+  "name": "Entre Paredes",
+  "type": "Scripted",
+  "language": "Spanish",
+  "genres": [
+   "Drama",
+   "Comedy"
+  ],
+  "status": "Running",
+  "runtime": null,
+  "averageRuntime": null,
+  "premiered": "2025-02-12",
+  "ended": null,
+  "officialSite": null,
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 20,
+  "network": null,
+  "webChannel": {
+   "id": 287,
+   "name": "Disney+",
+   "country": null,
+   "officialSite": "https://www.disneyplus.com/"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": null,
+   "imdb": "tt35661732"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/555/1388898.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/555/1388898.jpg"
+  },
+  "updated": 1739378495,
+  "_links": {}
+ },
+ {
+  "id": 75096,
+  "url": "https://www.tvmaze.com/shows/75096/pauline",
+  "name": "Pauline",
+  "type": "Scripted",
+  "language": "German",
+  "genres": [
+   "Drama",
+   "Comedy",
+   "Fantasy"
+  ],
+  "status": "To Be Determined",
+  "runtime": null,
+  "averageRuntime": 43,
+  "premiered": "2024-05-22",
+  "ended": null,
+  "officialSite": "https://www.disneyplus.com/browse/entity-ad1bc428-0091-4f47-85da-d42cb3ce42cf",
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": 4.8
+  },
+  "weight": 86,
+  "network": null,
+  "webChannel": {
+   "id": 287,
+   "name": "Disney+",
+   "country": null,
+   "officialSite": "https://www.disneyplus.com/"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 435618,
+   "imdb": "tt27433128"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/520/1301060.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/520/1301060.jpg"
+  },
+  "updated": 1716494307,
+  "_links": {}
+ },
+ {
+  "id": 75030,
+  "url": "https://www.tvmaze.com/shows/75030/paradise",
+  "name": "Paradise",
+  "type": "Scripted",
+  "language": "English",
+  "genres": [
+   "Drama",
+   "Thriller"
+  ],
+  "status": "Running",
+  "runtime": null,
+  "averageRuntime": 52,
+  "premiered": "2025-01-26",
+  "ended": null,
+  "officialSite": "https://www.hulu.com/series/paradise-2b4b8988-50c9-4097-bf93-bc34a99a5b4f",
+  "schedule": {
+   "time": "",
+   "days": [
+    "Monday"
+   ]
+  },
+  "rating": {
+   "average": 7.4
+  },
+  "weight": 100,
+  "network": null,
+  "webChannel": {
+   "id": 2,
+   "name": "Hulu",
+   "country": {
+    "name": "United States",
+    "code": "US",
+    "timezone": "America/New_York"
+   },
+   "officialSite": "https://www.hulu.com/"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 454565,
+   "imdb": "tt27444205"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/614/1536865.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/614/1536865.jpg"
+  },
+  "updated": 1778214885,
+  "_links": {}
+ },
+ {
+  "id": 77696,
+  "url": "https://www.tvmaze.com/shows/77696/candis-caynes-secret-garden",
+  "name": "Candis Cayne's Secret Garden",
+  "type": "Reality",
+  "language": "English",
+  "genres": [
+   "DIY"
+  ],
+  "status": "Running",
+  "runtime": null,
+  "averageRuntime": 26,
+  "premiered": "2024-06-08",
+  "ended": null,
+  "officialSite": "https://www.hulu.com/series/b5335625-d973-4e39-84ab-e0373d3da934",
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 27,
+  "network": null,
+  "webChannel": {
+   "id": 2,
+   "name": "Hulu",
+   "country": {
+    "name": "United States",
+    "code": "US",
+    "timezone": "America/New_York"
+   },
+   "officialSite": "https://www.hulu.com/"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": null,
+   "imdb": "tt14608310"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/530/1327267.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/530/1327267.jpg"
+  },
+  "updated": 1723248481,
+  "_links": {}
+ },
+ {
+  "id": 82743,
+  "url": "https://www.tvmaze.com/shows/82743/murdaugh-death-in-the-family",
+  "name": "Murdaugh: Death in the Family",
+  "type": "Scripted",
+  "language": "English",
+  "genres": [
+   "Drama",
+   "Crime"
+  ],
+  "status": "Ended",
+  "runtime": null,
+  "averageRuntime": 52,
+  "premiered": "2025-10-15",
+  "ended": "2025-11-19",
+  "officialSite": "https://www.hulu.com/series/murdaugh-death-in-the-family-b7741f3a-15ae-42dc-b196-f810bce02f11",
+  "schedule": {
+   "time": "",
+   "days": [
+    "Wednesday"
+   ]
+  },
+  "rating": {
+   "average": 6.3
+  },
+  "weight": 94,
+  "network": null,
+  "webChannel": {
+   "id": 2,
+   "name": "Hulu",
+   "country": {
+    "name": "United States",
+    "code": "US",
+    "timezone": "America/New_York"
+   },
+   "officialSite": "https://www.hulu.com/"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 454196,
+   "imdb": "tt19853270"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/592/1480197.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/592/1480197.jpg"
+  },
+  "updated": 1764936684,
+  "_links": {}
+ },
+ {
+  "id": 80179,
+  "url": "https://www.tvmaze.com/shows/80179/wonder-pets-in-the-city",
+  "name": "Wonder Pets: In The City",
+  "type": "Animation",
+  "language": "English",
+  "genres": [
+   "Children",
+   "Family",
+   "Music"
+  ],
+  "status": "Running",
+  "runtime": null,
+  "averageRuntime": 12,
+  "premiered": "2024-12-13",
+  "ended": null,
+  "officialSite": "https://tv.apple.com/us/show/wonder-pets-in-the-city/umc.cmc.dsa24wciry96i1e8dcq0b9sm",
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 58,
+  "network": null,
+  "webChannel": {
+   "id": 310,
+   "name": "Apple TV",
+   "country": null,
+   "officialSite": "https://tv.apple.com/"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 455524,
+   "imdb": "tt33999695"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/544/1361930.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/544/1361930.jpg"
+  },
+  "updated": 1773978639,
+  "_links": {}
+ },
+ {
+  "id": 82662,
+  "url": "https://www.tvmaze.com/shows/82662/pascagoula-73",
+  "name": "Pascagoula 73",
+  "type": "Documentary",
+  "language": "English",
+  "genres": [],
+  "status": "Running",
+  "runtime": null,
+  "averageRuntime": null,
+  "premiered": null,
+  "ended": null,
+  "officialSite": null,
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 49,
+  "network": null,
+  "webChannel": {
+   "id": 310,
+   "name": "Apple TV",
+   "country": null,
+   "officialSite": "https://tv.apple.com/"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 459986,
+   "imdb": "tt34707388"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/592/1481055.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/592/1481055.jpg"
+  },
+  "updated": 1760420817,
+  "_links": {}
+ },
+ {
+  "id": 75029,
+  "url": "https://www.tvmaze.com/shows/75029/neuromancer",
+  "name": "Neuromancer",
+  "type": "Scripted",
+  "language": "English",
+  "genres": [
+   "Drama",
+   "Science-Fiction"
+  ],
+  "status": "In Development",
+  "runtime": null,
+  "averageRuntime": null,
+  "premiered": "2027-01-22",
+  "ended": null,
+  "officialSite": "https://tv.apple.com/show/neuromancer/umc.cmc.ym2z4w07kwsi1wywwxtyckr",
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 99,
+  "network": null,
+  "webChannel": {
+   "id": 310,
+   "name": "Apple TV",
+   "country": null,
+   "officialSite": "https://tv.apple.com/"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 435047,
+   "imdb": "tt31512174"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/633/1584736.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/633/1584736.jpg"
+  },
+  "updated": 1785053690,
+  "_links": {}
+ },
+ {
+  "id": 80035,
+  "url": "https://www.tvmaze.com/shows/80035/its-florida-man",
+  "name": "It's Florida, Man",
+  "type": "Scripted",
+  "language": "English",
+  "genres": [
+   "Comedy"
+  ],
+  "status": "Running",
+  "runtime": 30,
+  "averageRuntime": 29,
+  "premiered": "2024-10-18",
+  "ended": null,
+  "officialSite": "https://www.max.com/shows/its-florida-man/4c174782-6a46-4ee1-ba43-ed853194116b",
+  "schedule": {
+   "time": "23:00",
+   "days": [
+    "Friday"
+   ]
+  },
+  "rating": {
+   "average": 4.8
+  },
+  "weight": 97,
+  "network": {
+   "id": 8,
+   "name": "HBO",
+   "country": {
+    "name": "United States",
+    "code": "US",
+    "timezone": "America/New_York"
+   },
+   "officialSite": "https://www.hbo.com/"
+  },
+  "webChannel": null,
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 455285,
+   "imdb": "tt33745056"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/600/1501487.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/600/1501487.jpg"
+  },
+  "updated": 1767446362,
+  "_links": {}
+ },
+ {
+  "id": 75177,
+  "url": "https://www.tvmaze.com/shows/75177/jerrod-carmichael-reality-show",
+  "name": "Jerrod Carmichael Reality Show",
+  "type": "Documentary",
+  "language": "English",
+  "genres": [
+   "Comedy"
+  ],
+  "status": "Running",
+  "runtime": 30,
+  "averageRuntime": 32,
+  "premiered": "2024-03-29",
+  "ended": null,
+  "officialSite": "https://www.hbo.com/jerrod-carmichael-reality-show",
+  "schedule": {
+   "time": "23:00",
+   "days": [
+    "Friday"
+   ]
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 79,
+  "network": {
+   "id": 8,
+   "name": "HBO",
+   "country": {
+    "name": "United States",
+    "code": "US",
+    "timezone": "America/New_York"
+   },
+   "officialSite": "https://www.hbo.com/"
+  },
+  "webChannel": null,
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 447114,
+   "imdb": "tt26571301"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/513/1284193.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/513/1284193.jpg"
+  },
+  "updated": 1720871027,
+  "_links": {}
+ },
+ {
+  "id": 70119,
+  "url": "https://www.tvmaze.com/shows/70119/telemarketers",
+  "name": "Telemarketers",
+  "type": "Documentary",
+  "language": "English",
+  "genres": [],
+  "status": "Ended",
+  "runtime": null,
+  "averageRuntime": 62,
+  "premiered": "2023-08-13",
+  "ended": "2023-08-27",
+  "officialSite": "https://www.hbo.com/telemarketers",
+  "schedule": {
+   "time": "22:00",
+   "days": [
+    "Sunday"
+   ]
+  },
+  "rating": {
+   "average": 7.4
+  },
+  "weight": 75,
+  "network": {
+   "id": 8,
+   "name": "HBO",
+   "country": {
+    "name": "United States",
+    "code": "US",
+    "timezone": "America/New_York"
+   },
+   "officialSite": "https://www.hbo.com/"
+  },
+  "webChannel": null,
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 437645,
+   "imdb": "tt28498129"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/472/1180860.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/472/1180860.jpg"
+  },
+  "updated": 1695345748,
+  "_links": {}
+ },
+ {
+  "id": 77572,
+  "url": "https://www.tvmaze.com/shows/77572/une-amie-devouee",
+  "name": "Une Amie Dévouée",
+  "type": "Scripted",
+  "language": "French",
+  "genres": [
+   "Drama",
+   "Thriller"
+  ],
+  "status": "Running",
+  "runtime": null,
+  "averageRuntime": 55,
+  "premiered": "2024-10-11",
+  "ended": null,
+  "officialSite": "https://play.max.com/show/eff3d554-8136-4a45-8479-b0e8e91ea3ba",
+  "schedule": {
+   "time": "",
+   "days": [
+    "Friday"
+   ]
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 58,
+  "network": null,
+  "webChannel": {
+   "id": 329,
+   "name": "HBO Max",
+   "country": null,
+   "officialSite": "https://www.hbomax.com"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 450518,
+   "imdb": "tt32021861"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/535/1339986.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/535/1339986.jpg"
+  },
+  "updated": 1730455428,
+  "_links": {}
+ },
+ {
+  "id": 75052,
+  "url": "https://www.tvmaze.com/shows/75052/justice-usa",
+  "name": "Justice, USA",
+  "type": "Documentary",
+  "language": "English",
+  "genres": [
+   "Crime",
+   "Legal"
+  ],
+  "status": "To Be Determined",
+  "runtime": null,
+  "averageRuntime": 52,
+  "premiered": "2024-03-14",
+  "ended": null,
+  "officialSite": null,
+  "schedule": {
+   "time": "",
+   "days": [
+    "Thursday"
+   ]
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 84,
+  "network": null,
+  "webChannel": {
+   "id": 329,
+   "name": "HBO Max",
+   "country": null,
+   "officialSite": "https://www.hbomax.com"
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 447533,
+   "imdb": "tt15205122"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/506/1266874.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/506/1266874.jpg"
+  },
+  "updated": 1711630879,
+  "_links": {}
+ },
+ {
+  "id": 82639,
+  "url": "https://www.tvmaze.com/shows/82639/3-nen-a-gumi-ima-kara-minasan-dake-no-sotsugyoshiki-desu",
+  "name": "3-nen A-gumi: Ima kara Minasan Dake no, Sotsugyoshiki Desu",
+  "type": "Scripted",
+  "language": "Japanese",
+  "genres": [
+   "Drama"
+  ],
+  "status": "Ended",
+  "runtime": null,
+  "averageRuntime": 40,
+  "premiered": "2019-03-10",
+  "ended": "2019-03-17",
+  "officialSite": null,
+  "schedule": {
+   "time": "",
+   "days": [
+    "Sunday"
+   ]
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 43,
+  "network": null,
+  "webChannel": {
+   "id": 235,
+   "name": "Hulu Japan",
+   "country": {
+    "name": "Japan",
+    "code": "JP",
+    "timezone": "Asia/Tokyo"
+   },
+   "officialSite": null
+  },
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": null,
+   "imdb": null
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/556/1390338.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/556/1390338.jpg"
+  },
+  "updated": 1775726650,
+  "_links": {}
+ },
+ {
+  "id": 80180,
+  "url": "https://www.tvmaze.com/shows/80180/marvel-iron-man-and-his-awesome-friends",
+  "name": "Marvel Iron Man and his Awesome Friends",
+  "type": "Animation",
+  "language": "English",
+  "genres": [
+   "Action",
+   "Adventure",
+   "Children"
+  ],
+  "status": "Running",
+  "runtime": null,
+  "averageRuntime": 14,
+  "premiered": "2025-08-11",
+  "ended": null,
+  "officialSite": "https://www.marvel.com/tv-shows/animation/marvels-iron-man-and-his-awesome-friends/1",
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 87,
+  "network": {
+   "id": 78,
+   "name": "Disney Channel",
+   "country": {
+    "name": "United States",
+    "code": "US",
+    "timezone": "America/New_York"
+   },
+   "officialSite": "https://disneynow.com/all-shows/disney-channel"
+  },
+  "webChannel": null,
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 455527,
+   "imdb": "tt33997565"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/599/1499012.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/599/1499012.jpg"
+  },
+  "updated": 1787768943,
+  "_links": {}
+ },
+ {
+  "id": 82685,
+  "url": "https://www.tvmaze.com/shows/82685/how-not-to-draw",
+  "name": "How NOT To Draw",
+  "type": "Animation",
+  "language": "English",
+  "genres": [],
+  "status": "Running",
+  "runtime": 2,
+  "averageRuntime": 2,
+  "premiered": "2022-09-30",
+  "ended": null,
+  "officialSite": "https://disneynow.com/show/6aff8b82-4f3a-4c31-ab69-223183e6e97e",
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 36,
+  "network": {
+   "id": 78,
+   "name": "Disney Channel",
+   "country": {
+    "name": "United States",
+    "code": "US",
+    "timezone": "America/New_York"
+   },
+   "officialSite": "https://disneynow.com/all-shows/disney-channel"
+  },
+  "webChannel": null,
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 430540,
+   "imdb": "tt26685570"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/556/1391152.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/556/1391152.jpg"
+  },
+  "updated": 1784997470,
+  "_links": {}
+ },
+ {
+  "id": 70009,
+  "url": "https://www.tvmaze.com/shows/70009/a-floricultura-da-nana",
+  "name": "A Floricultura da Nana",
+  "type": "Scripted",
+  "language": "Portuguese",
+  "genres": [
+   "Family"
+  ],
+  "status": "Ended",
+  "runtime": 10,
+  "averageRuntime": 10,
+  "premiered": "2009-03-20",
+  "ended": "2012-08-30",
+  "officialSite": null,
+  "schedule": {
+   "time": "",
+   "days": []
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 7,
+  "network": {
+   "id": 1260,
+   "name": "Disney Channel",
+   "country": {
+    "name": "Brazil",
+    "code": "BR",
+    "timezone": "America/Noronha"
+   },
+   "officialSite": null
+  },
+  "webChannel": null,
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": 403883,
+   "imdb": "tt3156878"
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/469/1174016.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/469/1174016.jpg"
+  },
+  "updated": 1689928290,
+  "_links": {}
+ },
+ {
+  "id": 80161,
+  "url": "https://www.tvmaze.com/shows/80161/finnerty",
+  "name": "Finnerty",
+  "type": "News",
+  "language": "English",
+  "genres": [],
+  "status": "Running",
+  "runtime": 60,
+  "averageRuntime": 60,
+  "premiered": "2024-10-08",
+  "ended": null,
+  "officialSite": "https://www.newsmaxtv.com/finnerty",
+  "schedule": {
+   "time": "20:00",
+   "days": [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday"
+   ]
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 57,
+  "network": {
+   "id": 1982,
+   "name": "Newsmax",
+   "country": {
+    "name": "United States",
+    "code": "US",
+    "timezone": "America/New_York"
+   },
+   "officialSite": "https://www.newsmax.com/"
+  },
+  "webChannel": null,
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": null,
+   "imdb": null
+  },
+  "image": {
+   "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/539/1348455.jpg",
+   "original": "https://static.tvmaze.com/uploads/images/original_untouched/539/1348455.jpg"
+  },
+  "updated": 1790889082,
+  "_links": {}
+ },
+ {
+  "id": 77701,
+  "url": "https://www.tvmaze.com/shows/77701/the-count",
+  "name": "The Count",
+  "type": "News",
+  "language": null,
+  "genres": [],
+  "status": "Running",
+  "runtime": 120,
+  "averageRuntime": 120,
+  "premiered": "2021-12-18",
+  "ended": null,
+  "officialSite": null,
+  "schedule": {
+   "time": "17:00",
+   "days": [
+    "Saturday"
+   ]
+  },
+  "rating": {
+   "average": null
+  },
+  "weight": 11,
+  "network": {
+   "id": 1982,
+   "name": "Newsmax",
+   "country": {
+    "name": "United States",
+    "code": "US",
+    "timezone": "America/New_York"
+   },
+   "officialSite": "https://www.newsmax.com/"
+  },
+  "webChannel": null,
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": null,
+   "imdb": null
+  },
+  "image": null,
+  "updated": 1780337108,
+  "_links": {}
+ },
+ {
+  "id": 77594,
+  "url": "https://www.tvmaze.com/shows/77594/prime-news",
+  "name": "Prime News",
+  "type": "News",
+  "language": null,
+  "genres": [],
+  "status": "Ended",
+  "runtime": 60,
+  "averageRuntime": 60,
+  "premiered": "2024-06-03",
+  "ended": "2024-10-07",
+  "officialSite": null,
+  "schedule": {
+   "time": "20:00",
+   "days": [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday"
+   ]
+  },
+  "rating": {
+   "average": 8.2
+  },
+  "weight": 9,
+  "network": {
+   "id": 1982,
+   "name": "Newsmax",
+   "country": {
+    "name": "United States",
+    "code": "US",
+    "timezone": "America/New_York"
+   },
+   "officialSite": "https://www.newsmax.com/"
+  },
+  "webChannel": null,
+  "dvdCountry": null,
+  "externals": {
+   "tvrage": null,
+   "thetvdb": null,
+   "imdb": null
+  },
+  "image": null,
+  "updated": 1730670940,
+  "_links": {}
+ }
+]

@@ -72,3 +72,12 @@ Main Claude = **general manager**. It orchestrates; agents do not talk to the ow
 - Owner rule: commit design/setup work on main first, then create a new feature branch before any development starts (after owner go-ahead).
 - Design mockups: HTML files in `docs/designs/<feature>/`, include portrait + landscape + small/large phone + tablet views.
 - Dark, cinematic theme by default; accent colour to be set by first approved design.
+- Episode status: aired ≤7 days ago = NEW; 8–30 days = RECENT; older = none. Hero uses NEW only. Upcoming = earliest future episode with known date.
+- Movies section has no service filter (Cinemeta has no service data); genre filter only. Service filter applies to TV only.
+- 24h scan skip is tracked per request (e.g. per service); a filter change to something not yet fetched fetches only the missing part.
+- TVmaze has no "top shows per network" call: TV scans read the newest TVmaze `/shows` pages (up to 8 pages of 250), keep shows of the requested service and sort by rating. Cinemeta redirects to cinemeta-catalogs.strem.io (OkHttp follows it).
+- Package `com.tvguide.app`. Navigation is a simple screen enum in `ui/TvGuideApp.kt` (Home, My List, See all). Section and filters live in DataStore, search text and panel state in SavedStateHandle.
+- Windows note: DataStore tests use Okio storage because the default file storage cannot overwrite files on Windows.
+- Wi-Fi only is strict: only TRANSPORT_WIFI counts (mobile data and Ethernet do not). The saved title cache is not pruned (single user, acceptable).
+- New-episode alerts are marked as notified only after the notification was actually shown.
+- Top/Hero/Suggested (TV) only include shows that have premiered (premiere date today or earlier) and have not ended; unaired or undated shows are hidden.
