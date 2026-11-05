@@ -41,12 +41,12 @@ Main Claude = **general manager**. It orchestrates; agents do not talk to the ow
 5. **Designer sign-off** on the implementation (screen sizes, portrait/landscape, look).
 6. **Code review**: reviewer ⇄ developer, max 3 rounds; ideally reviewer approves before commit. If limits remain after 3 rounds, manager asks the owner.
 7. **Commit** on the feature branch.
-8. **QA** tests the committed branch. Any flagged issue is double-checked with the relevant agent (design issue → designer, code issue → code-reviewer). Confirmed issues go back to developer. Max 2 confirmed rejection cycles; then manager asks owner.
-9. **Merge** to `main` only after QA go-ahead. Owner creates and owns the GitHub remote.
+8. **QA** tests the committed branch. Any flagged issue is double-checked by the manager with the relevant agent (design issue → designer, code issue → code-reviewer); unconfirmed issues are dismissed. Confirmed issues go back to developer (then designer sign-off again). Max 1 confirmed rejection; then manager asks owner.
+9. **Push & merge**: after QA passes, developer pushes the feature branch to GitHub. Owner creates the pull request, does the final review, tests the APK and gives feedback. Merge to `main` only after QA go-ahead and owner approval. Owner creates and owns the GitHub remote.
 
 ## Git rules
 - Simple, short commit messages (e.g. `Add search bar`). **No Co-Authored-By / no mention of Claude or AI** in commits.
-- One branch per feature. Merge only after QA approval.
+- One branch per feature. Merge only after QA approval and owner approval of the pull request.
 
 ## Code standards (junior-friendly)
 - Clear, descriptive names; small single-purpose functions; KDoc on every public class/function.
