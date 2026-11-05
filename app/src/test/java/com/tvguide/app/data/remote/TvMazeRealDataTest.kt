@@ -5,21 +5,19 @@ import com.tvguide.app.data.remote.tvmaze.TvMazeParser
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.scan.ScanRequest
 import com.tvguide.app.testutil.FakeTvMazeApi
-import com.tvguide.app.testutil.MutableClock
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
 
 /**
  * Uses a REAL TVmaze `/shows` page sample (27 shows, trimmed), saved in `src/test/resources/tvmaze/`.
+ * The source keeps ended and unaired shows (they stay searchable); the Home screen hides them from Top.
  * Expected values below were read from that data by hand, not computed with the code under test.
  * Includes the real channel names TVmaze uses ("Apple TV", "HBO Max", "Hulu Japan", "Disney Channel" ...).
  */
 class TvMazeRealDataTest {
-    private val today = MutableClock(Instant.parse("2026-11-05T10:00:00Z"))
     private val sample: String = javaClass.getResource("/tvmaze/shows_sample.json")!!.readText()
 
     private fun titlesById() = TvMazeParser.parseShows(sample).associateBy { it.id }
@@ -62,18 +60,18 @@ class TvMazeRealDataTest {
     }
 
     private suspend fun topIds(service: Service): List<String> {
-        val source = TvMazeCatalogSource(FakeTvMazeApi(pages = mapOf(0 to sample)), today)
+        val source = TvMazeCatalogSource(FakeTvMazeApi(pages = mapOf(0 to sample)))
         return source.fetch(ScanRequest.TvService(service)).map { it.id }
     }
 
     @Test
-    fun `netflix top is by popularity and leaves out ended shows`() = runTest {
-        assertEquals(listOf("tv75138", "tv82595"), topIds(Service.NETFLIX)) // 95, 93; Seven Dials (97) has ended
+    fun `netflix list is by popularity and keeps ended shows`() = runTest {
+        assertEquals(listOf("tv77725", "tv75138", "tv82595"), topIds(Service.NETFLIX)) // 97 (ended), 95, 93
     }
 
     @Test
-    fun `prime video top`() = runTest {
-        assertEquals(listOf("tv82707", "tv75046"), topIds(Service.PRIME_VIDEO)) // 100, 82; Kill Jackie (99) has ended
+    fun `prime video list`() = runTest {
+        assertEquals(listOf("tv82707", "tv82618", "tv75046"), topIds(Service.PRIME_VIDEO)) // 100, 99 (ended), 82
     }
 
     @Test
@@ -82,19 +80,19 @@ class TvMazeRealDataTest {
     }
 
     @Test
-    fun `apple tv top leaves out unaired and undated shows`() = runTest {
-        // Neuromancer (premieres 2027-01-22) and Pascagoula 73 (no premiere date) are not on top yet.
-        assertEquals(listOf("tv80179"), topIds(Service.APPLE_TV_PLUS))
+    fun `apple tv list keeps unaired and undated shows`() = runTest {
+        // Neuromancer (premieres 2027-01-22) and Pascagoula 73 (no premiere date) are kept for search.
+        assertEquals(listOf("tv75029", "tv80179", "tv82662"), topIds(Service.APPLE_TV_PLUS)) // 99, 58, 49
     }
 
     @Test
-    fun `hbo top merges HBO and HBO Max`() = runTest {
-        assertEquals(listOf("tv80035", "tv75052", "tv75177", "tv77572"), topIds(Service.HBO)) // 97, 84, 79, 58
+    fun `hbo list merges HBO and HBO Max`() = runTest {
+        assertEquals(listOf("tv80035", "tv75052", "tv75177", "tv70119", "tv77572"), topIds(Service.HBO)) // 97, 84, 79, 75 (ended), 58
     }
 
     @Test
-    fun `hulu top`() = runTest {
-        assertEquals(listOf("tv75030", "tv77696"), topIds(Service.HULU)) // 100, 27; Murdaugh (94) has ended
+    fun `hulu list`() = runTest {
+        assertEquals(listOf("tv75030", "tv82743", "tv77696"), topIds(Service.HULU)) // 100, 94 (ended), 27
     }
 
     @Test

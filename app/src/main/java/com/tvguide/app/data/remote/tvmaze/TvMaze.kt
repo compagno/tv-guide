@@ -10,7 +10,7 @@ import com.tvguide.app.data.remote.asTextList
 import com.tvguide.app.data.remote.leadingYear
 import com.tvguide.app.data.remote.serviceFromChannelName
 import com.tvguide.app.data.remote.toHttps
-import com.tvguide.app.domain.TopRanking
+import com.tvguide.app.domain.ranking.TopRanking
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.Title
@@ -18,7 +18,6 @@ import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.CatalogSource
 import com.tvguide.app.domain.scan.ScanRequest
 import kotlinx.serialization.json.JsonObject
-import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -78,20 +77,19 @@ object TvMazeParser {
 }
 
 /**
- * Fetches [ScanRequest.TvService] requests from TVmaze: only shows of that service that have not ended,
- * in [TopRanking] order (popularity, rating, newest), no duplicates. Any other request type is a programming error.
+ * Fetches [ScanRequest.TvService] requests from TVmaze: only shows of that service, in [TopRanking] order
+ * (popularity, rating, newest), no duplicates. Nothing is filtered out here. Any other request type is a programming error.
  * Parsed pages are remembered while the app runs so six service requests read each page only once.
  */
-class TvMazeCatalogSource(
-    private val api: TvMazeApi,
-    private val clock: Clock = Clock.systemDefaultZone(),
-) : CatalogSource {
+class TvMazeCatalogSource(private val api: TvMazeApi) : CatalogSource {
     private val pageCache = mutableMapOf<Int, List<Title>>()
 
     override suspend fun fetch(request: ScanRequest): List<Title> {
         require(request is ScanRequest.TvService) { "TVmaze can only fetch TV requests, got $request" }
         val matching = allPages().filter { it.service == request.service }
-        return TopRanking.rank(matching.distinctBy { it.id }, LocalDate.now(clock))
+        // Ended and unaired shows are kept (and saved) so search can find them; the Home screen hides them
+        // from Top, Hero and Suggested (see HomeViewModel).
+        return matching.distinctBy { it.id }.sortedWith(TopRanking.comparator)
     }
 
     private suspend fun allPages(): List<Title> = buildList {

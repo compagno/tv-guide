@@ -1,4 +1,4 @@
-package com.tvguide.app.domain
+package com.tvguide.app.domain.ranking
 
 import com.tvguide.app.testutil.title
 import org.junit.Assert.assertEquals

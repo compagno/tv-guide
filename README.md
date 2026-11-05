@@ -5,6 +5,7 @@ Personal Android app to track TV shows and movies across streaming services (Net
 ## What it does (Home feature)
 - **Scan on open**: fetches top shows (TVmaze) or movies (Cinemeta) for the current section. Scans use the saved filters, run on Wi-Fi only, and a request is not repeated within 24h. On mobile data the saved data is shown with an "Offline" line.
 - **TV Shows / Movies** are separate sections with the same layout. Movies have no service filter (genre only).
+- **Top order**: TV shows are ranked by TVmaze popularity, then rating, then newest premiere. Ended shows, shows that have not premiered yet and shows without a premiere date are hidden from Top, the hero banner and Suggested, but are still found by search. Movies keep Cinemeta's order.
 - **Hero banner, Favourites, Suggested for you, Top** carousels (max 12 items, "See all" shows everything). Search field and collapsible filters (saved on the device).
 - **Favourites** (heart, with Undo). My List shows episode info: NEW (aired within 7 days), RECENT (8-30 days), coming soon.
 - **New-episode notifications** (always on, daily background check on Wi-Fi). Turn them off in Android settings if you do not want them.
@@ -63,3 +64,5 @@ The project is built by a team of AI agents (Claude Code subagents defined in `.
 Every feature follows: approved design -> branch -> tests first -> test review -> implementation -> designer sign-off -> code review -> commit -> QA -> merge. Full rules in `CLAUDE.md`.
 
 Note: the saved title cache is never pruned (it only grows slowly; acceptable for one user).
+
+Note: TVmaze calls Apple TV+ simply "Apple TV" (and HBO Max "HBO Max"); the app maps these names to the Apple TV+ and HBO filters.

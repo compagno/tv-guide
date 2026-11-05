@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tvguide.app.data.local.UserPreferences
 import com.tvguide.app.data.local.UserPreferencesStore
-import com.tvguide.app.domain.TopRanking
+import com.tvguide.app.domain.ranking.TopRanking
 import com.tvguide.app.domain.episodes.EpisodeInfoResolver
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.favourites.FavouriteChange
@@ -152,7 +152,10 @@ class HomeViewModel @Inject constructor(
         val filters = inputs.prefs.filters.forKind(kind)
         val catalog = if (inputs.scan.kind == kind) inputs.scan.titles.filter { it.kind == kind } else emptyList()
 
-        // TV: only shows that have not ended. Movies: everything, in the order Cinemeta gave.
+        // Search sees everything that was scanned, including ended and unaired shows.
+        val searchable = sortedForTop(kind, catalog.filter { filters.matches(it) })
+        // Top, Hero and Suggested only show what is relevant now (TV: aired and not ended). The same rule is
+        // applied in the TV source too, but the saved cache may hold older data, so we check again here.
         val today = LocalDate.now(clock)
         val relevant = if (kind == TitleKind.TV) catalog.filter { TopRanking.isRelevant(it, today) } else catalog
         val top = sortedForTop(kind, relevant.filter { filters.matches(it) })
@@ -173,7 +176,7 @@ class HomeViewModel @Inject constructor(
             favourites = favouriteItems,
             suggested = SuggestionEngine.suggest(relevant, inputs.favourites, filters),
             top = top,
-            searchResults = if (query.isEmpty()) null else top.filter { it.name.contains(query, ignoreCase = true) },
+            searchResults = if (query.isEmpty()) null else searchable.filter { it.name.contains(query, ignoreCase = true) },
             showUpToDate = inputs.upToDate,
             lastFavouriteChange = inputs.lastChange,
         )

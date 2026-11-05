@@ -68,7 +68,8 @@ abstract class AppDatabase : RoomDatabase() {
 
 /**
  * Version 1 -> 2: titles get popularity, premiere date and an ended flag.
- * Only columns are added, so favourites and the cache keep all their data.
+ * Columns are added, so favourites keep all their data. The cache and the scan log are emptied: old cached
+ * rows have no premiere date and would hide every TV show until the 24h skip ends. The next scan refills them.
  */
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -77,5 +78,7 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
             db.execSQL("ALTER TABLE $table ADD COLUMN premiered TEXT")
             db.execSQL("ALTER TABLE $table ADD COLUMN isEnded INTEGER NOT NULL DEFAULT 0")
         }
+        db.execSQL("DELETE FROM cached_titles")
+        db.execSQL("DELETE FROM scan_log")
     }
 }

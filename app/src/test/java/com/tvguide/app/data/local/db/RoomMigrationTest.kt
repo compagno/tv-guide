@@ -29,7 +29,7 @@ class RoomMigrationTest {
     )
 
     @Test
-    fun `migrating from version 1 keeps favourites and their data`() {
+    fun `migrating from version 1 keeps favourites and empties the cache and scan log`() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(
                 "INSERT INTO favourites (id, kind, name, service, genres, imageUrl, year, rating, addedAtMillis) " +
@@ -39,6 +39,7 @@ class RoomMigrationTest {
                 "INSERT INTO cached_titles (id, kind, position, name, service, genres, imageUrl, year, rating) " +
                     "VALUES ('tv2', 'TV', 0, 'Old', NULL, '', NULL, NULL, NULL)",
             )
+            execSQL("INSERT INTO scan_log (kind, requestKey, scannedAtMillis) VALUES ('TV', 'tv:NETFLIX', 1234)")
             close()
         }
 
@@ -54,9 +55,15 @@ class RoomMigrationTest {
             assertEquals(0, c.getInt(5)) // not ended
             assertFalse(c.moveToNext())
         }
-        migrated.query("SELECT name FROM cached_titles").use { c ->
-            assertEquals(true, c.moveToFirst())
-            assertEquals("Old", c.getString(0))
+        // The cache and the scan log are emptied: old rows have no premiere date and would hide every
+        // TV show for 24h. The next scan simply fills them again.
+        migrated.query("SELECT COUNT(*) FROM cached_titles").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+        }
+        migrated.query("SELECT COUNT(*) FROM scan_log").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
         }
     }
 }

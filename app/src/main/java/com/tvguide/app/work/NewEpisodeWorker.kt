@@ -93,7 +93,8 @@ object NewEpisodeScheduler {
     private const val WORK_NAME = "new_episode_check"
 
     fun schedule(context: Context) {
-        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build() // only a hint; the job re-checks strict Wi-Fi itself
+        // UNMETERED is only a hint for WorkManager; the job re-checks strict Wi-Fi itself.
+        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
         val request = PeriodicWorkRequestBuilder<NewEpisodeWorker>(1, TimeUnit.DAYS).setConstraints(constraints).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
     }

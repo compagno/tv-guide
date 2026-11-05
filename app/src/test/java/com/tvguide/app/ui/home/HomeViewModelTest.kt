@@ -263,6 +263,38 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `search finds ended and unaired shows that top hero and suggested hide`() = runTest {
+        favourite(severance)
+        val ended = title("s1", "Found Ended", genres = listOf("Drama"), popularity = 100, isEnded = true)
+        val soon = title("s2", "Found Soon", genres = listOf("Drama"), popularity = 99, premiered = "2027-01-22")
+        val undated = title("s3", "Found Undated", genres = listOf("Drama"), premiered = null)
+        val aired = title("s4", "Found Aired", genres = listOf("Drama"), popularity = 1)
+        val viewModel = start(defaultScanner { _, _ -> fresh(listOf(ended, soon, undated, aired, severance)) })
+
+        viewModel.setSearchQuery("found")
+        advanceUntilIdle()
+
+        val state = viewModel.state()
+        assertEquals(
+            listOf("Found Ended", "Found Soon", "Found Aired", "Found Undated"), // top order, nothing hidden
+            names(state.searchResults.orEmpty()),
+        )
+        assertEquals(listOf("Found Aired", "Severance"), names(state.top))
+        assertEquals(listOf("Found Aired"), names(state.suggested.map { it.title }))
+        assertTrue(state.hero.all { it.title.id in setOf("s4", "tv4") })
+    }
+
+    @Test
+    fun `search still obeys the filters for ended shows`() = runTest {
+        val ended = title("s1", "Found Ended", service = Service.HULU, isEnded = true)
+        val viewModel = start(defaultScanner { _, _ -> fresh(listOf(ended)) })
+        viewModel.toggleService(Service.NETFLIX)
+        viewModel.setSearchQuery("found")
+        advanceUntilIdle()
+        assertEquals(emptyList<Title>(), viewModel.state().searchResults)
+    }
+
+    @Test
     fun `ended shows are not suggested either`() = runTest {
         favourite(severance)
         val ended = title("p3", "Over", genres = listOf("Drama"), isEnded = true)
