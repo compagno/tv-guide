@@ -3,7 +3,8 @@
 const SERVICES=['Netflix','HBO','Apple TV+','Prime Video','Disney+','Hulu'];
 const GENRES=['Drama','Comedy','Action','Thriller','Sci-Fi','Fantasy','Crime','Horror','Mystery','Adventure'];
 const FAV0={tv:['Severance','The Last of Us','Silo','Andor','The Bear','Ted Lasso'],movies:['Project Hail Mary','Coraline','Beetlejuice','Weapons']};
-const NEW0={Severance:'S3 E4',Silo:'S3 E6','The Bear':'S5 E2',Andor:'S3 E1'};
+const NEW0={Severance:'S3 E4',Silo:'S3 E6','The Bear':'S5 E2',Andor:'S3 E1'};   // aired 7 days ago or less
+const RECENT0={'Ted Lasso':'S3 E12','The Last of Us':'S2 E7'};                // aired 8-30 days ago
 const PAL=['#6d3df0','#e0457b','#1fa2c9','#f08a2e','#2bb673','#c0392b','#5b6ee1','#9b59b6'];
 const grad=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%8;return `linear-gradient(160deg,${PAL[h]},#10131c)`;};
 const $=(s,r=document)=>r.querySelector(s);
@@ -17,12 +18,14 @@ for(const k of ['tv','movies'])for(const t of TVG_DATA[k])if(FAV0[k].includes(t.
 const items=()=>TVG_DATA[S.kind];
 const byId=id=>items().find(t=>t.id===id);
 const kindWord=()=>S.kind==='tv'?'shows':'movies';
-const passFilters=t=>(!S.svc.size||S.svc.has(t.svc))&&(!S.genre.size||t.g.some(g=>S.genre.has(g)));
+const useSvc=()=>S.kind==='tv';   // Movies: genre filters only
+const passFilters=t=>(!useSvc()||!S.svc.size||S.svc.has(t.svc))&&(!S.genre.size||t.g.some(g=>S.genre.has(g)));
 const isFav=t=>S.favs[S.kind].has(t.id);
 const full=s=>s.replace(/S(\d+) E(\d+)/,'Season $1, Episode $2');
 const UPCOMING={Silo:['Fri 14 Nov','S3 E7'],'The Last of Us':['Sun 16 Nov','S3 E1'],Andor:['Thu 20 Nov','S3 E2'],'Ted Lasso':['Wed 26 Nov','S4 E1']};
 const upcoming=t=>S.kind==='tv'&&isFav(t)&&UPCOMING[t.t]?'Coming soon: '+UPCOMING[t.t][0]+' \u2013 '+full(UPCOMING[t.t][1]):null;
 const newEp=t=>S.kind==='tv'&&isFav(t)?NEW0[t.t]:null;
+const recentEp=t=>S.kind==='tv'&&isFav(t)&&!NEW0[t.t]?RECENT0[t.t]:null;
 
 // ---- list builders (Favourites ignores filters; hero, Suggested, Top obey them) ----
 const favourites=()=>items().filter(isFav);
@@ -34,7 +37,7 @@ const LISTS={fav:{title:()=>'Favourites',sub:()=>'Your saved '+kindWord(),get:fa
 // ---- rendering ----
 function card(t,why){
   const n=newEp(t);
-  return `<div class="card" data-id="${t.id}"><div class="poster" style="--g:${grad(t.t)}"><img src="${t.img}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg');this.remove()"><span class="pt">${esc(t.t)}</span>${n?`<span class="badge-new">NEW ${n}</span>`:''}<button class="heart ${isFav(t)?'on':''}" data-heart="${t.id}" aria-label="Favourite" title="Favourite">&#9829;</button></div><div class="cap">${esc(t.t)}<span class="${why?'why':''}">${esc(why||t.svc+' · '+t.g[0])}</span></div></div>`;
+  return `<div class="card" data-id="${t.id}"><div class="poster" style="--g:${grad(t.t)}"><img src="${t.img}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg');this.remove()"><span class="pt">${esc(t.t)}</span>${n?`<span class="badge-new">NEW ${n}</span>`:recentEp(t)?`<span class="badge-new recent">RECENT ${recentEp(t)}</span>`:''}<button class="heart ${isFav(t)?'on':''}" data-heart="${t.id}" aria-label="Favourite" title="Favourite">&#9829;</button></div><div class="cap">${esc(t.t)}<span class="${why?'why':''}">${esc(why||t.svc+' · '+t.g[0])}</span></div></div>`;
 }
 const row=(key,list)=>`<section class="row"><div class="row-head"><h3>${LISTS[key].title()}<small>${LISTS[key].sub()}</small></h3><button class="more" data-all="${key}">See all</button></div>${list.length?`<div class="track">${list.slice(0,12).map(t=>card(t,t.why)).join('')}</div>`:`<div class="empty">${key==='fav'?'Tap the heart on any title to add it here.':'No '+kindWord()+' match your filters.'}</div>`}</section>`;
 
@@ -54,17 +57,18 @@ function renderHome(){
   $('#content').innerHTML=h;
   $('.seg').dataset.v=S.kind;
   document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.kind));
-  const n=S.svc.size+S.genre.size,fb=$('#fbadge');fb.hidden=!n;fb.textContent=n;
+  const n=(useSvc()?S.svc.size:0)+S.genre.size,fb=$('#fbadge');fb.hidden=!n;fb.textContent=n;
   document.querySelectorAll('.filters .chip').forEach(c=>c.classList.toggle('on',(c.dataset.s?S.svc:S.genre).has(c.dataset.s||c.dataset.g)));
   $('#q').nextElementSibling.hidden=!S.q;
+  $('#svcGroup').hidden=!useSvc();
   startHero();
 }
 function listItem(t){
-  const n=newEp(t),u=upcoming(t);
-  return `<div class="li" data-id="${t.id}"><div class="poster" style="--g:${grad(t.t)}"><img src="${t.img}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg');this.remove()"><span class="pt">${esc(t.t)}</span></div><div class="li-body"><h4>${esc(t.t)}</h4><div class="li-meta">${t.svc} \u00b7 ${t.g.slice(0,2).join(', ')} \u00b7 ${t.yr}</div>${n?`<div class="li-ep new"><i></i>New episode: ${full(n)}</div>`:''}${u?`<div class="li-ep soon"><i></i>${u}</div>`:''}${!n&&!u?'<div class="li-ep none">No new or upcoming episodes known</div>':''}</div><button class="heart on" data-heart="${t.id}" aria-label="Remove from Favourites">&#9829;</button></div>`;
+  const n=newEp(t),r=recentEp(t),u=upcoming(t);
+  return `<div class="li" data-id="${t.id}"><div class="poster" style="--g:${grad(t.t)}"><img src="${t.img}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg');this.remove()"><span class="pt">${esc(t.t)}</span></div><div class="li-body"><h4>${esc(t.t)}</h4><div class="li-meta">${t.svc} \u00b7 ${t.g.slice(0,2).join(', ')} \u00b7 ${t.yr}</div>${n?`<div class="li-ep new"><i></i>New episode: ${full(n)}</div>`:''}${r?`<div class="li-ep recent"><i></i>Recent episode: ${full(r)}</div>`:''}${u?`<div class="li-ep soon"><i></i>${u}</div>`:''}${!n&&!r&&!u?'<div class="li-ep none">No new or upcoming episodes known</div>':''}</div><button class="heart on" data-heart="${t.id}" aria-label="Remove from Favourites">&#9829;</button></div>`;
 }
 function renderSeeAll(){
-  const L=LISTS[S.list],list=L.get(),filt=[...S.svc,...S.genre];
+  const L=LISTS[S.list],list=L.get(),filt=[...(useSvc()?S.svc:[]),...S.genre];
   if(S.list==='fav'){
     $('#seeScreen').innerHTML=`<div class="screen-bar"><button class="icon-btn" data-back aria-label="Back">&larr;</button><h2>My List<small>${list.length} ${kindWord()} \u00b7 filters not applied</small></h2></div>${list.length?`<div class="list-grid">${list.map(listItem).join('')}</div>`:'<div class="empty">Tap the heart on any title to add it here.</div>'}`;
     return;
@@ -129,7 +133,7 @@ function build(){
   document.addEventListener('mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>5)drag.m=true;if(drag.m)drag.t.scrollLeft=drag.l-dx;});
   document.addEventListener('mouseup',()=>{if(drag&&drag.m)S.noClick=true;drag=null;setTimeout(()=>{S.noClick=false;},0);});
   document.addEventListener('click',e=>{if(S.noClick){e.stopPropagation();e.preventDefault();}},true);
-  $('#filters').innerHTML=`<div><div class="filter-card"><div><h4>Network / service</h4><div class="chips">${SERVICES.map(s=>`<button class="chip" data-s="${s}">${s}</button>`).join('')}</div></div><div><h4>Genre</h4><div class="chips">${GENRES.map(s=>`<button class="chip" data-g="${s}">${s}</button>`).join('')}</div></div><button class="btn-block" id="clear">Clear all filters</button></div></div>`;
+  $('#filters').innerHTML=`<div><div class="filter-card"><div id="svcGroup"><h4>Network / service</h4><div class="chips">${SERVICES.map(s=>`<button class="chip" data-s="${s}">${s}</button>`).join('')}</div></div><div><h4>Genre</h4><div class="chips">${GENRES.map(s=>`<button class="chip" data-g="${s}">${s}</button>`).join('')}</div></div><button class="btn-block" id="clear">Clear all filters</button></div></div>`;
   document.addEventListener('click',e=>{
     const t=e.target.closest('button,.card,.slide,.chip');if(!t)return;
     const d=t.dataset;
@@ -160,7 +164,7 @@ function tog(set,v){set.has(v)?set.delete(v):set.add(v);save();refresh();}
 // scan-on-open: skeleton + status pill, then reveal
 function scan(hold){
   const c=$('#scanwrap'),bar=$('#scanbar');c.className='loading';bar.hidden=false;
-  const steps=SERVICES.filter(s=>!S.svc.size||S.svc.has(s));
+  const steps=useSvc()?SERVICES.filter(s=>!S.svc.size||S.svc.has(s)):['movie catalogue'];
   let i=0;const lab=$('#scanlab'),fill=$('#scanfill');
   const tick=()=>{
     lab.textContent='Scanning '+steps[Math.min(i,steps.length-1)]+(S.genre.size?' · '+[...S.genre].join(', '):'')+'…';

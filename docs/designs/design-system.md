@@ -16,7 +16,8 @@ Dark, cinematic, poster-driven. Material 3 on Android (Compose). Source of truth
 | accentSecondary | #5EC8FF | Kickers, "Because you like..." reasons |
 | onAccent | #0B0D12 | Text on accent |
 | favourite | #FF4D79 | Favourite (heart) state |
-| newEpisode | #FFB020 | "NEW" badge |
+| newEpisode | #FFB020 | "NEW" badge (episode aired 7 days ago or less) |
+| recent | surfaceHighest bg, onMuted text | "RECENT" badge (aired 8-30 days ago), no pulse |
 
 Posters come from the data sources (TVmaze `image.medium`, Cinemeta `poster`). Fallback when an image fails: deterministic gradient (from title) with the title text on the poster. Overlay a bottom scrim (black ~65% to transparent). Hero backdrop = blurred poster (22dp blur, slow zoom) plus scrim, with the sharp poster beside the text.
 
@@ -43,12 +44,13 @@ Posters 2:3. Hero 340-420dp tall on compact, 300-440dp on larger; phone landscap
 ## Shared components
 - **SegmentedToggle** (TV Shows / Movies), sliding thumb.
 - **SearchField** (pill, 44dp, clear button when text present).
-- **FilterButton** with active-count badge; **FilterPanel**: animated expand, chip groups (network/service: Netflix, HBO, Apple TV+, Prime Video, Disney+, Hulu; genre), full-width "Clear all filters" button.
+- **FilterButton** with active-count badge; **FilterPanel**: animated expand, chip groups (network/service: Netflix, HBO, Apple TV+, Prime Video, Disney+, Hulu - TV Shows section only; genre - both sections). In Movies the whole Network / service group is hidden and service is not used for filtering, full-width "Clear all filters" button.
 - **HeroBanner**: auto-advancing pager (5s), blurred backdrop, poster, kicker, title, meta, Favourite button, dots.
 - **TitleCarousel**: title + subtitle + "See all" text button, horizontal scroll (max 12 items).
 - **PosterCard**: poster image with gradient fallback, heart button (36dp visual, 48dp touch target), optional NEW badge, caption (service - genre, or reason).
 - **SeeAllScreen**: top bar with back arrow, title, count, applied-filter summary, adaptive poster grid.
 - **MyListScreen** (also opened by Favourites "See all"): top bar with back arrow, adaptive grid of list cards (poster, title, service - genre - year, full-text episode info, heart to remove); columns = `GridCells.Adaptive(~320dp)` so 1 column on portrait phones, 2-3 on landscape/tablets. Episode text: amber "New episode: Season 1, Episode 1"; blue "Coming soon: Fri 14 Nov - Season 3, Episode 7" (only when the date is known); otherwise muted "No new or upcoming episodes known".
+- Episode states: NEW (amber, pulsing) for <= 7 days; RECENT (neutral badge, e.g. "RECENT S3 E2") for 8-30 days; on My List "New episode: Season 3, Episode 4" (amber) or "Recent episode: Season 3, Episode 2" (muted). Older than 30 days shows no badge.
 - **BackToTopButton**: 40dp accent circle, top right below the top bar, appears after scrolling about 700dp, fades/scales in and out (220ms), jumps instantly to top.
 - **OfflineIndicator**: small muted line with amber dot, "Offline - showing saved data", under the top bar; shown when on mobile data.
 - **ScanStatusPill**, **Skeletons**, **Snackbar** (with Undo), **BottomNav / NavRail** (Home, My List). There is no Search tab (search field is on Home) and no Settings page.
@@ -58,6 +60,9 @@ Posters 2:3. Hero 340-420dp tall on compact, 300-440dp on larger; phone landscap
 - Scan on open is always on, per section (TV Shows / Movies). Switching section starts a new scan for that section, skipped if it was scanned in the last 24h. Scans respect the saved filters.
 - Scans run on Wi-Fi only. On mobile data the previous saved data is shown with the OfflineIndicator.
 - All carousels scroll horizontally (swipe).
+
+## Filter retention rule
+Service and genre selections are stored independently and persist on device. Switching TV Shows -> Movies -> TV Shows keeps the TV service selection: while in Movies the service selection is kept but hidden and ignored (badge counts genres only); on returning to TV the service chips and badge count (services + genres) are restored.
 
 ## Rules
 - Movies and TV shows share every layout; only data differs.

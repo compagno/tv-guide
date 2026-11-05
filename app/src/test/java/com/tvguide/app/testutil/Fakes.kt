@@ -1,0 +1,190 @@
+package com.tvguide.app.testutil
+
+import com.tvguide.app.data.local.UserPreferences
+import com.tvguide.app.data.local.UserPreferencesStore
+import com.tvguide.app.data.remote.cinemeta.CinemetaApi
+import com.tvguide.app.data.remote.tvmaze.TvMazeApi
+import com.tvguide.app.domain.episodes.EpisodeSource
+import com.tvguide.app.domain.favourites.FavouriteEntry
+import com.tvguide.app.domain.favourites.FavouritesStore
+import com.tvguide.app.domain.model.Episode
+import com.tvguide.app.domain.model.Filters
+import com.tvguide.app.domain.model.Service
+import com.tvguide.app.domain.model.Title
+import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.domain.scan.CatalogSource
+import com.tvguide.app.domain.scan.NetworkStatus
+import com.tvguide.app.domain.scan.ScanLog
+import com.tvguide.app.domain.scan.ScanOutcome
+import com.tvguide.app.domain.scan.ScanRequest
+import com.tvguide.app.domain.scan.TitleCache
+import com.tvguide.app.domain.scan.TitleScanner
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/** Builds a [Title] with sensible defaults so tests only mention what matters. */
+fun title(
+    id: String,
+    name: String = id,
+    kind: TitleKind = TitleKind.TV,
+    service: Service? = null,
+    genres: List<String> = emptyList(),
+    rating: Double? = null,
+    year: Int? = null,
+    imageUrl: String? = null,
+) = Title(id, kind, name, service, genres, imageUrl, year, rating)
+
+/** A clock tests can move forward. */
+class MutableClock(private var now: Instant) : Clock() {
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+    override fun withZone(zone: ZoneId?): Clock = this
+    override fun instant(): Instant = now
+    fun advance(by: Duration) {
+        now = now.plus(by)
+    }
+}
+
+/** Replaces Dispatchers.Main so ViewModels can run in unit tests. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainDispatcherRule(
+    val dispatcher: TestDispatcher = StandardTestDispatcher(),
+) : TestWatcher() {
+    override fun starting(description: Description) = Dispatchers.setMain(dispatcher)
+    override fun finished(description: Description) = Dispatchers.resetMain()
+}
+
+/** Source that answers from a map and remembers every request. A value can also be an exception. */
+class FakeCatalogSource(
+    private val answers: MutableMap<ScanRequest, Result<List<Title>>> = mutableMapOf(),
+) : CatalogSource {
+    val requests = mutableListOf<ScanRequest>()
+
+    fun answer(request: ScanRequest, titles: List<Title>) {
+        answers[request] = Result.success(titles)
+    }
+
+    fun fail(request: ScanRequest, error: Throwable) {
+        answers[request] = Result.failure(error)
+    }
+
+    override suspend fun fetch(request: ScanRequest): List<Title> {
+        requests += request
+        return (answers[request] ?: Result.success(emptyList())).getOrThrow()
+    }
+}
+
+class InMemoryTitleCache : TitleCache {
+    private val saved = mutableMapOf<TitleKind, List<Title>>()
+    override suspend fun load(kind: TitleKind): List<Title> = saved[kind].orEmpty()
+    override suspend fun replaceAll(kind: TitleKind, titles: List<Title>) {
+        saved[kind] = titles
+    }
+}
+
+class InMemoryScanLog : ScanLog {
+    private val scans = mutableMapOf<TitleKind, Map<ScanRequest, Instant>>()
+    override suspend fun lastScans(kind: TitleKind): Map<ScanRequest, Instant> = scans[kind].orEmpty()
+    override suspend fun record(kind: TitleKind, requests: Set<ScanRequest>, at: Instant) {
+        scans[kind] = scans[kind].orEmpty() + requests.associateWith { at }
+    }
+}
+
+class FakeNetwork(var onWifi: Boolean = true) : NetworkStatus {
+    override fun isOnWifi(): Boolean = onWifi
+}
+
+class InMemoryFavouritesStore : FavouritesStore {
+    private val entries = MutableStateFlow<List<FavouriteEntry>>(emptyList())
+    override fun observeAll(): Flow<List<FavouriteEntry>> = entries
+    override suspend fun upsert(entry: FavouriteEntry) {
+        entries.value = entries.value.filterNot { it.title.id == entry.title.id } + entry
+    }
+
+    override suspend fun delete(id: String) {
+        entries.value = entries.value.filterNot { it.title.id == id }
+    }
+}
+
+class FakeUserPreferencesStore(initial: UserPreferences = UserPreferences()) : UserPreferencesStore {
+    private val state = MutableStateFlow(initial)
+    override val preferences: Flow<UserPreferences> = state
+    val current: UserPreferences get() = state.value
+    override suspend fun setKind(kind: TitleKind) {
+        state.value = state.value.copy(kind = kind)
+    }
+
+    override suspend fun setFilters(filters: Filters) {
+        state.value = state.value.copy(filters = filters)
+    }
+}
+
+/** Scanner whose answer is scripted by the test; records every call. */
+class FakeTitleScanner(
+    private val onScan: suspend (TitleKind, Filters) -> ScanOutcome,
+) : TitleScanner {
+    val calls = mutableListOf<Pair<TitleKind, Filters>>()
+    override suspend fun scan(kind: TitleKind, filters: Filters): ScanOutcome {
+        calls += kind to filters
+        return onScan(kind, filters)
+    }
+}
+
+class FakeEpisodeSource(
+    private val episodesById: Map<String, List<Episode>> = emptyMap(),
+    private val failingIds: Set<String> = emptySet(),
+) : EpisodeSource {
+    val asked = mutableListOf<String>()
+    override suspend fun episodes(title: Title): List<Episode> {
+        asked += title.id
+        if (title.id in failingIds) throw java.io.IOException("episodes unavailable for ${title.id}")
+        return episodesById[title.id].orEmpty()
+    }
+}
+
+/** TVmaze API double: pages by number (default "[]"), episodes by show id. */
+class FakeTvMazeApi(
+    private val pages: Map<Int, String> = emptyMap(),
+    private val episodesByShow: Map<Long, String> = emptyMap(),
+    private val everyPage: String? = null,
+    private val error: Throwable? = null,
+) : TvMazeApi {
+    val requestedPages = mutableListOf<Int>()
+    val requestedEpisodeShows = mutableListOf<Long>()
+
+    override suspend fun showsPage(page: Int): String {
+        requestedPages += page
+        error?.let { throw it }
+        return everyPage ?: pages[page] ?: "[]"
+    }
+
+    override suspend fun episodes(showId: Long): String {
+        requestedEpisodeShows += showId
+        error?.let { throw it }
+        return episodesByShow[showId] ?: "[]"
+    }
+}
+
+class FakeCinemetaApi(
+    private val answers: Map<String?, String> = emptyMap(),
+    private val error: Throwable? = null,
+) : CinemetaApi {
+    val requestedGenres = mutableListOf<String?>()
+    override suspend fun topMovies(genre: String?): String {
+        requestedGenres += genre
+        error?.let { throw it }
+        return answers[genre] ?: """{"metas":[]}"""
+    }
+}

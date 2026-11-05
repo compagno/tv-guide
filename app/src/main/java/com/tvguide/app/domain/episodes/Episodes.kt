@@ -1,0 +1,86 @@
+package com.tvguide.app.domain.episodes
+
+import com.tvguide.app.domain.model.Episode
+import com.tvguide.app.domain.model.EpisodeInfo
+import com.tvguide.app.domain.model.EpisodeRef
+import com.tvguide.app.domain.model.Title
+import com.tvguide.app.domain.model.UpcomingEpisode
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+/** Loads the episode list of a show (TVmaze). Movies return an empty list. */
+interface EpisodeSource {
+    suspend fun episodes(title: Title): List<Episode>
+}
+
+/** Works out "new", "recent" and "upcoming" from an episode list. */
+object EpisodeInfoResolver {
+    /** An episode counts as new if it aired within this many days before today (inclusive). */
+    const val NEW_WINDOW_DAYS = 7L
+
+    /** Aired after the new window but within this many days (inclusive) = recent. Older = nothing. */
+    const val RECENT_WINDOW_DAYS = 30L
+
+    private data class Dated(val season: Int, val number: Int, val date: LocalDate)
+
+    private val OLDEST_FIRST = compareBy<Dated>({ it.date }, { it.season }, { it.number })
+
+    /**
+     * New = latest episode aired today or within the new window; Recent = the latest one when it is
+     * older than that but within the recent window; Upcoming = earliest episode after today.
+     */
+    fun resolve(episodes: List<Episode>, today: LocalDate): EpisodeInfo {
+        val dated = episodes.mapNotNull { e -> e.airdate?.let { Dated(e.season, e.number, it) } }
+        val latestAired = dated.filter { !it.date.isAfter(today) }.maxWithOrNull(OLDEST_FIRST)
+        val nextUp = dated.filter { it.date.isAfter(today) }.minWithOrNull(OLDEST_FIRST)
+
+        val ageInDays = latestAired?.let { ChronoUnit.DAYS.between(it.date, today) }
+        val newEpisode = latestAired?.takeIf { ageInDays!! <= NEW_WINDOW_DAYS }?.let { EpisodeRef(it.season, it.number) }
+        val recent = latestAired
+            ?.takeIf { newEpisode == null && ageInDays!! <= RECENT_WINDOW_DAYS }
+            ?.let { EpisodeRef(it.season, it.number) }
+        val upcoming = nextUp?.let { UpcomingEpisode(EpisodeRef(it.season, it.number), it.date) }
+        return EpisodeInfo(newEpisode = newEpisode, upcoming = upcoming, recentEpisode = recent)
+    }
+}
+
+/** Kind of an episode line, so the UI can colour it (amber, grey, blue, muted). */
+enum class EpisodeLineKind { NEW, RECENT, UPCOMING, NONE }
+
+/** One line of episode text. */
+data class EpisodeLine(val kind: EpisodeLineKind, val text: String)
+
+/** Badge drawn on a poster card or hero: amber NEW or grey RECENT, with the short episode label. */
+data class CardBadge(val kind: EpisodeLineKind, val label: String)
+
+/** Turns [EpisodeInfo] into the text shown on the My List screen and badges. */
+object EpisodeInfoFormatter {
+    private val DAY_FORMAT = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+
+    /** Short badge label, e.g. "S3 E4". */
+    fun badge(ref: EpisodeRef): String = "S${ref.season} E${ref.number}"
+
+    /** Card badge: "NEW S3 E4" (amber) or "RECENT S3 E12" (grey); null when neither applies. */
+    fun cardBadge(info: EpisodeInfo): CardBadge? = when {
+        info.newEpisode != null -> CardBadge(EpisodeLineKind.NEW, "NEW ${badge(info.newEpisode)}")
+        info.recentEpisode != null -> CardBadge(EpisodeLineKind.RECENT, "RECENT ${badge(info.recentEpisode)}")
+        else -> null
+    }
+
+    /** Lines for the My List card. Never empty: falls back to a single NONE line. */
+    fun lines(info: EpisodeInfo): List<EpisodeLine> {
+        val lines = buildList {
+            info.newEpisode?.let { add(EpisodeLine(EpisodeLineKind.NEW, "New episode: ${spelledOut(it)}")) }
+            info.recentEpisode?.let { add(EpisodeLine(EpisodeLineKind.RECENT, "Recent episode: ${spelledOut(it)}")) }
+            info.upcoming?.let {
+                val day = DAY_FORMAT.format(it.date)
+                add(EpisodeLine(EpisodeLineKind.UPCOMING, "Coming soon: $day – ${spelledOut(it.ref)}"))
+            }
+        }
+        return lines.ifEmpty { listOf(EpisodeLine(EpisodeLineKind.NONE, "No new or upcoming episodes known")) }
+    }
+
+    private fun spelledOut(ref: EpisodeRef) = "Season ${ref.season}, Episode ${ref.number}"
+}

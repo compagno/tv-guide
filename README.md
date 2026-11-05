@@ -1,18 +1,65 @@
 # TV Guide
 
-Personal Android app to track TV shows and movies across streaming services (Netflix, HBO, Apple TV+, Prime, etc.), see what's new, and get suggestions.
+Personal Android app to track TV shows and movies across streaming services (Netflix, HBO, Apple TV+, Prime Video, Disney+, Hulu), see what is new, and get suggestions. Dark, poster-driven, Netflix-style layout. Single user, no accounts, **no API keys**.
 
-> This README is expanded by the developer agent as the project is built. See `CLAUDE.md` for the project brief and workflow.
+## What it does (Home feature)
+- **Scan on open**: fetches top shows (TVmaze) or movies (Cinemeta) for the current section. Scans use the saved filters, run on Wi-Fi only, and a request is not repeated within 24h. On mobile data the saved data is shown with an "Offline" line.
+- **TV Shows / Movies** are separate sections with the same layout. Movies have no service filter (genre only).
+- **Hero banner, Favourites, Suggested for you, Top** carousels (max 12 items, "See all" shows everything). Search field and collapsible filters (saved on the device).
+- **Favourites** (heart, with Undo). My List shows episode info: NEW (aired within 7 days), RECENT (8-30 days), coming soon.
+- **New-episode notifications** (always on, daily background check on Wi-Fi). Turn them off in Android settings if you do not want them.
+- Back-to-top arrow appears when scrolled far down. Layouts adapt to phones, tablets, portrait and landscape.
+
+## How it is built
+Kotlin, Jetpack Compose (Material 3), single activity, MVVM + repositories.
+Hilt (DI), Room (saved titles, scan log, favourites), DataStore (filters and section), Retrofit + OkHttp (network, JSON read by hand with kotlinx.serialization), Coil (images), WorkManager (new-episode check).
+Tests: JUnit 4, coroutines-test, Turbine, Robolectric (Room).
+
+## Project structure
+```
+app/src/main/java/com/tvguide/app/
+  MainActivity.kt, TvGuideApplication.kt   entry points (window size, permissions, WorkManager setup)
+  domain/                                  plain Kotlin rules, no Android - the core of the app
+    model/                                 Title, Filters, EpisodeInfo ...
+    scan/                                  ScanPlanner (what to fetch), ScanPolicy (24h + Wi-Fi rules), ScanTitles (runs a scan)
+    favourites/  suggest/  hero/           favourites + undo, suggestions, hero selection
+    episodes/                              new/recent/upcoming logic and the texts shown
+    notify/                                NewEpisodeChecker (which alerts to send)
+  data/
+    remote/                                TVmaze + Cinemeta parsing, Retrofit APIs
+    local/                                 DataStore (filters), db/ Room (cache, scan log, favourites)
+    system/                                Wi-Fi check
+  work/                                    background worker + notifications
+  di/AppModule.kt                          Hilt wiring (read this to see how everything connects)
+  ui/
+    theme/                                 colours, typography, spacing, layout sizes (one place)
+    components/                            reusable pieces: PosterCard, HeroBanner, filters, skeletons ...
+    home/                                  HomeViewModel, HomeUiState, HomeScreen, See all / My List screens
+    TvGuideApp.kt                          navigation (Home, My List), snackbar, bottom bar / rail
+app/src/test/                              unit tests (see below)
+docs/designs/                              approved mockups and design-system.md (source of truth for the look)
+```
+Key places: scan rules in `domain/scan`, screen state in `ui/home/HomeViewModel.kt`, look in `ui/theme/Theme.kt`.
+
+## Set up, run, test (no keys needed)
+Requirements: JDK 17 and the Android SDK (`local.properties` with `sdk.dir=...`, or `ANDROID_HOME`). Android Studio is optional.
+```
+./gradlew testDebugUnitTest      # run all tests
+./gradlew assembleDebug          # build the APK
+```
+The APK is created at `app/build/outputs/apk/debug/app-debug.apk`.
+Install on a phone with USB debugging: `adb install -r app/build/outputs/apk/debug/app-debug.apk`
+(or copy the file to the phone and open it; allow "install unknown apps" once).
+Notes: on first start the app asks for notification permission (Android 13+). Scans only run on Wi-Fi.
 
 ## How AI is used in this project
 The project is built by a team of AI agents (Claude Code subagents defined in `.claude/agents/`), coordinated by a "general manager" session:
-- **designer** – mockups and visual sign-off
-- **developer** – test-first implementation on feature branches
-- **code-reviewer** – reviews tests and code before commits
-- **qa** – tests each feature branch before it is merged
-- **brainstormer** – discusses new feature ideas with the owner
+- **designer** - mockups and visual sign-off
+- **developer** - test-first implementation on feature branches, keeps this README current
+- **code-reviewer** - reviews tests and code before commits
+- **qa** - tests each feature branch before it is merged
+- **brainstormer** - discusses new feature ideas with the owner
 
-Every feature follows: approved design → branch → tests → review → implementation → review → commit → QA → merge. Full rules in `CLAUDE.md`.
+Every feature follows: approved design -> branch -> tests first -> test review -> implementation -> designer sign-off -> code review -> commit -> QA -> merge. Full rules in `CLAUDE.md`.
 
-## Project structure
-_To be filled in once the app is scaffolded._
+Note: the saved title cache is never pruned (it only grows slowly; acceptable for one user).

@@ -210,3 +210,7 @@ body{background:#05060A;color:var(--on-bg);font-family:var(--font);min-height:10
 
 .short .seg button{padding:7px 10px}
 .short .topbar{gap:var(--s2)}
+
+/* Recent (8-30 days) = neutral, no pulse; NEW (<= 7 days) stays amber */
+.badge-new.recent{background:var(--surface-3);color:var(--on-muted);animation:none;border:1px solid #ffffff22}
+.li-ep.recent{color:var(--on-muted)}.li-ep.recent i{background:var(--on-muted)}

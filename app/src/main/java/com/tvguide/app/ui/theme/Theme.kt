@@ -1,0 +1,102 @@
+package com.tvguide.app.ui.theme
+
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Colour tokens from docs/designs/design-system.md. All colours of the app live here. */
+object AppColors {
+    val Background = Color(0xFF0B0D12)
+    val Surface = Color(0xFF141822)
+    val SurfaceVariant = Color(0xFF1E2330)
+    val SurfaceHighest = Color(0xFF2A3040)
+    val Outline = Color(0xFF2F3647)
+    val OnBackground = Color(0xFFF2F4F8)
+    val OnMuted = Color(0xFF9AA3B5)
+    val Accent = Color(0xFF8B7BFF)
+    val AccentSecondary = Color(0xFF5EC8FF)
+    val OnAccent = Color(0xFF0B0D12)
+    val Favourite = Color(0xFFFF4D79)
+    val NewEpisode = Color(0xFFFFB020)
+
+    /** Dark text on the amber NEW badge. */
+    val OnNewEpisode = Color(0xFF2A1B00)
+
+    /** Palette for the deterministic poster fallback gradient. */
+    val PosterFallback = listOf(
+        Color(0xFF6D3DF0), Color(0xFFE0457B), Color(0xFF1FA2C9), Color(0xFFF08A2E),
+        Color(0xFF2BB673), Color(0xFFC0392B), Color(0xFF5B6EE1), Color(0xFF9B59B6),
+    )
+}
+
+/** Spacing on a 4dp grid. */
+object Spacing {
+    val Xs = 4.dp
+    val Sm = 8.dp
+    val Md = 12.dp
+    val Lg = 16.dp
+    val Xl = 24.dp
+    val Xxl = 32.dp
+}
+
+/** Animation durations in milliseconds (design-system.md "Motion"). */
+object Motion {
+    const val PRESS = 120
+    const val STATE_CHANGE = 220
+    const val EXPAND = 280
+    const val CONTENT_REVEAL = 450
+    const val HERO_CROSS_FADE = 600
+    const val HEART_POP = 300
+    const val HERO_ADVANCE_MS = 5_000L
+    const val SNACKBAR_MS = 3_000L
+}
+
+private val DarkColors = darkColorScheme(
+    primary = AppColors.Accent,
+    onPrimary = AppColors.OnAccent,
+    secondary = AppColors.AccentSecondary,
+    background = AppColors.Background,
+    onBackground = AppColors.OnBackground,
+    surface = AppColors.Surface,
+    onSurface = AppColors.OnBackground,
+    surfaceVariant = AppColors.SurfaceVariant,
+    onSurfaceVariant = AppColors.OnMuted,
+    outline = AppColors.Outline,
+    error = AppColors.Favourite,
+)
+
+private val AppTypography = Typography(
+    headlineLarge = TextStyle(fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 42.sp), // hero title
+    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold),                              // screen title
+    titleMedium = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold),                             // row title
+    bodyLarge = TextStyle(fontSize = 15.sp),
+    bodyMedium = TextStyle(fontSize = 13.sp),
+    bodySmall = TextStyle(fontSize = 12.sp),
+    labelLarge = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),                          // chips, buttons
+    labelMedium = TextStyle(fontSize = 11.sp),
+    labelSmall = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.4.sp), // badges
+)
+
+private val AppShapes = Shapes(
+    small = RoundedCornerShape(8.dp),   // chips, badges
+    medium = RoundedCornerShape(12.dp), // posters
+    large = RoundedCornerShape(20.dp),  // hero, panels
+)
+
+/** Pill shape for search field, buttons and the segmented toggle. */
+val PillShape = CircleShape
+
+/** The app theme: dark and cinematic only. */
+@Composable
+fun TvGuideTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = DarkColors, typography = AppTypography, shapes = AppShapes, content = content)
+}
