@@ -54,16 +54,41 @@ interface FavouriteDao {
     suspend fun delete(id: String)
 }
 
+/** Saved TVmaze service lookups. */
+@Dao
+interface ServiceLookupDao {
+    @Query("SELECT * FROM service_lookup WHERE imdbId IN (:ids)")
+    suspend fun load(ids: List<String>): List<ServiceLookupEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(rows: List<ServiceLookupEntity>)
+}
+
 /** The app's local database. */
 @Database(
-    entities = [CachedTitleEntity::class, FavouriteTitleEntity::class, ScanLogEntity::class],
-    version = 2,
+    entities = [CachedTitleEntity::class, FavouriteTitleEntity::class, ScanLogEntity::class, ServiceLookupEntity::class],
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun cachedTitleDao(): CachedTitleDao
     abstract fun scanLogDao(): ScanLogDao
     abstract fun favouriteDao(): FavouriteDao
+    abstract fun serviceLookupDao(): ServiceLookupDao
+}
+
+/**
+ * Version 2 -> 3: TV titles are now identified by IMDb id instead of the TVmaze id, and a table for saved
+ * service lookups is added. Old TV favourites (ids like "tv123") are dropped by owner decision; movie favourites
+ * stay. The cache and the scan log are emptied so the next scan refills them with the new ids.
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DELETE FROM favourites WHERE kind = 'TV'")
+        db.execSQL("DELETE FROM cached_titles")
+        db.execSQL("DELETE FROM scan_log")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `service_lookup` (`imdbId` TEXT NOT NULL, `service` TEXT, PRIMARY KEY(`imdbId`))")
+    }
 }
 
 /**

@@ -1,6 +1,6 @@
 package com.tvguide.app.domain.scan
 
-import com.tvguide.app.domain.model.Service
+import com.tvguide.app.domain.model.TitleKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,9 +13,9 @@ import java.time.Instant
  */
 class ScanPolicyTest {
     private val now = Instant.parse("2026-11-05T10:00:00Z")
-    private val netflix: ScanRequest = ScanRequest.TvService(Service.NETFLIX)
-    private val hbo: ScanRequest = ScanRequest.TvService(Service.HBO)
-    private val hulu: ScanRequest = ScanRequest.TvService(Service.HULU)
+    private val netflix: ScanRequest = ScanRequest.Top(TitleKind.TV, "Drama")
+    private val hbo: ScanRequest = ScanRequest.Top(TitleKind.TV, "Comedy")
+    private val hulu: ScanRequest = ScanRequest.Top(TitleKind.TV, "Crime")
 
     private fun ago(duration: Duration) = now.minus(duration)
 

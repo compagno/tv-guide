@@ -2,6 +2,7 @@ package com.tvguide.app.data.remote.cinemeta
 
 import com.tvguide.app.data.remote.LenientJson
 import com.tvguide.app.data.remote.asDouble
+import com.tvguide.app.data.remote.asObject
 import com.tvguide.app.data.remote.asText
 import com.tvguide.app.data.remote.asTextList
 import com.tvguide.app.data.remote.leadingYear
@@ -12,44 +13,78 @@ import com.tvguide.app.domain.scan.ScanRequest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
-/** Raw Cinemeta call returning JSON text. */
-interface CinemetaApi {
-    /** `GET /catalog/movie/top.json` or, with a genre, `/catalog/movie/top/genre=<genre>.json`. */
-    suspend fun topMovies(genre: String?): String
+/** Raw Cinemeta catalog call: `/catalog/<type>/top[/genre=<g>][&skip=<n>].json`. */
+interface CinemetaCatalogApi {
+    suspend fun top(kind: TitleKind, genre: String?, skip: Int): String
 }
 
-/** Reads Cinemeta JSON leniently. */
+/** A parsed catalog page: the usable titles and how many entries the server really sent. */
+data class CatalogPage(val titles: List<Title>, val rawEntryCount: Int)
+
+/** Reads Cinemeta JSON leniently: one odd entry never loses the others. */
 object CinemetaParser {
-    /** @throws com.tvguide.app.data.remote.CatalogParseException if [json] is not a JSON object at all. */
-    fun parseMovies(json: String): List<Title> {
-        val metas = LenientJson.parseObject(json)["metas"] as? JsonArray ?: return emptyList()
-        return metas.mapNotNull { (it as? JsonObject)?.let(::parseMovie) }
+    /** Titles of a catalog or search answer. @throws com.tvguide.app.data.remote.CatalogParseException if [json] is not a JSON object. */
+    fun parseCatalog(json: String, kind: TitleKind): List<Title> = parseCatalogPage(json, kind).titles
+
+    /** Same as [parseCatalog] but also tells how many entries the server sent (a full page means "maybe more"). */
+    fun parseCatalogPage(json: String, kind: TitleKind): CatalogPage {
+        val metas = LenientJson.parseObject(json)["metas"] as? JsonArray ?: return CatalogPage(emptyList(), 0)
+        return CatalogPage(metas.mapNotNull { (it as? JsonObject)?.let { meta -> parseMeta(meta, kind) } }, metas.size)
     }
 
-    private fun parseMovie(meta: JsonObject): Title? {
-        val id = meta["id"].asText() ?: return null
+    /** `/catalog/<type>/top/search=<q>.json` hits: only id, name, poster and year are known, genres usually not. */
+    fun parseSearchResults(json: String, kind: TitleKind): List<Title> = parseCatalog(json, kind)
+
+    /** `/meta/<type>/<imdbId>.json`; null when the answer has no usable meta. */
+    fun parseMeta(json: String, kind: TitleKind): Title? {
+        val meta = LenientJson.parseObject(json)["meta"].asObject() ?: return null
+        return parseMeta(meta, kind)
+    }
+
+    private fun parseMeta(meta: JsonObject, kind: TitleKind): Title? {
+        val id = meta["imdb_id"].asText() ?: meta["id"].asText() ?: return null
         val name = meta["name"].asText() ?: return null
+        val released = meta["released"].asText()?.take(DATE_LENGTH)?.takeIf { it.leadingYear() != null }
+        val releaseInfo = meta["releaseInfo"].asText() ?: meta["year"].asText()
         return Title(
             id = id,
-            kind = TitleKind.MOVIE,
+            kind = kind,
             name = name,
-            service = null, // Cinemeta does not say where a movie streams
-            genres = meta["genres"].asTextList(),
+            service = null, // Cinemeta does not say where a title streams
+            genres = meta["genres"].asTextList().ifEmpty { meta["genre"].asTextList() },
             imageUrl = meta["poster"].asText(),
-            year = meta["releaseInfo"].asText().leadingYear(),
+            year = releaseInfo.leadingYear(),
             rating = meta["imdbRating"].asText()?.toDoubleOrNull() ?: meta["imdbRating"].asDouble(),
+            // Movies have no premiere date in the app: only the TV rules (aired, not ended) use it.
+            premiered = if (kind == TitleKind.TV) released else null,
+            isEnded = kind == TitleKind.TV && meta["status"].asText().equals("Ended", ignoreCase = true),
+            country = meta["country"].asText(),
         )
     }
+
+    /** "2022-02-18T00:00:00.000Z" -> "2022-02-18". */
+    private const val DATE_LENGTH = 10
 }
 
-/** Fetches [ScanRequest.MovieTop] and [ScanRequest.MovieGenre] requests from Cinemeta (keeps its order). */
-class CinemetaCatalogSource(private val api: CinemetaApi) : CatalogSource {
+/**
+ * Fetches [ScanRequest.Top]: up to [MAX_PAGES] pages of [PAGE_SIZE] from Cinemeta's "top" catalog, in Cinemeta's order.
+ * Stops early when a page is not full, because then there is nothing more to fetch.
+ */
+class CinemetaTopSource(private val api: CinemetaCatalogApi) : CatalogSource {
     override suspend fun fetch(request: ScanRequest): List<Title> {
-        val genre = when (request) {
-            ScanRequest.MovieTop -> null
-            is ScanRequest.MovieGenre -> request.genre
-            is ScanRequest.TvService -> throw IllegalArgumentException("Cinemeta can only fetch movie requests, got $request")
+        require(request is ScanRequest.Top) { "Cinemeta top source can only fetch Top requests, got $request" }
+        val titles = mutableListOf<Title>()
+        for (pageNumber in 0 until MAX_PAGES) {
+            val page = CinemetaParser.parseCatalogPage(api.top(request.kind, request.genre, pageNumber * PAGE_SIZE), request.kind)
+            titles += page.titles
+            // The raw size is checked, not the parsed size: unparseable entries must not end the paging early.
+            if (page.rawEntryCount < PAGE_SIZE) break
         }
-        return CinemetaParser.parseMovies(api.topMovies(genre))
+        return titles.distinctBy { it.id }
+    }
+
+    companion object {
+        const val PAGE_SIZE = 50
+        const val MAX_PAGES = 3
     }
 }

@@ -10,27 +10,18 @@ import com.tvguide.app.data.remote.asTextList
 import com.tvguide.app.data.remote.leadingYear
 import com.tvguide.app.data.remote.serviceFromChannelName
 import com.tvguide.app.data.remote.toHttps
-import com.tvguide.app.domain.ranking.TopRanking
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.model.Episode
+import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
-import com.tvguide.app.domain.scan.CatalogSource
-import com.tvguide.app.domain.scan.ScanRequest
 import kotlinx.serialization.json.JsonObject
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import java.time.format.DateTimeParseException
 
-/**
- * Raw TVmaze calls returning JSON text.
- * [showsPage] page 0 is the first page we want to read, page 1 the next, and so on
- * (the real implementation decides which TVmaze pages these are).
- */
+/** Raw TVmaze episode call: `GET /shows/{id}/episodes`. */
 interface TvMazeApi {
-    /** One page of shows as a JSON array; an empty array `[]` means there are no more pages. */
-    suspend fun showsPage(page: Int): String
-
-    /** `GET /shows/{id}/episodes` */
     suspend fun episodes(showId: Long): String
 }
 
@@ -60,6 +51,43 @@ object TvMazeParser {
         )
     }
 
+    /**
+     * `/search/shows` hits. The title id is the IMDb id so hits can be merged with Cinemeta;
+     * shows without an IMDb id are skipped. Language and service are filled in when TVmaze knows them.
+     */
+    fun parseSearch(json: String): List<Title> =
+        LenientJson.parseArray(json).mapNotNull { hit -> hit.asObject()?.get("show").asObject()?.let(::parseSearchHit) }
+
+    private fun parseSearchHit(show: JsonObject): Title? {
+        val imdbId = show["externals"].asObject()?.get("imdb").asText() ?: return null
+        val name = show["name"].asText() ?: return null
+        return Title(
+            id = imdbId,
+            kind = TitleKind.TV,
+            name = name,
+            service = serviceOf(show),
+            genres = show["genres"].asTextList(),
+            imageUrl = show["image"].asObject()?.get("medium").asText()?.toHttps(),
+            year = show["premiered"].asText().leadingYear(),
+            rating = show["rating"].asObject()?.get("average").asDouble(),
+            premiered = show["premiered"].asText()?.takeIf { it.leadingYear() != null },
+            isEnded = show["status"].asText().equals("Ended", ignoreCase = true),
+            language = show["language"].asText(),
+        )
+    }
+
+    /** The service of one show answer (`/lookup/shows`); null when the channel is not one of ours. */
+    fun parseService(json: String): Service? = serviceOf(LenientJson.parseObject(json))
+
+    /** The TVmaze id of one show answer; null when missing. */
+    fun parseShowId(json: String): Long? = LenientJson.parseObject(json)["id"].asLong()
+
+    private fun serviceOf(show: JsonObject): Service? {
+        val channel = show["network"].asObject()?.get("name").asText()
+        val webChannel = show["webChannel"].asObject()?.get("name").asText()
+        return serviceFromChannelName(channel) ?: serviceFromChannelName(webChannel)
+    }
+
     /** Episodes without a number (specials) are skipped. */
     fun parseEpisodes(json: String): List<Episode> =
         LenientJson.parseArray(json).mapNotNull { element ->
@@ -76,41 +104,28 @@ object TvMazeParser {
     }
 }
 
-/**
- * Fetches [ScanRequest.TvService] requests from TVmaze: only shows of that service, in [TopRanking] order
- * (popularity, rating, newest), no duplicates. Nothing is filtered out here. Any other request type is a programming error.
- * Parsed pages are remembered while the app runs so six service requests read each page only once.
- */
-class TvMazeCatalogSource(private val api: TvMazeApi) : CatalogSource {
-    private val pageCache = mutableMapOf<Int, List<Title>>()
-
-    override suspend fun fetch(request: ScanRequest): List<Title> {
-        require(request is ScanRequest.TvService) { "TVmaze can only fetch TV requests, got $request" }
-        val matching = allPages().filter { it.service == request.service }
-        // Ended and unaired shows are kept (and saved) so search can find them; the Home screen hides them
-        // from Top, Hero and Suggested (see HomeViewModel).
-        return matching.distinctBy { it.id }.sortedWith(TopRanking.comparator)
-    }
-
-    private suspend fun allPages(): List<Title> = buildList {
-        for (page in 0 until MAX_PAGES) {
-            val titles = pageCache[page] ?: TvMazeParser.parseShows(api.showsPage(page)).also { pageCache[page] = it }
-            if (titles.isEmpty()) break
-            addAll(titles)
-        }
-    }
-
-    private companion object {
-        /** Safety limit so a misbehaving server cannot make us read forever (250 shows per page). */
-        const val MAX_PAGES = 8
-    }
+/** Finds the TVmaze show id behind an IMDb id (`/lookup/shows?imdb=`); null when TVmaze does not know the show. */
+interface TvMazeShowIdLookup {
+    suspend fun showIdByImdb(imdbId: String): Long?
 }
 
-/** Episode lists from TVmaze. */
-class TvMazeEpisodeSource(private val api: TvMazeApi) : EpisodeSource {
+/**
+ * Episode lists from TVmaze. Titles are identified by IMDb id, so the TVmaze show id is found first;
+ * found ids are remembered while the app runs (a concurrent map, because several favourites are looked up at once).
+ */
+class TvMazeEpisodeSource(private val api: TvMazeApi, private val lookup: TvMazeShowIdLookup) : EpisodeSource {
+    private val showIds = ConcurrentHashMap<String, Long>()
+
     override suspend fun episodes(title: Title): List<Episode> {
-        if (title.kind != TitleKind.TV) return emptyList()
-        val showId = title.id.removePrefix("tv").toLongOrNull() ?: return emptyList()
+        if (title.kind != TitleKind.TV || !title.id.startsWith("tt")) return emptyList()
+        val showId = showIdOf(title.id) ?: return emptyList()
         return TvMazeParser.parseEpisodes(api.episodes(showId))
+    }
+
+    private suspend fun showIdOf(imdbId: String): Long? {
+        showIds[imdbId]?.let { return it }
+        val found = lookup.showIdByImdb(imdbId) ?: return null
+        showIds[imdbId] = found
+        return found
     }
 }

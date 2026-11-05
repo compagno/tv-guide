@@ -1,21 +1,14 @@
 package com.tvguide.app.domain.scan
 
 import com.tvguide.app.domain.model.Filters
-import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import java.time.Instant
 
 /** One unit of network work. Smaller than a whole section so filters can skip parts. */
 sealed interface ScanRequest {
-    /** Top TV shows of one streaming service. */
-    data class TvService(val service: Service) : ScanRequest
-
-    /** Top movies of one genre. */
-    data class MovieGenre(val genre: String) : ScanRequest
-
-    /** Top movies overall (used when no genre filter is set). */
-    data object MovieTop : ScanRequest
+    /** Cinemeta "top" list of a section, optionally for one genre (3 pages of 50). */
+    data class Top(val kind: TitleKind, val genre: String?) : ScanRequest
 }
 
 /** Why saved data was shown instead of a fresh scan. */

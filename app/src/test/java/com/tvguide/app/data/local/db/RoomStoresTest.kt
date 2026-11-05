@@ -93,12 +93,12 @@ class RoomStoresTest {
     fun `scan log round trips every kind of request`() = runBlocking {
         val log = RoomScanLog(db.scanLogDao())
         val at = Instant.parse("2026-11-05T10:00:00.123Z")
-        log.record(TitleKind.TV, setOf(ScanRequest.TvService(Service.HULU)), at)
-        log.record(TitleKind.MOVIE, setOf(ScanRequest.MovieTop, ScanRequest.MovieGenre("Sci-Fi")), at)
+        log.record(TitleKind.TV, setOf(ScanRequest.Top(TitleKind.TV, null)), at)
+        log.record(TitleKind.MOVIE, setOf(ScanRequest.Top(TitleKind.MOVIE, null), ScanRequest.Top(TitleKind.MOVIE, "Sci-Fi")), at)
 
-        assertEquals(mapOf<ScanRequest, Instant>(ScanRequest.TvService(Service.HULU) to at), log.lastScans(TitleKind.TV))
+        assertEquals(mapOf<ScanRequest, Instant>(ScanRequest.Top(TitleKind.TV, null) to at), log.lastScans(TitleKind.TV))
         assertEquals(
-            mapOf<ScanRequest, Instant>(ScanRequest.MovieTop to at, ScanRequest.MovieGenre("Sci-Fi") to at),
+            mapOf<ScanRequest, Instant>(ScanRequest.Top(TitleKind.MOVIE, null) to at, ScanRequest.Top(TitleKind.MOVIE, "Sci-Fi") to at),
             log.lastScans(TitleKind.MOVIE),
         )
     }
@@ -108,8 +108,8 @@ class RoomStoresTest {
         val log = RoomScanLog(db.scanLogDao())
         val early = Instant.parse("2026-11-04T10:00:00Z")
         val late = Instant.parse("2026-11-05T10:00:00Z")
-        val hulu = ScanRequest.TvService(Service.HULU)
-        val hbo = ScanRequest.TvService(Service.HBO)
+        val hulu = ScanRequest.Top(TitleKind.TV, "Drama")
+        val hbo = ScanRequest.Top(TitleKind.TV, "Comedy")
         log.record(TitleKind.TV, setOf(hulu, hbo), early)
         log.record(TitleKind.TV, setOf(hulu), late)
         assertEquals(mapOf<ScanRequest, Instant>(hulu to late, hbo to early), log.lastScans(TitleKind.TV))

@@ -35,6 +35,10 @@ data class Title(
     val premiered: String? = null,
     /** True for shows that have ended (they are not part of "Top"). */
     val isEnded: Boolean = false,
+    /** Production country as text, e.g. "United States" (Cinemeta); null when unknown. Used by the English-only rule. */
+    val country: String? = null,
+    /** Spoken language as text, e.g. "English" (TVmaze); null when unknown. Used by the English-only rule. */
+    val language: String? = null,
 )
 
 /** One episode of a show. [airdate] is null when the date is not known yet. */

@@ -192,11 +192,10 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `search favourites and panel changes never trigger a scan`() = runTest {
+    fun `favourites and panel changes never trigger a scan`() = runTest {
         val scanner = defaultScanner()
         val viewModel = start(scanner)
 
-        viewModel.setSearchQuery("silo")
         viewModel.toggleFiltersPanel()
         viewModel.toggleFavourite(silo)
         viewModel.undoLastFavouriteChange()
@@ -231,22 +230,22 @@ class HomeViewModelTest {
     // ---- scan results ---------------------------------------------------------------------------
 
     @Test
-    fun `tv top list is sorted by rating`() = runTest {
+    fun `tv top list keeps the order of the scan`() = runTest {
         val viewModel = start()
         assertEquals(
-            listOf("Game of Thrones", "Stranger Things", "Silo", "Severance", "The Bear", "Abbott Elementary"),
+            listOf("Abbott Elementary", "Severance", "Game of Thrones", "The Bear", "Silo", "Stranger Things"), // tvCatalog order
             names(viewModel.state().top),
         )
     }
 
     @Test
-    fun `tv top list ranks by popularity first then rating and leaves out ended shows`() = runTest {
+    fun `tv top list keeps the scan order and leaves out ended shows`() = runTest {
         val hit = title("p1", "Hit", popularity = 99, rating = 5.0)
         val solid = title("p2", "Solid", popularity = 60, rating = 9.0)
         val ended = title("p3", "Over", popularity = 100, rating = 9.9, isEnded = true)
         val viewModel = start(defaultScanner { _, _ -> fresh(listOf(solid, ended, hit)) })
-        assertEquals(listOf("Hit", "Solid"), names(viewModel.state().top))
-        assertEquals(listOf("Hit", "Solid"), names(viewModel.state().hero.map { it.title }))
+        assertEquals(listOf("Solid", "Hit"), names(viewModel.state().top))
+        assertEquals(listOf("Solid", "Hit"), names(viewModel.state().hero.map { it.title }))
     }
 
     @Test
@@ -263,7 +262,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `search finds ended and unaired shows that top hero and suggested hide`() = runTest {
+    fun `ended and unaired shows are hidden from top hero and suggested`() = runTest {
         favourite(severance)
         val ended = title("s1", "Found Ended", genres = listOf("Drama"), popularity = 100, isEnded = true)
         val soon = title("s2", "Found Soon", genres = listOf("Drama"), popularity = 99, premiered = "2027-01-22")
@@ -271,27 +270,10 @@ class HomeViewModelTest {
         val aired = title("s4", "Found Aired", genres = listOf("Drama"), popularity = 1)
         val viewModel = start(defaultScanner { _, _ -> fresh(listOf(ended, soon, undated, aired, severance)) })
 
-        viewModel.setSearchQuery("found")
-        advanceUntilIdle()
-
         val state = viewModel.state()
-        assertEquals(
-            listOf("Found Ended", "Found Soon", "Found Aired", "Found Undated"), // top order, nothing hidden
-            names(state.searchResults.orEmpty()),
-        )
         assertEquals(listOf("Found Aired", "Severance"), names(state.top))
         assertEquals(listOf("Found Aired"), names(state.suggested.map { it.title }))
         assertTrue(state.hero.all { it.title.id in setOf("s4", "tv4") })
-    }
-
-    @Test
-    fun `search still obeys the filters for ended shows`() = runTest {
-        val ended = title("s1", "Found Ended", service = Service.HULU, isEnded = true)
-        val viewModel = start(defaultScanner { _, _ -> fresh(listOf(ended)) })
-        viewModel.toggleService(Service.NETFLIX)
-        viewModel.setSearchQuery("found")
-        advanceUntilIdle()
-        assertEquals(emptyList<Title>(), viewModel.state().searchResults)
     }
 
     @Test
@@ -367,8 +349,8 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.state()
-        assertEquals(listOf("The Bear", "Abbott Elementary"), names(state.top))
-        assertEquals(listOf("The Bear", "Abbott Elementary"), names(state.hero.map { it.title }))
+        assertEquals(listOf("Abbott Elementary", "The Bear"), names(state.top))
+        assertEquals(listOf("Abbott Elementary", "The Bear"), names(state.hero.map { it.title }))
         // Suggested candidates must be Hulu too: The Bear shares Drama with Severance, Abbott shares nothing.
         assertEquals(listOf("The Bear"), names(state.suggested.map { it.title }))
     }
@@ -390,7 +372,7 @@ class HomeViewModelTest {
         viewModel.toggleService(Service.APPLE_TV_PLUS)
         viewModel.toggleGenre("Mystery")
         advanceUntilIdle()
-        assertEquals(listOf("Silo", "Severance"), names(viewModel.state().top))
+        assertEquals(listOf("Severance", "Silo"), names(viewModel.state().top))
 
         viewModel.toggleGenre("Mystery")
         viewModel.toggleGenre("Horror")
@@ -532,7 +514,7 @@ class HomeViewModelTest {
 
         val hero = viewModel.state().hero
 
-        assertEquals(listOf("Severance", "Game of Thrones", "Stranger Things"), names(hero.map { it.title }))
+        assertEquals(listOf("Severance", "Abbott Elementary", "Game of Thrones"), names(hero.map { it.title }))
         assertEquals(EpisodeRef(3, 4), hero.first().newEpisode)
         assertNull(hero[1].newEpisode)
     }
@@ -547,7 +529,7 @@ class HomeViewModelTest {
             ),
         )
         val hero = start(episodes = episodes).state().hero
-        assertEquals(listOf("Silo", "Severance", "Game of Thrones"), names(hero.map { it.title }))
+        assertEquals(listOf("Silo", "Severance", "Abbott Elementary"), names(hero.map { it.title }))
         assertEquals(EpisodeRef(2, 2), hero[0].newEpisode)
         assertEquals(EpisodeRef(3, 4), hero[1].newEpisode)
         assertNull(hero[2].newEpisode)
@@ -580,7 +562,7 @@ class HomeViewModelTest {
         favourite(severance)
         val episodes = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(10)))))
         val hero = start(episodes = episodes).state().hero
-        assertEquals(listOf("Game of Thrones", "Stranger Things", "Silo"), names(hero.map { it.title }))
+        assertEquals(listOf("Abbott Elementary", "Severance", "Game of Thrones"), names(hero.map { it.title }))
     }
 
     @Test
@@ -595,7 +577,7 @@ class HomeViewModelTest {
     @Test
     fun `hero without new episodes shows the three best titles`() = runTest {
         val viewModel = start()
-        assertEquals(listOf("Game of Thrones", "Stranger Things", "Silo"), names(viewModel.state().hero.map { it.title }))
+        assertEquals(listOf("Abbott Elementary", "Severance", "Game of Thrones"), names(viewModel.state().hero.map { it.title }))
     }
 
     // ---- favourites -----------------------------------------------------------------------------
@@ -717,72 +699,6 @@ class HomeViewModelTest {
         assertEquals(EpisodeInfo.NONE, viewModel.state().favourites.single().episodeInfo)
     }
 
-    // ---- search ---------------------------------------------------------------------------------
-
-    @Test
-    fun `no search text means no search results`() = runTest {
-        val state = start().state()
-        assertEquals("rows are loaded", 6, state.top.size)
-        assertNull(state.searchResults)
-    }
-
-    @Test
-    fun `search finds titles by name ignoring case and surrounding spaces`() = runTest {
-        val viewModel = start()
-        viewModel.setSearchQuery("  SIL ")
-        advanceUntilIdle()
-        assertEquals(listOf("Silo"), names(viewModel.state().searchResults.orEmpty()))
-    }
-
-    @Test
-    fun `blank search text counts as not searching`() = runTest {
-        val viewModel = start()
-        viewModel.setSearchQuery("   ")
-        advanceUntilIdle()
-        assertNull(viewModel.state().searchResults)
-    }
-
-    @Test
-    fun `search with no match gives an empty list not null`() = runTest {
-        val viewModel = start()
-        viewModel.setSearchQuery("zzz")
-        advanceUntilIdle()
-        assertEquals(emptyList<Title>(), viewModel.state().searchResults)
-    }
-
-    @Test
-    fun `search results obey the filters`() = runTest {
-        val viewModel = start()
-        viewModel.toggleService(Service.HULU)
-        viewModel.setSearchQuery("a") // matches Severance (Apple) too, which the filter must hide
-        advanceUntilIdle()
-        assertEquals(listOf("The Bear", "Abbott Elementary"), names(viewModel.state().searchResults.orEmpty()))
-    }
-
-    @Test
-    fun `clearing the search text brings the normal rows back`() = runTest {
-        val viewModel = start()
-        viewModel.setSearchQuery("silo")
-        advanceUntilIdle()
-        viewModel.setSearchQuery("")
-        advanceUntilIdle()
-        assertNull(viewModel.state().searchResults)
-        assertEquals("", viewModel.state().searchQuery)
-    }
-
-    @Test
-    fun `switching section clears the search`() = runTest {
-        val viewModel = start()
-        viewModel.setSearchQuery("silo")
-        advanceUntilIdle()
-
-        viewModel.selectKind(TitleKind.MOVIE)
-        advanceUntilIdle()
-
-        assertEquals("", viewModel.state().searchQuery)
-        assertNull(viewModel.state().searchResults)
-    }
-
     // ---- "Up to date" message and episode refresh ---------------------------------------------------
 
     @Test
@@ -876,20 +792,17 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `search text and open panel survive rotation`() = runTest {
+    fun `open panel survives rotation`() = runTest {
         val savedState = SavedStateHandle()
         val first = start(savedState = savedState)
-        first.setSearchQuery("silo")
         first.toggleFiltersPanel()
         advanceUntilIdle()
 
         // Rotation: the ViewModel is recreated with the same saved state.
         val second = start(savedState = savedState)
 
-        assertEquals("silo", second.state().searchQuery)
         assertTrue(second.state().filtersExpanded)
-        assertEquals(listOf("Silo"), names(second.state().searchResults.orEmpty()))
-        assertEquals(setOf("search_query", "filters_expanded"), savedState.keys())
+        assertEquals(setOf("filters_expanded"), savedState.keys())
     }
 
     @Test

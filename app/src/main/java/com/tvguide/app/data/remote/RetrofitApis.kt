@@ -1,98 +1,137 @@
 package com.tvguide.app.data.remote
 
-import com.tvguide.app.data.remote.cinemeta.CinemetaApi
+import com.tvguide.app.data.remote.cinemeta.CinemetaCatalogApi
 import com.tvguide.app.data.remote.tvmaze.TvMazeApi
+import com.tvguide.app.data.remote.tvmaze.TvMazeShowIdLookup
+import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
-import com.tvguide.app.domain.scan.CatalogSource
-import com.tvguide.app.domain.scan.ScanRequest
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.domain.search.SearchCandidateSource
+import com.tvguide.app.domain.search.TitleDetailsSource
+import com.tvguide.app.domain.service.TvMazeLookupApi
+import com.tvguide.app.data.remote.cinemeta.CinemetaParser
+import com.tvguide.app.data.remote.tvmaze.TvMazeParser
 import okhttp3.Interceptor
 import okhttp3.Response
 import retrofit2.HttpException
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
+import java.net.URLEncoder
 
-/** Retrofit description of the TVmaze calls we use. Answers are raw JSON text, parsed by [com.tvguide.app.data.remote.tvmaze.TvMazeParser]. */
+/** Retrofit description of the TVmaze calls we use. Answers are raw JSON text, parsed by [TvMazeParser]. */
 interface TvMazeService {
-    @GET("shows")
-    suspend fun shows(@Query("page") page: Int): String
-
     @GET("shows/{id}/episodes")
     suspend fun episodes(@Path("id") showId: Long): String
-}
 
-/** Retrofit description of the Cinemeta calls we use. */
-interface CinemetaService {
-    @GET("catalog/movie/top.json")
-    suspend fun top(): String
+    @GET("search/shows")
+    suspend fun search(@Query("q") query: String): String
 
-    @GET("catalog/movie/top/genre={genre}.json")
-    suspend fun topByGenre(@Path("genre") genre: String): String
+    @GET("lookup/shows")
+    suspend fun lookup(@Query("imdb") imdbId: String): String
 }
 
 /**
- * TVmaze lists shows oldest first (page 0 = oldest). We want the newest shows, so logical page 0 is
- * the LAST TVmaze page, logical page 1 the one before it, and so on.
+ * Retrofit description of the Cinemeta calls we use. [extra] is the optional part after "top", already escaped,
+ * e.g. "/genre=Comedy&skip=50" or "/search=the%20bear" (it contains characters Retrofit must not escape again).
  */
-class RetrofitTvMazeApi(private val service: TvMazeService) : TvMazeApi {
-    private val lastPageLock = Mutex()
-    private var lastPage: Int? = null
+interface CinemetaService {
+    @GET("catalog/{type}/top{extra}.json")
+    suspend fun top(@Path("type") type: String, @Path(value = "extra", encoded = true) extra: String): String
 
-    override suspend fun showsPage(page: Int): String {
-        val tvMazePage = findLastPage() - page
-        if (tvMazePage < 0) return EMPTY_ARRAY
-        return fetchPageOrNull(tvMazePage) ?: EMPTY_ARRAY
+    @GET("meta/{type}/{id}.json")
+    suspend fun meta(@Path("type") type: String, @Path("id") imdbId: String): String
+}
+
+/** Cinemeta names its sections "series" and "movie". */
+private fun TitleKind.cinemetaType(): String = if (this == TitleKind.TV) "series" else "movie"
+
+/** Percent-encodes a path value; a space becomes %20 (URLEncoder alone would write +). */
+private fun escapeForPath(text: String): String = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+
+/** Cinemeta over Retrofit: catalog (top, genre, skip), search and meta. */
+class CinemetaRemote(private val service: CinemetaService) : CinemetaCatalogApi, CinemetaSearchApi {
+    override suspend fun top(kind: TitleKind, genre: String?, skip: Int): String {
+        val options = listOfNotNull(
+            genre?.let { "genre=${escapeForPath(it)}" },
+            if (skip > 0) "skip=$skip" else null,
+        )
+        val extra = if (options.isEmpty()) "" else "/" + options.joinToString("&")
+        return service.top(kind.cinemetaType(), extra)
     }
 
-    override suspend fun episodes(showId: Long): String = service.episodes(showId)
+    override suspend fun search(kind: TitleKind, query: String): String =
+        service.top(kind.cinemetaType(), "/search=${escapeForPath(query)}")
 
-    /** TVmaze answers 404 for pages beyond the last one; find the last existing page by doubling, then bisecting. */
-    private suspend fun findLastPage(): Int = lastPageLock.withLock {
-        lastPage ?: searchLastPage().also { lastPage = it }
-    }
-
-    private suspend fun searchLastPage(): Int {
-        var low = 0 // a page known to exist
-        var high = 1
-        while (fetchPageOrNull(high) != null) {
-            low = high
-            high *= 2
-        }
-        // low exists, high does not
-        while (high - low > 1) {
-            val middle = (low + high) / 2
-            if (fetchPageOrNull(middle) != null) low = middle else high = middle
-        }
-        return low
-    }
-
-    private suspend fun fetchPageOrNull(page: Int): String? = try {
-        service.shows(page)
+    override suspend fun meta(kind: TitleKind, imdbId: String): String? = try {
+        service.meta(kind.cinemetaType(), imdbId)
     } catch (notFound: HttpException) {
         if (notFound.code() == 404) null else throw notFound
     }
+}
 
-    private companion object {
-        const val EMPTY_ARRAY = "[]"
+/**
+ * TVmaze over Retrofit: episodes, search and lookup by IMDb id. The lookup answers null on 404
+ * (TVmaze does not know the show).
+ */
+class TvMazeRemote(private val service: TvMazeService) : TvMazeApi, TvMazeSearchApi, TvMazeLookupApi, TvMazeShowIdLookup {
+    override suspend fun episodes(showId: Long): String = service.episodes(showId)
+
+    override suspend fun searchShows(query: String): String = service.search(query)
+
+    override suspend fun serviceByImdb(imdbId: String): Service? = lookupJson(imdbId)?.let { TvMazeParser.parseService(it) }
+
+    override suspend fun showIdByImdb(imdbId: String): Long? = lookupJson(imdbId)?.let { TvMazeParser.parseShowId(it) }
+
+    private suspend fun lookupJson(imdbId: String): String? = try {
+        service.lookup(imdbId)
+    } catch (notFound: HttpException) {
+        if (notFound.code() == 404) null else throw notFound
     }
 }
 
-/** Cinemeta calls: the general "top" list or one genre. */
-class RetrofitCinemetaApi(private val service: CinemetaService) : CinemetaApi {
-    override suspend fun topMovies(genre: String?): String =
-        if (genre == null) service.top() else service.topByGenre(genre)
+/** Raw Cinemeta search and meta calls. [meta] is null when Cinemeta answers 404. */
+interface CinemetaSearchApi {
+    suspend fun search(kind: TitleKind, query: String): String
+    suspend fun meta(kind: TitleKind, imdbId: String): String?
 }
 
-/** Sends TV requests to TVmaze and movie requests to Cinemeta. */
-class RoutingCatalogSource(
-    private val tvSource: CatalogSource,
-    private val movieSource: CatalogSource,
-) : CatalogSource {
-    override suspend fun fetch(request: ScanRequest): List<Title> = when (request) {
-        is ScanRequest.TvService -> tvSource.fetch(request)
-        is ScanRequest.MovieGenre, ScanRequest.MovieTop -> movieSource.fetch(request)
+/** Raw TVmaze search call. */
+interface TvMazeSearchApi {
+    suspend fun searchShows(query: String): String
+}
+
+/** Cinemeta search hits of one section as candidates. */
+class CinemetaSearchSource(private val api: CinemetaSearchApi) : SearchCandidateSource {
+    override suspend fun search(kind: TitleKind, query: String): List<Title> =
+        CinemetaParser.parseSearchResults(api.search(kind, query), kind)
+}
+
+/** TVmaze search hits as candidates (TV only; movies give an empty list without a call). */
+class TvMazeSearchSource(private val api: TvMazeSearchApi) : SearchCandidateSource {
+    override suspend fun search(kind: TitleKind, query: String): List<Title> =
+        if (kind == TitleKind.TV) TvMazeParser.parseSearch(api.searchShows(query)) else emptyList()
+}
+
+/** Cinemeta /meta as details; null when Cinemeta has none. */
+class CinemetaDetailsSource(private val api: CinemetaSearchApi) : TitleDetailsSource {
+    override suspend fun details(kind: TitleKind, imdbId: String): Title? =
+        api.meta(kind, imdbId)?.let { CinemetaParser.parseMeta(it, kind) }
+}
+
+/**
+ * Adds a User-Agent to every request: a normal browser-like one ([defaultAgent], Cinemeta answers 403 to unusual
+ * agents such as the Python default), or a special one for hosts listed in [agentByHost]
+ * (Wikidata asks clients to identify themselves descriptively).
+ */
+class UserAgentInterceptor(
+    private val defaultAgent: String,
+    private val agentByHost: Map<String, String> = emptyMap(),
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val agent = agentByHost[request.url.host] ?: defaultAgent
+        return chain.proceed(request.newBuilder().header("User-Agent", agent).build())
     }
 }
 

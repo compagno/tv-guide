@@ -16,16 +16,39 @@ class ScanTitles(
     private val log: ScanLog,
     private val network: NetworkStatus,
     private val clock: Clock,
+    /** Looks up the streaming service of TV titles; used only while a service filter is active. */
+    private val serviceEnricher: ServiceEnricher? = null,
 ) : TitleScanner {
     override suspend fun scan(kind: TitleKind, filters: Filters): ScanOutcome {
         val plan = ScanPlanner.plan(kind, filters)
         val now = clock.instant()
         val saved = cache.load(kind)
 
-        return when (val decision = ScanPolicy.decide(plan, log.lastScans(kind), now, network.isOnWifi())) {
+        val outcome = when (val decision = ScanPolicy.decide(plan, log.lastScans(kind), now, network.isOnWifi())) {
             is ScanDecision.UseSavedData -> ScanOutcome(saved, ScanStatus.UsedSavedData(decision.reason))
             is ScanDecision.Fetch -> fetchAndSave(kind, decision.requests, saved)
         }
+        return addServicesIfNeeded(kind, filters, outcome)
+    }
+
+    /**
+     * The service filter needs to know each show's service, which only TVmaze knows. So while a TV service filter
+     * is active (and we are on Wi-Fi) the titles are enriched, even when the fetch itself was skipped (24h rule);
+     * lookups already done are saved, so this is cheap after the first time.
+     * A failed lookup keeps the titles as they are.
+     */
+    private suspend fun addServicesIfNeeded(kind: TitleKind, filters: Filters, outcome: ScanOutcome): ScanOutcome {
+        val enricher = serviceEnricher ?: return outcome
+        if (kind != TitleKind.TV || filters.services.isEmpty() || !network.isOnWifi()) return outcome
+        val enriched = try {
+            enricher.withServices(outcome.titles)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (problem: Exception) {
+            return outcome
+        }
+        if (enriched != outcome.titles) cache.replaceAll(kind, enriched)
+        return outcome.copy(titles = enriched)
     }
 
     private suspend fun fetchAndSave(kind: TitleKind, requests: List<ScanRequest>, saved: List<Title>): ScanOutcome {

@@ -1,12 +1,11 @@
 package com.tvguide.app.data.remote
 
-import com.tvguide.app.data.remote.tvmaze.TvMazeCatalogSource
 import com.tvguide.app.data.remote.tvmaze.TvMazeEpisodeSource
 import com.tvguide.app.data.remote.tvmaze.TvMazeParser
+import com.tvguide.app.data.remote.tvmaze.TvMazeShowIdLookup
 import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.TitleKind
-import com.tvguide.app.domain.scan.ScanRequest
 import com.tvguide.app.testutil.FakeTvMazeApi
 import com.tvguide.app.testutil.title
 import kotlinx.coroutines.test.runTest
@@ -209,98 +208,56 @@ class ServiceFromChannelNameTest {
     }
 }
 
-class TvMazeCatalogSourceTest {
-    private val netflixShow = { id: Int, name: String, rating: String -> show(id, name, webChannel = "Netflix", rating = rating) }
-
-    @Test
-    fun `returns only shows of the requested service`() = runTest {
-        val page = "[${netflixShow(1, "On Netflix", "7.0")},${show(2, "On HBO", network = "HBO")},${show(3, "Nowhere", network = "BBC One")}]"
-        val source = TvMazeCatalogSource(FakeTvMazeApi(pages = mapOf(0 to page)))
-
-        val result = source.fetch(ScanRequest.TvService(Service.NETFLIX))
-
-        assertEquals(listOf("On Netflix"), result.map { it.name })
-    }
-
-    @Test
-    fun `best rated first and unrated last`() = runTest {
-        val page = "[${netflixShow(1, "Mid", "7.0")},${netflixShow(2, "None", "null")},${netflixShow(3, "Top", "9.1")}]"
-        val source = TvMazeCatalogSource(FakeTvMazeApi(pages = mapOf(0 to page)))
-
-        val result = source.fetch(ScanRequest.TvService(Service.NETFLIX))
-
-        assertEquals(listOf("Top", "Mid", "None"), result.map { it.name })
-    }
-
-    @Test
-    fun `reads further pages until an empty one`() = runTest {
-        val api = FakeTvMazeApi(
-            pages = mapOf(0 to "[${netflixShow(1, "Page0", "7.0")}]", 1 to "[${netflixShow(2, "Page1", "8.0")}]"),
-        )
-        val result = TvMazeCatalogSource(api).fetch(ScanRequest.TvService(Service.NETFLIX))
-        assertEquals(setOf("Page0", "Page1"), result.map { it.name }.toSet())
-    }
-
-    @Test
-    fun `a show listed twice appears once`() = runTest {
-        val page = "[${netflixShow(1, "Same", "7.0")},${netflixShow(1, "Same", "7.0")}]"
-        val source = TvMazeCatalogSource(FakeTvMazeApi(pages = mapOf(0 to page)))
-        assertEquals(1, source.fetch(ScanRequest.TvService(Service.NETFLIX)).size)
-    }
-
-    @Test
-    fun `does not page forever when the server keeps returning data`() = runTest {
-        val api = FakeTvMazeApi(everyPage = "[${netflixShow(1, "Endless", "7.0")}]")
-        TvMazeCatalogSource(api).fetch(ScanRequest.TvService(Service.NETFLIX))
-        assertTrue("requested ${api.requestedPages.size} pages", api.requestedPages.size <= 20)
-    }
-
-    @Test
-    fun `requests that are not for tv are rejected`() = runTest {
-        val source = TvMazeCatalogSource(FakeTvMazeApi())
-        try {
-            source.fetch(ScanRequest.MovieTop)
-            fail("expected IllegalArgumentException")
-        } catch (expected: IllegalArgumentException) {
-            // expected
-        }
-    }
-
-    @Test
-    fun `network errors reach the caller`() = runTest {
-        val source = TvMazeCatalogSource(FakeTvMazeApi(error = IOException("offline")))
-        try {
-            source.fetch(ScanRequest.TvService(Service.HULU))
-            fail("expected IOException")
-        } catch (expected: IOException) {
-            // expected
-        }
-    }
-}
-
 class TvMazeEpisodeSourceTest {
+    /** Lookup double: answers the show id for known IMDb ids, null (unknown to TVmaze) otherwise; counts calls. */
+    private class FakeLookup(private val showIds: Map<String, Long> = emptyMap()) : TvMazeShowIdLookup {
+        var calls = 0
+        override suspend fun showIdByImdb(imdbId: String): Long? {
+            calls++
+            return showIds[imdbId]
+        }
+    }
+
     @Test
-    fun `loads episodes of the show behind a tv id`() = runTest {
+    fun `finds the TVmaze show behind an IMDb id and loads its episodes`() = runTest {
         val api = FakeTvMazeApi(
             episodesByShow = mapOf(82L to """[{"season":1,"number":1,"airdate":"2011-04-17"}]"""),
         )
-        val result = TvMazeEpisodeSource(api).episodes(title("tv82"))
+        val result = TvMazeEpisodeSource(api, FakeLookup(mapOf("tt0944947" to 82L))).episodes(title("tt0944947"))
         assertEquals(listOf(Episode(1, 1, LocalDate.of(2011, 4, 17))), result)
         assertEquals(listOf(82L), api.requestedEpisodeShows)
     }
 
     @Test
-    fun `movies have no episodes and cause no request`() = runTest {
+    fun `the show id is looked up once per title`() = runTest {
+        val lookup = FakeLookup(mapOf("tt1" to 5L))
+        val source = TvMazeEpisodeSource(FakeTvMazeApi(), lookup)
+        source.episodes(title("tt1"))
+        source.episodes(title("tt1"))
+        assertEquals(1, lookup.calls)
+    }
+
+    @Test
+    fun `a show TVmaze does not know has no episodes`() = runTest {
         val api = FakeTvMazeApi()
-        val result = TvMazeEpisodeSource(api).episodes(title("tt0327597", kind = TitleKind.MOVIE))
-        assertTrue(result.isEmpty())
+        assertTrue(TvMazeEpisodeSource(api, FakeLookup()).episodes(title("tt404")).isEmpty())
         assertTrue(api.requestedEpisodeShows.isEmpty())
     }
 
     @Test
-    fun `a show id that is not a number gives no episodes`() = runTest {
+    fun `movies have no episodes and cause no request`() = runTest {
+        val lookup = FakeLookup()
         val api = FakeTvMazeApi()
-        assertTrue(TvMazeEpisodeSource(api).episodes(title("tvabc")).isEmpty())
+        val result = TvMazeEpisodeSource(api, lookup).episodes(title("tt0327597", kind = TitleKind.MOVIE))
+        assertTrue(result.isEmpty())
         assertTrue(api.requestedEpisodeShows.isEmpty())
+        assertEquals(0, lookup.calls)
+    }
+
+    @Test
+    fun `an id that is not an IMDb id gives no episodes and no request`() = runTest {
+        val lookup = FakeLookup()
+        assertTrue(TvMazeEpisodeSource(FakeTvMazeApi(), lookup).episodes(title("tvabc")).isEmpty())
+        assertEquals(0, lookup.calls)
     }
 }

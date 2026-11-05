@@ -32,11 +32,12 @@ class ScanTitlesTest {
     private val network = FakeNetwork(onWifi = true)
     private val scanner = ScanTitles(source, cache, log, network, clock)
 
-    private val netflix: ScanRequest = ScanRequest.TvService(Service.NETFLIX)
-    private val hbo: ScanRequest = ScanRequest.TvService(Service.HBO)
+    // Two different "top" requests (a Drama list and a Comedy list); the names are historical.
+    private val netflix: ScanRequest = ScanRequest.Top(TitleKind.TV, "Drama")
+    private val hbo: ScanRequest = ScanRequest.Top(TitleKind.TV, "Comedy")
     private val stranger = title("tv1", "Stranger Things", service = Service.NETFLIX, rating = 8.4)
     private val thrones = title("tv2", "Game of Thrones", service = Service.HBO, rating = 8.9)
-    private val onlyNetflix = Filters(services = setOf(Service.NETFLIX))
+    private val onlyNetflix = Filters(genres = setOf("Drama"))
 
     @Test
     fun `fetches only what the filters need`() = runTest {
@@ -45,17 +46,9 @@ class ScanTitlesTest {
     }
 
     @Test
-    fun `without filters fetches every service`() = runTest {
+    fun `without filters fetches one general top list`() = runTest {
         scanner.scan(TitleKind.TV, Filters.NONE)
-        assertEquals(
-            setOf<ScanRequest>(
-                ScanRequest.TvService(Service.NETFLIX), ScanRequest.TvService(Service.HBO),
-                ScanRequest.TvService(Service.APPLE_TV_PLUS), ScanRequest.TvService(Service.PRIME_VIDEO),
-                ScanRequest.TvService(Service.DISNEY_PLUS), ScanRequest.TvService(Service.HULU),
-            ),
-            source.requests.toSet(),
-        )
-        assertEquals(6, source.requests.size)
+        assertEquals(listOf<ScanRequest>(ScanRequest.Top(TitleKind.TV, null)), source.requests)
     }
 
     @Test
@@ -107,9 +100,9 @@ class ScanTitlesTest {
         source.requests.clear()
         clock.advance(Duration.ofHours(1))
 
-        val outcome = scanner.scan(TitleKind.TV, Filters(services = setOf(Service.NETFLIX, Service.HBO)))
+        val outcome = scanner.scan(TitleKind.TV, Filters(genres = setOf("Drama", "Comedy")))
 
-        assertEquals("Netflix was fresh, only HBO is fetched", listOf<ScanRequest>(hbo), source.requests)
+        assertEquals("Drama was fresh, only Comedy is fetched", listOf<ScanRequest>(hbo), source.requests)
         assertEquals(setOf(stranger, thrones), outcome.titles.toSet())
         assertEquals(ScanStatus.Fresh, outcome.status)
     }
@@ -168,7 +161,7 @@ class ScanTitlesTest {
         source.answer(netflix, listOf(stranger))
         source.fail(hbo, IOException("server error"))
 
-        val outcome = scanner.scan(TitleKind.TV, Filters(services = setOf(Service.NETFLIX, Service.HBO)))
+        val outcome = scanner.scan(TitleKind.TV, Filters(genres = setOf("Drama", "Comedy")))
 
         assertEquals(listOf(stranger), outcome.titles)
         assertEquals(ScanStatus.UsedSavedData(SavedDataReason.SCAN_FAILED), outcome.status)
@@ -199,7 +192,7 @@ class ScanTitlesTest {
     fun `a failed request keeps its previously saved titles while the others are updated`() = runTest {
         source.answer(netflix, listOf(stranger))
         source.answer(hbo, listOf(thrones))
-        val both = Filters(services = setOf(Service.NETFLIX, Service.HBO))
+        val both = Filters(genres = setOf("Drama", "Comedy"))
         scanner.scan(TitleKind.TV, both)
         clock.advance(Duration.ofDays(2))
         val strangerUpdated = stranger.copy(rating = 9.0)
@@ -235,13 +228,13 @@ class ScanTitlesTest {
 
         scanner.scan(TitleKind.MOVIE, Filters.NONE)
 
-        assertEquals(listOf<ScanRequest>(ScanRequest.MovieTop), source.requests)
+        assertEquals(listOf<ScanRequest>(ScanRequest.Top(TitleKind.MOVIE, null)), source.requests)
     }
 
     @Test
     fun `saved titles of the other section are not mixed in`() = runTest {
         val movie = title("tt1", "Coraline", kind = TitleKind.MOVIE)
-        source.answer(ScanRequest.MovieTop, listOf(movie))
+        source.answer(ScanRequest.Top(TitleKind.MOVIE, null), listOf(movie))
         source.answer(netflix, listOf(stranger))
         scanner.scan(TitleKind.MOVIE, Filters.NONE)
 
@@ -269,8 +262,8 @@ class ScanTitlesTest {
     @Test
     fun `the same title returned by two requests appears once`() = runTest {
         val horrorComedy = title("tt9", "Beetlejuice", kind = TitleKind.MOVIE, genres = listOf("Horror", "Comedy"))
-        source.answer(ScanRequest.MovieGenre("Horror"), listOf(horrorComedy))
-        source.answer(ScanRequest.MovieGenre("Comedy"), listOf(horrorComedy))
+        source.answer(ScanRequest.Top(TitleKind.MOVIE, "Horror"), listOf(horrorComedy))
+        source.answer(ScanRequest.Top(TitleKind.MOVIE, "Comedy"), listOf(horrorComedy))
 
         val outcome = scanner.scan(TitleKind.MOVIE, Filters(genres = setOf("Horror", "Comedy")))
 

@@ -10,18 +10,25 @@ import com.tvguide.app.data.local.DataStoreUserPreferencesStore
 import com.tvguide.app.data.local.UserPreferencesStore
 import com.tvguide.app.data.local.db.AppDatabase
 import com.tvguide.app.data.local.db.MIGRATION_1_2
+import com.tvguide.app.data.local.db.MIGRATION_2_3
 import com.tvguide.app.data.local.db.RoomFavouritesStore
 import com.tvguide.app.data.local.db.RoomScanLog
+import com.tvguide.app.data.local.db.RoomServiceCache
 import com.tvguide.app.data.local.db.RoomTitleCache
+import com.tvguide.app.data.remote.CinemetaDetailsSource
+import com.tvguide.app.data.remote.CinemetaRemote
+import com.tvguide.app.data.remote.CinemetaSearchSource
 import com.tvguide.app.data.remote.CinemetaService
-import com.tvguide.app.data.remote.RetrofitCinemetaApi
-import com.tvguide.app.data.remote.RetrofitTvMazeApi
 import com.tvguide.app.data.remote.RetryOnRateLimitInterceptor
-import com.tvguide.app.data.remote.RoutingCatalogSource
+import com.tvguide.app.data.remote.TvMazeRemote
+import com.tvguide.app.data.remote.TvMazeSearchSource
 import com.tvguide.app.data.remote.TvMazeService
-import com.tvguide.app.data.remote.cinemeta.CinemetaCatalogSource
-import com.tvguide.app.data.remote.tvmaze.TvMazeCatalogSource
+import com.tvguide.app.data.remote.UserAgentInterceptor
+import com.tvguide.app.data.remote.cinemeta.CinemetaTopSource
 import com.tvguide.app.data.remote.tvmaze.TvMazeEpisodeSource
+import com.tvguide.app.data.remote.wikidata.RetrofitWikidataApi
+import com.tvguide.app.data.remote.wikidata.WikidataLanguageSource
+import com.tvguide.app.data.remote.wikidata.WikidataService
 import com.tvguide.app.data.system.AndroidNetworkStatus
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.favourites.FavouritesRepository
@@ -29,9 +36,18 @@ import com.tvguide.app.domain.notify.NewEpisodeChecker
 import com.tvguide.app.domain.notify.NewEpisodeJob
 import com.tvguide.app.domain.notify.NotifiedEpisodes
 import com.tvguide.app.domain.scan.CatalogSource
+import com.tvguide.app.domain.scan.EnglishOnlyCatalogSource
 import com.tvguide.app.domain.scan.NetworkStatus
+import com.tvguide.app.domain.scan.ResolverServiceEnricher
+import com.tvguide.app.domain.scan.ServiceEnricher
 import com.tvguide.app.domain.scan.ScanTitles
+import com.tvguide.app.domain.scan.TitleCache
 import com.tvguide.app.domain.scan.TitleScanner
+import com.tvguide.app.domain.search.MovieLanguageSource
+import com.tvguide.app.domain.search.OnlineSearch
+import com.tvguide.app.domain.search.TitleSearch
+import com.tvguide.app.domain.search.TitleSearcher
+import com.tvguide.app.domain.service.ServiceResolver
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -52,6 +68,12 @@ private val Context.appDataStore: DataStore<Preferences> by preferencesDataStore
 object AppModule {
     private const val TVMAZE_URL = "https://api.tvmaze.com/"
     private const val CINEMETA_URL = "https://v3-cinemeta.strem.io/"
+    private const val WIKIDATA_URL = "https://query.wikidata.org/"
+    private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14) TVGuide"
+
+    /** Hosts that get their own User-Agent: Wikidata wants a descriptive one with contact-like information. */
+    internal val userAgentsByHost = mapOf("query.wikidata.org" to "TVGuide/1.0 (personal app)")
+    private const val RATE_LIMIT_WAIT_MILLIS = 1_000L
 
     @Provides @Singleton fun clock(): Clock = Clock.systemDefaultZone()
 
@@ -68,43 +90,81 @@ object AppModule {
     @Provides @Singleton
     fun database(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "tv_guide.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
     @Provides @Singleton
     fun favourites(db: AppDatabase, clock: Clock): FavouritesRepository =
         FavouritesRepository(RoomFavouritesStore(db.favouriteDao()), clock)
 
-    // ---- network ----
     @Provides @Singleton
-    fun httpClient(): OkHttpClient = OkHttpClient.Builder()
+    fun titleCache(db: AppDatabase): TitleCache = RoomTitleCache(db.cachedTitleDao())
+
+    // ---- network ----
+    /**
+     * The one HTTP client for all services: normal User-Agent, and one retry after a 429 (rate limit).
+     * A plain function on purpose, so a unit test can check the real wiring without Hilt.
+     */
+    @Provides @Singleton
+    fun httpClient(): OkHttpClient = buildHttpClient(RATE_LIMIT_WAIT_MILLIS)
+
+    /** Same client with a chosen wait after a 429; tests can pass a tiny value. */
+    fun buildHttpClient(rateLimitWaitMillis: Long): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
-        .addInterceptor(RetryOnRateLimitInterceptor())
+        .addInterceptor(UserAgentInterceptor(USER_AGENT, userAgentsByHost))
+        .addInterceptor(RetryOnRateLimitInterceptor(rateLimitWaitMillis))
         .build()
 
     private fun retrofit(client: OkHttpClient, baseUrl: String): Retrofit =
         Retrofit.Builder().baseUrl(baseUrl).client(client).addConverterFactory(ScalarsConverterFactory.create()).build()
 
     @Provides @Singleton
-    fun tvMazeApi(client: OkHttpClient) = RetrofitTvMazeApi(retrofit(client, TVMAZE_URL).create(TvMazeService::class.java))
+    fun tvMaze(client: OkHttpClient) = TvMazeRemote(retrofit(client, TVMAZE_URL).create(TvMazeService::class.java))
 
     @Provides @Singleton
-    fun episodeSource(api: RetrofitTvMazeApi): EpisodeSource = TvMazeEpisodeSource(api)
+    fun cinemeta(client: OkHttpClient) = CinemetaRemote(retrofit(client, CINEMETA_URL).create(CinemetaService::class.java))
 
     @Provides @Singleton
-    fun catalogSource(client: OkHttpClient, tvMaze: RetrofitTvMazeApi): CatalogSource {
-        val cinemeta = RetrofitCinemetaApi(retrofit(client, CINEMETA_URL).create(CinemetaService::class.java))
-        return RoutingCatalogSource(TvMazeCatalogSource(tvMaze), CinemetaCatalogSource(cinemeta))
-    }
+    fun movieLanguages(client: OkHttpClient): MovieLanguageSource =
+        WikidataLanguageSource(RetrofitWikidataApi(retrofit(client, WIKIDATA_URL).create(WikidataService::class.java)))
+
+    @Provides @Singleton
+    fun episodeSource(tvMaze: TvMazeRemote): EpisodeSource = TvMazeEpisodeSource(tvMaze, tvMaze)
+
+    /** Browse rows: Cinemeta "top" lists, English titles only. */
+    @Provides @Singleton
+    fun catalogSource(cinemeta: CinemetaRemote, movieLanguages: MovieLanguageSource): CatalogSource =
+        EnglishOnlyCatalogSource(CinemetaTopSource(cinemeta), movieLanguages)
+
+    @Provides @Singleton
+    fun titleSearcher(
+        cinemeta: CinemetaRemote,
+        tvMaze: TvMazeRemote,
+        movieLanguages: MovieLanguageSource,
+        network: NetworkStatus,
+    ): TitleSearcher = TitleSearch(
+        OnlineSearch(CinemetaSearchSource(cinemeta), TvMazeSearchSource(tvMaze), CinemetaDetailsSource(cinemeta), movieLanguages),
+        network,
+    )
+
+    @Provides @Singleton
+    fun serviceEnricher(tvMaze: TvMazeRemote, db: AppDatabase): ServiceEnricher =
+        ResolverServiceEnricher(ServiceResolver(tvMaze, RoomServiceCache(db.serviceLookupDao())))
 
     @Provides @Singleton
     fun networkStatus(@ApplicationContext context: Context): NetworkStatus = AndroidNetworkStatus(context)
 
     // ---- scanning and notifications ----
     @Provides @Singleton
-    fun titleScanner(source: CatalogSource, db: AppDatabase, network: NetworkStatus, clock: Clock): TitleScanner =
-        ScanTitles(source, RoomTitleCache(db.cachedTitleDao()), RoomScanLog(db.scanLogDao()), network, clock)
+    fun titleScanner(
+        source: CatalogSource,
+        cache: TitleCache,
+        db: AppDatabase,
+        network: NetworkStatus,
+        clock: Clock,
+        serviceEnricher: ServiceEnricher,
+    ): TitleScanner = ScanTitles(source, cache, RoomScanLog(db.scanLogDao()), network, clock, serviceEnricher)
 
     @Provides
     fun newEpisodeJob(
