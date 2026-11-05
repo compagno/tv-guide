@@ -78,7 +78,34 @@ The project is built by a team of AI agents (Claude Code subagents defined in `.
 - **qa** - tests each feature branch before it is merged
 - **brainstormer** - discusses new feature ideas with the owner
 
-Every feature follows: approved design -> branch -> tests first -> test review -> implementation -> designer sign-off -> code review -> commit -> QA -> merge. Full rules in `CLAUDE.md`.
+## How a feature gets built
+
+![How we build: design, build and ship phases with the QA issues loop](docs/workflow.png)
+
+The general manager (the main Claude session) coordinates every hand-off, relays every agent question to the owner and always offers a suggested answer. Agents never talk to the owner directly.
+
+**Phase 1 - Design**
+1. The brainstormer shares feature ideas, but only when the owner asks. Ideas are not approved until the owner says so.
+2. The owner picks an idea or request and gives the go-ahead.
+3. The designer produces mockups (phones, tablets, portrait and landscape) in `docs/designs/<feature>/`.
+4. The owner approves or sends feedback back to the designer. Once approved, the design is recorded in `docs/designs/APPROVED.md`.
+
+**Phase 2 - Build** (always on a feature branch, never on `main`)
+1. The developer creates `feature/<name>` from `main`.
+2. Tests first (TDD): the developer writes failing tests, guarding against common AI mistakes (see the test checklist in `CLAUDE.md`).
+3. The code reviewer checks the tests before any feature code is written (max 3 reviews).
+4. The developer builds the feature until all tests pass.
+5. The designer signs off that the build matches the design on all screen sizes. If not, the developer fixes it and the designer checks again.
+
+**Phase 3 - Ship**
+1. The code reviewer reviews the code. The developer fixes what is asked and the reviewer rechecks (max 3 rounds).
+2. When approved, the developer commits on the feature branch with a simple message.
+3. QA tests the committed branch (build, tests, live data).
+4. On a pass, the developer pushes the feature branch to GitHub.
+5. The owner creates the pull request, does a final review, installs and tests the APK, and gives feedback or the next idea.
+
+**Phase 3b - QA issues**
+If QA flags a problem, the manager double-checks it first: design issues go to the designer and code issues to the code reviewer. Unconfirmed issues are dismissed. Confirmed issues go to the developer to fix (max 1 rejection), then the designer signs off again. If it is still unresolved, the owner decides, with a suggested answer. Full rules are in `CLAUDE.md`.
 
 Note: the saved title cache is never pruned (it only grows slowly; acceptable for one user).
 
