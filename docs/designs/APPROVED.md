@@ -1,1 +1,2 @@
 - home screen v1 – approved by owner 2026-11-05 (docs/designs/home/, design-system.md)
+- app icon (option A, TV + play) approved by owner 2026-11-05 (docs/designs/icon/)

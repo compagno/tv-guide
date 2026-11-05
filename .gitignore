@@ -12,3 +12,4 @@ captures/
 *.jks
 *.keystore
 .claude/settings.local.json
+release/

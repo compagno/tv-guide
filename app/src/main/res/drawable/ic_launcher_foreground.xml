@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon foreground: a TV with a play button (design: docs/designs/icon/a-tv-play-foreground.svg). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- TV body: rounded rectangle with a violet outline -->
+    <path
+        android:fillColor="#FF141822"
+        android:pathData="M39,36H69A9,9 0 0 1 78,45V61A9,9 0 0 1 69,70H39A9,9 0 0 1 30,61V45A9,9 0 0 1 39,36Z"
+        android:strokeColor="#FF8B7BFF"
+        android:strokeWidth="5" />
+    <!-- Play triangle -->
+    <path
+        android:fillColor="#FFF2F4F8"
+        android:pathData="M50,45v16l14,-8z"
+        android:strokeColor="#FFF2F4F8"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3" />
+    <!-- TV stand -->
+    <path
+        android:pathData="M43,79h22"
+        android:strokeColor="#FF8B7BFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="5" />
+</vector>
