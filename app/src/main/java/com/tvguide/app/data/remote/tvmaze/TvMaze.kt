@@ -18,6 +18,7 @@ import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.CatalogSource
 import com.tvguide.app.domain.scan.ScanRequest
 import kotlinx.serialization.json.JsonObject
+import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -81,13 +82,16 @@ object TvMazeParser {
  * in [TopRanking] order (popularity, rating, newest), no duplicates. Any other request type is a programming error.
  * Parsed pages are remembered while the app runs so six service requests read each page only once.
  */
-class TvMazeCatalogSource(private val api: TvMazeApi) : CatalogSource {
+class TvMazeCatalogSource(
+    private val api: TvMazeApi,
+    private val clock: Clock = Clock.systemDefaultZone(),
+) : CatalogSource {
     private val pageCache = mutableMapOf<Int, List<Title>>()
 
     override suspend fun fetch(request: ScanRequest): List<Title> {
         require(request is ScanRequest.TvService) { "TVmaze can only fetch TV requests, got $request" }
         val matching = allPages().filter { it.service == request.service }
-        return TopRanking.rank(matching.distinctBy { it.id })
+        return TopRanking.rank(matching.distinctBy { it.id }, LocalDate.now(clock))
     }
 
     private suspend fun allPages(): List<Title> = buildList {

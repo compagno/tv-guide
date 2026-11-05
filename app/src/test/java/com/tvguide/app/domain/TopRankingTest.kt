@@ -5,9 +5,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class TopRankingTest {
-    private fun ranked(vararg titles: com.tvguide.app.domain.model.Title) = TopRanking.rank(titles.toList()).map { it.name }
+    private val today = LocalDate.of(2026, 11, 5)
+
+    private fun ranked(vararg titles: com.tvguide.app.domain.model.Title) = TopRanking.rank(titles.toList(), today).map { it.name }
 
     @Test
     fun `higher popularity comes first even with a lower rating`() {
@@ -53,8 +56,33 @@ class TopRankingTest {
 
     @Test
     fun `ended shows are not relevant and running or unaired ones are`() {
-        assertFalse(TopRanking.isRelevant(title("a", isEnded = true)))
-        assertTrue(TopRanking.isRelevant(title("b", isEnded = false)))
+        assertFalse(TopRanking.isRelevant(title("a", isEnded = true), today))
+        assertTrue(TopRanking.isRelevant(title("b", isEnded = false), today))
+    }
+
+    @Test
+    fun `a show that premiered today or earlier is relevant`() {
+        assertTrue(TopRanking.isRelevant(title("a", premiered = "2026-11-05"), today))
+        assertTrue(TopRanking.isRelevant(title("b", premiered = "2026-11-04"), today))
+    }
+
+    @Test
+    fun `a show that has not premiered yet is not relevant`() {
+        assertFalse(TopRanking.isRelevant(title("a", premiered = "2026-11-06"), today))
+        assertFalse(TopRanking.isRelevant(title("b", premiered = "2027-01-22"), today))
+    }
+
+    @Test
+    fun `a show without a premiere date is not relevant`() {
+        assertFalse(TopRanking.isRelevant(title("a", premiered = null), today))
+    }
+
+    @Test
+    fun `rank drops unaired and undated shows`() {
+        val aired = title("a", "Aired", popularity = 1)
+        val future = title("b", "Future", popularity = 99, premiered = "2027-01-22")
+        val undated = title("c", "Undated", popularity = 98, premiered = null)
+        assertEquals(listOf("Aired"), ranked(future, undated, aired))
     }
 
     @Test

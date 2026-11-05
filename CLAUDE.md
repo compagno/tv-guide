@@ -80,3 +80,4 @@ Main Claude = **general manager**. It orchestrates; agents do not talk to the ow
 - Windows note: DataStore tests use Okio storage because the default file storage cannot overwrite files on Windows.
 - Wi-Fi only is strict: only TRANSPORT_WIFI counts (mobile data and Ethernet do not). The saved title cache is not pruned (single user, acceptable).
 - New-episode alerts are marked as notified only after the notification was actually shown.
+- Top/Hero/Suggested (TV) only include shows that have premiered (premiere date today or earlier) and have not ended; unaired or undated shows are hidden.

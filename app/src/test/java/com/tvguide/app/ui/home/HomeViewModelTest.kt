@@ -250,6 +250,19 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `shows that have not premiered yet are left out of top hero and suggested`() = runTest {
+        favourite(severance)
+        val future = title("u1", "Soon", genres = listOf("Drama"), popularity = 100, premiered = "2027-01-22")
+        val undated = title("u2", "Undated", genres = listOf("Drama"), popularity = 99, premiered = null)
+        val aired = title("u3", "Aired", genres = listOf("Drama"), popularity = 1)
+        val viewModel = start(defaultScanner { _, _ -> fresh(listOf(future, undated, aired, severance)) })
+        val state = viewModel.state()
+        assertEquals(listOf("Aired", "Severance"), names(state.top))
+        assertEquals(listOf("Aired"), names(state.suggested.map { it.title }))
+        assertTrue(state.hero.none { it.title.id == "u1" || it.title.id == "u2" })
+    }
+
+    @Test
     fun `ended shows are not suggested either`() = runTest {
         favourite(severance)
         val ended = title("p3", "Over", genres = listOf("Drama"), isEnded = true)

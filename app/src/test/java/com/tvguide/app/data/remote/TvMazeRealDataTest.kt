@@ -5,11 +5,13 @@ import com.tvguide.app.data.remote.tvmaze.TvMazeParser
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.scan.ScanRequest
 import com.tvguide.app.testutil.FakeTvMazeApi
+import com.tvguide.app.testutil.MutableClock
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 /**
  * Uses a REAL TVmaze `/shows` page sample (27 shows, trimmed), saved in `src/test/resources/tvmaze/`.
@@ -17,6 +19,7 @@ import org.junit.Test
  * Includes the real channel names TVmaze uses ("Apple TV", "HBO Max", "Hulu Japan", "Disney Channel" ...).
  */
 class TvMazeRealDataTest {
+    private val today = MutableClock(Instant.parse("2026-11-05T10:00:00Z"))
     private val sample: String = javaClass.getResource("/tvmaze/shows_sample.json")!!.readText()
 
     private fun titlesById() = TvMazeParser.parseShows(sample).associateBy { it.id }
@@ -59,7 +62,7 @@ class TvMazeRealDataTest {
     }
 
     private suspend fun topIds(service: Service): List<String> {
-        val source = TvMazeCatalogSource(FakeTvMazeApi(pages = mapOf(0 to sample)))
+        val source = TvMazeCatalogSource(FakeTvMazeApi(pages = mapOf(0 to sample)), today)
         return source.fetch(ScanRequest.TvService(service)).map { it.id }
     }
 
@@ -79,8 +82,9 @@ class TvMazeRealDataTest {
     }
 
     @Test
-    fun `apple tv top includes shows that are still in development`() = runTest {
-        assertEquals(listOf("tv75029", "tv80179", "tv82662"), topIds(Service.APPLE_TV_PLUS)) // 99, 58, 49
+    fun `apple tv top leaves out unaired and undated shows`() = runTest {
+        // Neuromancer (premieres 2027-01-22) and Pascagoula 73 (no premiere date) are not on top yet.
+        assertEquals(listOf("tv80179"), topIds(Service.APPLE_TV_PLUS))
     }
 
     @Test

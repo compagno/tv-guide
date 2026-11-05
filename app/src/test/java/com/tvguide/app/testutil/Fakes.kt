@@ -46,9 +46,16 @@ fun title(
     year: Int? = null,
     imageUrl: String? = null,
     popularity: Int? = null,
-    premiered: String? = null,
+    premiered: String? = DEFAULT_PREMIERE,
     isEnded: Boolean = false,
-) = Title(id, kind, name, service, genres, imageUrl, year, rating, popularity, premiered, isEnded)
+) = Title(
+    id, kind, name, service, genres, imageUrl, year, rating, popularity,
+    // Shows count as aired by default; pass null explicitly to test "no premiere date". Movies have none.
+    if (premiered == DEFAULT_PREMIERE) (if (kind == TitleKind.TV) "2020-01-01" else null) else premiered,
+    isEnded,
+)
+
+private const val DEFAULT_PREMIERE = "default"
 
 /** A clock tests can move forward. */
 class MutableClock(private var now: Instant) : Clock() {

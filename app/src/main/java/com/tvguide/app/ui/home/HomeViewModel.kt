@@ -153,7 +153,8 @@ class HomeViewModel @Inject constructor(
         val catalog = if (inputs.scan.kind == kind) inputs.scan.titles.filter { it.kind == kind } else emptyList()
 
         // TV: only shows that have not ended. Movies: everything, in the order Cinemeta gave.
-        val relevant = if (kind == TitleKind.TV) catalog.filter(TopRanking::isRelevant) else catalog
+        val today = LocalDate.now(clock)
+        val relevant = if (kind == TitleKind.TV) catalog.filter { TopRanking.isRelevant(it, today) } else catalog
         val top = sortedForTop(kind, relevant.filter { filters.matches(it) })
         val favouriteItems = episodeInfoFor(inputs.favourites).map { (title, info) -> FavouriteItem(title, info) }
         val newEpisodes: Map<String, EpisodeRef> = favouriteItems
