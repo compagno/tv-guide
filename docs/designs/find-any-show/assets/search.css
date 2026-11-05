@@ -1,0 +1,11 @@
+/* TV Guide - Search mockup: only what is new on top of home.css (loading line, prompt/retry buttons). */
+.sv-prog{height:3px;margin:0 var(--s4) var(--s3);border-radius:2px;background:var(--surface-3);overflow:hidden;position:relative}
+.sv-prog::after{content:"";position:absolute;top:0;bottom:0;width:35%;background:var(--accent);border-radius:2px;animation:slide 1.1s var(--ease) infinite}
+@keyframes slide{from{left:-35%}to{left:100%}}
+.sv-actions{display:flex;gap:var(--s2);margin-top:var(--s3)}
+.btn.primary{background:var(--accent);color:var(--on-accent)}
+.btn.ghost{background:var(--surface-3);color:var(--on-bg)}
+.empty b{color:var(--on-bg)}
+@container app (min-width:900px){.sv-prog{margin-left:var(--s5);margin-right:var(--s5)}}
+.viewer-bar .grp{display:flex;gap:4px;flex-wrap:wrap;align-items:center;padding-left:10px;border-left:1px solid #2a2f3d}
+.viewer-bar .grp span{color:#667}

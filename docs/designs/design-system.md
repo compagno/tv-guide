@@ -70,3 +70,6 @@ Service and genre selections are stored independently and persist on device. Swi
 - Filters apply to hero, Suggested and Top (and search results); Favourites ignore filters.
 - No dead controls: every visible button must do something; placeholders say which later feature owns them.
 - Never rely on colour alone; add content descriptions.
+
+## Search additions (docs/designs/find-any-show/)
+Search itself is unchanged (Home results grid, filter panel, heart). New only: thin 3dp accent progress line while the online search runs; no-results text variants (English-only hint, filters hint); mobile-data prompt box ("Search using mobile data for this one search?" Search / Cancel, never remembered); error box with Retry (10s timeout).
