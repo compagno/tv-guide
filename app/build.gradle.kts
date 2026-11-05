@@ -7,6 +7,14 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// The one place to change the app version. It is used for versionName and in the APK file name.
+val appVersionName = "1.0"
+
+// APK file name: tvguide-<version>-<buildType>.apk, e.g. tvguide-1.0-debug.apk
+base {
+    archivesName.set("tvguide-$appVersionName")
+}
+
 android {
     namespace = "com.tvguide.app"
     compileSdk = 36
@@ -16,7 +24,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = appVersionName
     }
 
     buildTypes {
@@ -50,6 +58,13 @@ ksp {
     // Room writes its database schema here so changes are visible in code review.
     arg("room.schemaLocation", "$projectDir/schemas")
 }
+
+// release/ is only a convenience copy of the debug APK (git-ignored); the real output stays in app/build/outputs.
+val copyDebugApk = tasks.register<Copy>("copyDebugApk") {
+    from(layout.buildDirectory.dir("outputs/apk/debug")) { include("tvguide-$appVersionName-debug.apk") }
+    into(rootProject.layout.projectDirectory.dir("release"))
+}
+tasks.matching { it.name == "assembleDebug" }.configureEach { finalizedBy(copyDebugApk) }
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))

@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TV Guide - launcher icon options</title>
+<style>body{margin:0;padding:24px;background:#0B0D12;color:#F2F4F8;font:14px system-ui,sans-serif}h1{font-size:22px}h2{margin:32px 0 4px}p{color:#9AA3B5;margin:0 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:12px}.wall{padding:14px;border-radius:16px;display:flex;gap:14px;align-items:flex-end}.dark{background:linear-gradient(135deg,#2b2f45,#0d0f1a)}.light{background:linear-gradient(135deg,#f4efe4,#cfd8e8)}
+.ic{position:relative;overflow:hidden;flex:none}.sq{border-radius:22%}.ci{border-radius:50%}.ic img{position:absolute;width:150%;height:150%;left:-25%;top:-25%}
+.mono{background:#cfc8ff}.mono img{filter:brightness(0) sepia(1) hue-rotate(205deg) saturate(3) brightness(.45)}.monoD{background:#3a3560}.monoD img{filter:invert(1) sepia(.3) hue-rotate(200deg)}
+small{display:block;text-align:center;color:#888;font-size:10px;margin-top:4px}</style></head><body>
+<h1>TV Guide - launcher icon options</h1><p>Layers drawn on a 108dp canvas; masks show the central 72dp like Android does. Foreground stays inside the 66dp safe circle.</p><div id="root"></div>
+<script>
+const opts=[["A - TV + play","a-tv-play"],["B - Heart + play","b-heart-play"],["C - Guide listing","c-guide"]];
+const root=document.getElementById('root');
+function icon(p,s,shape){return `<div><div class="ic ${shape}" style="width:${s}px;height:${s}px"><img src="${p}-background.svg" alt=""><img src="${p}-foreground.svg" alt=""></div><small>${s}px</small></div>`}
+function mono(p,s,cls){return `<div><div class="ic ci mono ${cls}" style="width:${s}px;height:${s}px"><img src="${p}-monochrome.svg" alt=""></div><small>${s}px</small></div>`}
+for(const [name,p] of opts){let h=`<h2>${name}</h2><p>Square (squircle-like) and circle masks, dark and light wallpapers; last two: themed monochrome.</p><div class="row">`;
+for(const w of ['dark','light'])for(const shape of ['sq','ci'])h+=`<div class="wall ${w}">${[48,96,192].map(s=>icon(p,s,shape)).join('')}</div>`;
+h+=`<div class="wall light">${[48,96].map(s=>mono(p,s,'')).join('')}</div><div class="wall dark">${[48,96].map(s=>mono(p,s,'monoD')).join('')}</div></div>`;root.insertAdjacentHTML('beforeend',h)}
+</script></body></html>
