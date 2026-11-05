@@ -3,10 +3,13 @@
 Personal Android app to track TV shows and movies across streaming services (Netflix, HBO, Apple TV+, Prime Video, Disney+, Hulu), see what is new, and get suggestions. Dark, poster-driven, Netflix-style layout. Single user, no accounts, **no API keys**.
 
 ## What it does (Home feature)
-- **Scan on open**: fetches top shows (TVmaze) or movies (Cinemeta) for the current section. Scans use the saved filters, run on Wi-Fi only, and a request is not repeated within 24h. On mobile data the saved data is shown with an "Offline" line.
+- **Scan on open**: fetches the top shows or movies of the current section from Cinemeta's "top" catalogs (3 pages of 50, one list per selected genre). Scans use the saved filters, run on Wi-Fi only, and a request is not repeated within 24h. On mobile data the saved data is shown with an "Offline" line.
 - **TV Shows / Movies** are separate sections with the same layout. Movies have no service filter (genre only).
-- **Top order**: TV shows are ranked by TVmaze popularity, then rating, then newest premiere. Ended shows, shows that have not premiered yet and shows without a premiere date are hidden from Top, the hero banner and Suggested, but are still found by search. Movies keep Cinemeta's order.
-- **Hero banner, Favourites, Suggested for you, Top** carousels (max 12 items, "See all" shows everything). Search field and collapsible filters (saved on the device).
+- **Top order**: both sections keep Cinemeta's popularity order. Ended shows, shows that have not premiered yet and shows without a premiere date are hidden from Top, the hero banner and Suggested, but are still found by search.
+- **Hero banner, Favourites, Suggested for you, Top** carousels (max 12 items, "See all" shows everything). Collapsible filters (saved on the device).
+- **Find almost any show or movie**: the search field first looks at the titles already on the device, then (on Wi-Fi, after a short pause while typing) searches Cinemeta and TVmaze online, merged by IMDb id. Search covers the selected section and obeys the filters (titles with unknown genres are hidden while a genre filter is on). Off Wi-Fi you can choose to search with mobile data for that one search only; nothing is remembered. A search that takes longer than 10 seconds shows an error with Retry. Tapping a result does nothing yet.
+- **English only**: TV shows must be English (TVmaze language, or an English-speaking Cinemeta country when the language is missing); movies must have English among their Wikidata original languages (or an English-speaking country when Wikidata has no answer). English-speaking countries: US, UK, Canada, Australia, Ireland, New Zealand. A co-production counts if ANY listed country is English-speaking (assumption, easy to change in `domain/language/EnglishOnlyRule.kt`).
+- **Service filter (TV)**: Cinemeta has no streaming-service data, so while a service filter is active the service of each show is looked up once on TVmaze (about 5 per second) and saved in the database. Older broadcasters that are not one of the six services will not match a chip. Limitation: the first scan with a service filter can take 30 seconds or more (the lookups are rate limited and the list is shown only when they are done); afterwards the lookups come from the database.
 - **Favourites** (heart, with Undo). My List shows episode info: NEW (aired within 7 days), RECENT (8-30 days), coming soon.
 - **New-episode notifications** (always on, daily background check on Wi-Fi). Turn them off in Android settings if you do not want them.
 - Back-to-top arrow appears when scrolled far down. Layouts adapt to phones, tablets, portrait and landscape.
@@ -14,7 +17,7 @@ Personal Android app to track TV shows and movies across streaming services (Net
 ## How it is built
 Kotlin, Jetpack Compose (Material 3), single activity, MVVM + repositories.
 Hilt (DI), Room (saved titles, scan log, favourites), DataStore (filters and section), Retrofit + OkHttp (network, JSON read by hand with kotlinx.serialization), Coil (images), WorkManager (new-episode check).
-Tests: JUnit 4, coroutines-test, Turbine, Robolectric (Room).
+Tests: JUnit 4, coroutines-test, Turbine, Robolectric (Room and Compose UI tests on the JVM), MockWebServer (HTTP layer).
 
 ## Project structure
 ```
@@ -22,12 +25,15 @@ app/src/main/java/com/tvguide/app/
   MainActivity.kt, TvGuideApplication.kt   entry points (window size, permissions, WorkManager setup)
   domain/                                  plain Kotlin rules, no Android - the core of the app
     model/                                 Title, Filters, EpisodeInfo ...
-    scan/                                  ScanPlanner (what to fetch), ScanPolicy (24h + Wi-Fi rules), ScanTitles (runs a scan)
+    scan/                                  ScanPlanner (what to fetch), ScanPolicy (24h + Wi-Fi rules), ScanTitles (runs a scan), English-only browse filter
+    search/                                OnlineSearch (merge, details, English-only, filters), TitleSearch (saved first, debounce, timeout, mobile-data rule)
+    language/                              EnglishOnlyRule
+    service/                               ServiceResolver (TVmaze service lookups, rate limited, saved)
     favourites/  suggest/  hero/           favourites + undo, suggestions, hero selection
     episodes/                              new/recent/upcoming logic and the texts shown
     notify/                                NewEpisodeChecker (which alerts to send)
   data/
-    remote/                                TVmaze + Cinemeta parsing, Retrofit APIs
+    remote/                                Cinemeta + TVmaze parsing, Retrofit APIs, wikidata/ (movie languages), User-Agent + 429 retry
     local/                                 DataStore (filters), db/ Room (cache, scan log, favourites)
     system/                                Wi-Fi check
   work/                                    background worker + notifications
@@ -36,6 +42,7 @@ app/src/main/java/com/tvguide/app/
     theme/                                 colours, typography, spacing, layout sizes (one place)
     components/                            reusable pieces: PosterCard, HeroBanner, filters, skeletons ...
     home/                                  HomeViewModel, HomeUiState, HomeScreen, See all / My List screens
+    search/                                SearchViewModel, SearchContent (loading, results, no results, mobile-data question, error)
     TvGuideApp.kt                          navigation (Home, My List), snackbar, bottom bar / rail
 app/src/test/                              unit tests (see below)
 docs/designs/                              approved mockups and design-system.md (source of truth for the look)
@@ -63,8 +70,9 @@ Notes: on first start the app asks for notification permission (Android 13+). Sc
 | Room | Local database for tracked titles and cached results | Works offline and survives restarts; avoids re-fetching data. |
 | DataStore | Saves filter choices and settings | Simple, safe on-device storage for small preferences. |
 | Retrofit + kotlinx.serialization | Calls web APIs and parses the JSON | Standard, light way to turn API responses into Kotlin objects. |
-| TVmaze API | TV show data: schedules, episodes, networks | Free and needs no API key or sign-up. |
-| Cinemeta API | Movie catalogue data | Free and needs no API key (unofficial, so streaming-service info is limited). |
+| Cinemeta API | Top lists, search and details for shows and movies | Free and needs no API key (unofficial, so streaming-service info is limited). |
+| TVmaze API | Search, episode dates and the streaming service per show | Free, licensed CC BY-SA: data comes from [tvmaze.com](https://www.tvmaze.com). |
+| Wikidata SPARQL | Original language of movies (English-only rule) | Free, no key. |
 | Coil | Loads and caches poster images | Built for Compose and lightweight. |
 | Hilt | Dependency injection (supplies classes with what they need) | Less boilerplate and makes swapping in fakes for tests easy. |
 | WorkManager | Background checks for new episodes and notifications | Reliable scheduled work, even when the app is closed. |

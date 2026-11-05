@@ -2,7 +2,6 @@ package com.tvguide.app.testutil
 
 import com.tvguide.app.data.local.UserPreferences
 import com.tvguide.app.data.local.UserPreferencesStore
-import com.tvguide.app.data.remote.cinemeta.CinemetaApi
 import com.tvguide.app.data.remote.tvmaze.TvMazeApi
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.favourites.FavouriteEntry
@@ -164,37 +163,16 @@ class FakeEpisodeSource(
     }
 }
 
-/** TVmaze API double: pages by number (default "[]"), episodes by show id. */
+/** TVmaze episode API double: episodes by show id. */
 class FakeTvMazeApi(
-    private val pages: Map<Int, String> = emptyMap(),
     private val episodesByShow: Map<Long, String> = emptyMap(),
-    private val everyPage: String? = null,
     private val error: Throwable? = null,
 ) : TvMazeApi {
-    val requestedPages = mutableListOf<Int>()
     val requestedEpisodeShows = mutableListOf<Long>()
-
-    override suspend fun showsPage(page: Int): String {
-        requestedPages += page
-        error?.let { throw it }
-        return everyPage ?: pages[page] ?: "[]"
-    }
 
     override suspend fun episodes(showId: Long): String {
         requestedEpisodeShows += showId
         error?.let { throw it }
         return episodesByShow[showId] ?: "[]"
-    }
-}
-
-class FakeCinemetaApi(
-    private val answers: Map<String?, String> = emptyMap(),
-    private val error: Throwable? = null,
-) : CinemetaApi {
-    val requestedGenres = mutableListOf<String?>()
-    override suspend fun topMovies(genre: String?): String {
-        requestedGenres += genre
-        error?.let { throw it }
-        return answers[genre] ?: """{"metas":[]}"""
     }
 }

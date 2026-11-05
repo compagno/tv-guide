@@ -35,10 +35,11 @@ const box=(msg,btns='')=>`<div class="empty">${msg}${btns?`<div class="sv-action
 function view(){
  const st=S.state==='empty-filters'?'empty':S.state==='filtered'?'results':S.state, q=S.q;
  const all=[...localAll(q),...(st==='results'||st==='loading'||st==='error'?onlineAll(q):[])].filter(pass);   // one list, local first (not visible)
- const head=`<section class="row"><div class="row-head"><h3>Results for "${esc(q)}"<small>${st==='loading'?'Searching…':all.length+' '+word()+' found'}</small></h3></div>`;
+ const head=`<section class="row"><div class="row-head"><h3>Results for "${esc(q)}"<small>${st==='loading'?'Searching…':all.length+' '+word()+' found'}</small></h3>${st==='offline-local'?'<button class="sv-link" data-act="mobile-online">Search online with mobile data</button>':''}</div>`;
  const grid=all.length?`<div class="grid">${all.map(card).join('')}</div>`:'';
  if(st==='loading')return head+`<div class="sv-prog" role="progressbar" aria-label="Searching online"></div>`+grid+'</section>';
  if(st==='offline')return head+box('<b>Search using mobile data for this one search?</b><br>You are not on Wi-Fi and nothing saved on this device matches.','<button class="btn primary" data-act="mobile-go">Search</button><button class="btn ghost" data-act="mobile-cancel">Cancel</button>')+'</section>';
+ if(st==='offline-local')return head+grid+'</section>';   // saved matches only; one-off online search offered in the heading
  if(st==='skipped')return head+box('Nothing found on this device. Connect to Wi-Fi to search online.')+'</section>';
  if(st==='error')return head+grid+box('Search failed or timed out.','<button class="btn primary" data-act="retry">Retry</button>')+'</section>';
  if(st==='empty'||!all.length){
@@ -66,7 +67,7 @@ function live(q,{mobileOk=false}={}){
  S.state='results';render();
  if(q.length<2)return;
  S.timers.push(setTimeout(()=>{
-  if(S.mobile&&!mobileOk){S.state=localAll(q).filter(pass).length?'results':'offline';return render();}
+  if(S.mobile&&!mobileOk){S.state=localAll(q).filter(pass).length?'offline-local':'offline';return render();}
   S.state='loading';render();
   S.timers.push(setTimeout(()=>{
    S.state=q.includes('error')?'error':(onlineAll(q).filter(pass).length||localAll(q).filter(pass).length?'results':'empty');render();
@@ -82,7 +83,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.s){S.svc.has(b.dataset.s)?S.svc.delete(b.dataset.s):S.svc.add(b.dataset.s);return refresh();}
  if(b.dataset.g){S.genre.has(b.dataset.g)?S.genre.delete(b.dataset.g):S.genre.add(b.dataset.g);return refresh();}
  if(b.dataset.act==='clear'){S.svc.clear();S.genre.clear();return refresh();}
- if(b.dataset.act==='retry'||b.dataset.act==='mobile-go')return live(S.q,{mobileOk:true});
+ if(b.dataset.act==='retry'||b.dataset.act==='mobile-go'||b.dataset.act==='mobile-online')return live(S.q,{mobileOk:true});
  if(b.dataset.act==='mobile-cancel'){S.state='skipped';return render();}
  if(b.dataset.heart){const id=b.dataset.heart,was=S.favs.has(id);was?S.favs.delete(id):S.favs.add(id);render();toast(was?'Removed from Favourites':'Added to Favourites',()=>{was?S.favs.add(id):S.favs.delete(id);render();});return;}
  if(b.closest('.seg')&&b.dataset.v){S.kind=b.dataset.v;return refresh();}

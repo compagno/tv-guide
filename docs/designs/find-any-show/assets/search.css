@@ -9,3 +9,6 @@
 @container app (min-width:900px){.sv-prog{margin-left:var(--s5);margin-right:var(--s5)}}
 .viewer-bar .grp{display:flex;gap:4px;flex-wrap:wrap;align-items:center;padding-left:10px;border-left:1px solid #2a2f3d}
 .viewer-bar .grp span{color:#667}
+/* Secondary text button beside the results count (state 5c) */
+.sv-link{background:none;border:0;color:var(--accent);font-size:13px;font-weight:600;padding:var(--s2) 0;cursor:pointer;text-align:right}
+.sv-link:hover{text-decoration:underline}

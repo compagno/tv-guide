@@ -59,7 +59,7 @@ internal fun List<String>.joinGenres(): String = joinToString(GENRE_SEPARATOR)
 
 internal fun String.splitGenres(): List<String> = if (isEmpty()) emptyList() else split(GENRE_SEPARATOR)
 
-private fun serviceFromName(name: String?): Service? = Service.entries.firstOrNull { it.name == name }
+internal fun serviceFromName(name: String?): Service? = Service.entries.firstOrNull { it.name == name }
 
 private fun kindFromName(name: String): TitleKind = TitleKind.entries.firstOrNull { it.name == name } ?: TitleKind.TV
 
@@ -87,17 +87,22 @@ internal fun FavouriteTitleEntity.toTitle() = Title(
     popularity = popularity, premiered = premiered, isEnded = isEnded,
 )
 
-/** Text form of a [ScanRequest] used as database key. */
+/** Text form of a [ScanRequest] used as database key: "top:TV" or "top:MOVIE:<genre>". */
 internal fun ScanRequest.requestKey(): String = when (this) {
-    is ScanRequest.TvService -> "tv:${service.name}"
-    is ScanRequest.MovieGenre -> "movie:genre:$genre"
-    ScanRequest.MovieTop -> "movie:top"
+    is ScanRequest.Top -> if (genre == null) "top:${kind.name}" else "top:${kind.name}:$genre"
 }
 
-/** Reverse of [requestKey]; null for unknown text (e.g. a service removed in a later app version). */
-internal fun requestFromKey(key: String): ScanRequest? = when {
-    key == "movie:top" -> ScanRequest.MovieTop
-    key.startsWith("movie:genre:") -> ScanRequest.MovieGenre(key.removePrefix("movie:genre:"))
-    key.startsWith("tv:") -> serviceFromName(key.removePrefix("tv:"))?.let { ScanRequest.TvService(it) }
-    else -> null
+/** Reverse of [requestKey]; null for unknown text, e.g. keys written by older app versions (they are simply scanned again). */
+internal fun requestFromKey(key: String): ScanRequest? {
+    val parts = key.split(":", limit = 3)
+    if (parts.size < 2 || parts[0] != "top") return null
+    val kind = TitleKind.entries.firstOrNull { it.name == parts[1] } ?: return null
+    return ScanRequest.Top(kind, parts.getOrNull(2))
 }
+
+/** One saved TVmaze lookup: which service an IMDb id streams on (null = none known). */
+@Entity(tableName = "service_lookup")
+data class ServiceLookupEntity(
+    @PrimaryKey val imdbId: String,
+    val service: String?,
+)

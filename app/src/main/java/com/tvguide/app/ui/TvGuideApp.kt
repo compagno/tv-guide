@@ -45,6 +45,8 @@ import com.tvguide.app.ui.home.HomeViewModel
 import com.tvguide.app.ui.home.MyListScreen
 import com.tvguide.app.ui.home.SeeAllList
 import com.tvguide.app.ui.home.SeeAllScreen
+import com.tvguide.app.ui.search.SearchActions
+import com.tvguide.app.ui.search.SearchViewModel
 import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.Motion
@@ -65,9 +67,10 @@ private fun SeeAllList.toScreen(): Screen = when (this) {
  * Which navigation style is used comes from the window size class in [LocalLayoutSpec].
  */
 @Composable
-fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel()) {
+fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: SearchViewModel = hiltViewModel()) {
     val layout = LocalLayoutSpec.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val search by searchViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scrollDistance = com.tvguide.app.ui.home.rememberScrollDistanceState() // survives rotation and other screens
@@ -102,7 +105,7 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel()) {
 
     val actions = HomeActions(
         onSelectKind = viewModel::selectKind,
-        onSearchChange = viewModel::setSearchQuery,
+        onSearchChange = searchViewModel::setQuery,
         onToggleFilterPanel = viewModel::toggleFiltersPanel,
         onToggleService = viewModel::toggleService,
         onToggleGenre = viewModel::toggleGenre,
@@ -111,6 +114,12 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel()) {
         // No dead controls: the placeholder says which feature will own the details page.
         onTitleClick = { scope.launch { snackbarHost.showSnackbar("Title details are coming in a later feature") } },
         onSeeAll = { open(it.toScreen()) },
+    )
+    val searchActions = SearchActions(
+        onRetry = searchViewModel::retry,
+        onSearchWithMobileData = searchViewModel::searchWithMobileData,
+        onDeclineMobileData = searchViewModel::declineMobileData,
+        onToggleFavourite = viewModel::toggleFavourite,
     )
     val inHomeGroup = screen != Screen.MY_LIST
 
@@ -135,7 +144,7 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel()) {
             }
             Box(Modifier.weight(1f).fillMaxSize()) {
                 when (screen) {
-                    Screen.HOME -> HomeScreen(state, actions, gridState, scrollDistance)
+                    Screen.HOME -> HomeScreen(state, search, actions, searchActions, gridState, scrollDistance)
                     Screen.MY_LIST -> MyListScreen(state, actions, onBack = { open(Screen.HOME) })
                     Screen.SEE_ALL_TOP -> SeeAllScreen(SeeAllList.TOP, state, actions, onBack = { open(Screen.HOME) })
                     Screen.SEE_ALL_SUGGESTED -> SeeAllScreen(SeeAllList.SUGGESTED, state, actions, onBack = { open(Screen.HOME) })

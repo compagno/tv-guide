@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tvguide.app.data.local.UserPreferences
 import com.tvguide.app.data.local.UserPreferencesStore
-import com.tvguide.app.domain.ranking.TopRanking
+import com.tvguide.app.domain.ranking.TitleRelevance
 import com.tvguide.app.domain.episodes.EpisodeInfoResolver
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.favourites.FavouriteChange
@@ -50,7 +50,7 @@ import javax.inject.Inject
  *
  * Who owns what:
  * - Section and filters live in [UserPreferencesStore] (DataStore), never in [SavedStateHandle].
- * - Search text and "filter panel open" live in [SavedStateHandle] so they survive rotation.
+ * - "Filter panel open" lives in [SavedStateHandle] so it survives rotation. Search has its own SearchViewModel.
  * - The 24h / Wi-Fi-only scan rule lives in `ScanTitles`; this class asks for a scan whenever the
  *   section or the filters that matter change and simply shows the outcome.
  */
@@ -77,7 +77,6 @@ class HomeViewModel @Inject constructor(
         val prefs: UserPreferences,
         val scan: ScanState,
         val favourites: List<Title>,
-        val query: String,
         val filtersExpanded: Boolean,
         val lastChange: FavouriteChange?,
         val upToDate: Boolean,
@@ -90,7 +89,6 @@ class HomeViewModel @Inject constructor(
     /** Episode info per show and calendar day (a new day can turn "upcoming" into "new"); cleared after every scan. */
     private val episodeCache = mutableMapOf<Pair<String, LocalDate>, EpisodeInfo>()
 
-    private val queryFlow = savedState.getStateFlow(KEY_QUERY, "")
     private val expandedFlow = savedState.getStateFlow(KEY_FILTERS_EXPANDED, false)
 
     private val favouritesOfSection = preferences.preferences
@@ -101,15 +99,15 @@ class HomeViewModel @Inject constructor(
     /** Everything the screen draws. */
     val uiState: StateFlow<HomeUiState> = combine(
         combine(preferences.preferences, scanState, favouritesOfSection) { prefs, scan, favs -> Triple(prefs, scan, favs) },
-        combine(queryFlow, expandedFlow, lastFavouriteChange, upToDate) { query, expanded, change, fresh -> listOf(query, expanded, change, fresh) },
+        combine(expandedFlow, lastFavouriteChange, upToDate) { expanded, change, fresh -> listOf(expanded, change, fresh) },
     ) { (prefs, scan, favs), extras ->
-        Inputs(prefs, scan, favs, extras[0] as String, extras[1] as Boolean, extras[2] as FavouriteChange?, extras[3] as Boolean)
+        Inputs(prefs, scan, favs, extras[0] as Boolean, extras[1] as FavouriteChange?, extras[2] as Boolean)
     }
         .mapLatest { build(it) }
         .stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
-            HomeUiState(searchQuery = queryFlow.value, filtersExpanded = expandedFlow.value),
+            HomeUiState(filtersExpanded = expandedFlow.value),
         )
 
     init {
@@ -152,39 +150,30 @@ class HomeViewModel @Inject constructor(
         val filters = inputs.prefs.filters.forKind(kind)
         val catalog = if (inputs.scan.kind == kind) inputs.scan.titles.filter { it.kind == kind } else emptyList()
 
-        // Search sees everything that was scanned, including ended and unaired shows.
-        val searchable = sortedForTop(kind, catalog.filter { filters.matches(it) })
         // Top, Hero and Suggested only show what is relevant now (TV: aired and not ended). The same rule is
         // applied in the TV source too, but the saved cache may hold older data, so we check again here.
         val today = LocalDate.now(clock)
-        val relevant = if (kind == TitleKind.TV) catalog.filter { TopRanking.isRelevant(it, today) } else catalog
-        val top = sortedForTop(kind, relevant.filter { filters.matches(it) })
+        val relevant = if (kind == TitleKind.TV) catalog.filter { TitleRelevance.isRelevant(it, today) } else catalog
+        val top = relevant.filter { filters.matches(it) } // Cinemeta's popularity order is kept
         val favouriteItems = episodeInfoFor(inputs.favourites).map { (title, info) -> FavouriteItem(title, info) }
         val newEpisodes: Map<String, EpisodeRef> = favouriteItems
             .mapNotNull { item -> item.episodeInfo.newEpisode?.let { item.title.id to it } }
             .toMap()
-        val query = inputs.query.trim()
 
         return HomeUiState(
             kind = kind,
             filters = inputs.prefs.filters,
             filtersExpanded = inputs.filtersExpanded,
-            searchQuery = inputs.query,
             isScanning = inputs.scan.isScanning,
             savedDataReason = inputs.scan.reason,
             hero = HeroSelector.select(top, inputs.favourites, newEpisodes, filters),
             favourites = favouriteItems,
             suggested = SuggestionEngine.suggest(relevant, inputs.favourites, filters),
             top = top,
-            searchResults = if (query.isEmpty()) null else searchable.filter { it.name.contains(query, ignoreCase = true) },
             showUpToDate = inputs.upToDate,
             lastFavouriteChange = inputs.lastChange,
         )
     }
-
-    /** TV: [TopRanking] order. Movies: keep the popularity order Cinemeta gave (its ratings are not comparable). */
-    private fun sortedForTop(kind: TitleKind, titles: List<Title>): List<Title> =
-        if (kind == TitleKind.TV) titles.sortedWith(TopRanking.comparator) else titles
 
     /** Looks up episode info for each favourite; a failed lookup only affects that favourite. */
     private suspend fun episodeInfoFor(titles: List<Title>): List<Pair<Title, EpisodeInfo>> = coroutineScope {
@@ -208,7 +197,6 @@ class HomeViewModel @Inject constructor(
 
     /** Switches section; also remembered for the next launch. The search text is cleared. */
     fun selectKind(kind: TitleKind) {
-        savedState[KEY_QUERY] = ""
         viewModelScope.launch { preferences.setKind(kind) }
     }
 
@@ -232,10 +220,6 @@ class HomeViewModel @Inject constructor(
         savedState[KEY_FILTERS_EXPANDED] = !expandedFlow.value
     }
 
-    fun setSearchQuery(query: String) {
-        savedState[KEY_QUERY] = query
-    }
-
     fun toggleFavourite(title: Title) {
         viewModelScope.launch { lastFavouriteChange.value = favourites.toggle(title) }
     }
@@ -256,7 +240,6 @@ class HomeViewModel @Inject constructor(
     }
 
     private companion object {
-        const val KEY_QUERY = "search_query"
         const val KEY_FILTERS_EXPANDED = "filters_expanded"
     }
 }

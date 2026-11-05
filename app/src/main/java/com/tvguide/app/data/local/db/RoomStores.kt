@@ -2,11 +2,13 @@ package com.tvguide.app.data.local.db
 
 import com.tvguide.app.domain.favourites.FavouriteEntry
 import com.tvguide.app.domain.favourites.FavouritesStore
+import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.ScanLog
 import com.tvguide.app.domain.scan.ScanRequest
 import com.tvguide.app.domain.scan.TitleCache
+import com.tvguide.app.domain.service.ServiceCache
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
@@ -29,6 +31,21 @@ class RoomScanLog(private val dao: ScanLogDao) : ScanLog {
 
     override suspend fun record(kind: TitleKind, requests: Set<ScanRequest>, at: Instant) {
         dao.upsertAll(requests.map { ScanLogEntity(kind.name, it.requestKey(), at.toEpochMilli()) })
+    }
+}
+
+/** [ServiceCache] on top of Room. */
+class RoomServiceCache(private val dao: ServiceLookupDao) : ServiceCache {
+    override suspend fun load(imdbIds: Collection<String>): Map<String, Service?> =
+        // Chunks keep each SQL query below SQLite's limit on the number of "?" placeholders.
+        imdbIds.chunked(LOAD_CHUNK_SIZE).flatMap { dao.load(it) }.associate { row -> row.imdbId to serviceFromName(row.service) }
+
+    override suspend fun save(entries: Map<String, Service?>) {
+        dao.upsertAll(entries.map { (imdbId, service) -> ServiceLookupEntity(imdbId, service?.name) })
+    }
+
+    private companion object {
+        const val LOAD_CHUNK_SIZE = 500
     }
 }
 

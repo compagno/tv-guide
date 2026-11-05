@@ -22,7 +22,6 @@ data class HomeUiState(
     val kind: TitleKind = TitleKind.TV,
     val filters: Filters = Filters.NONE,
     val filtersExpanded: Boolean = false,
-    val searchQuery: String = "",
     /** True while a scan is running (skeletons / status pill). */
     val isScanning: Boolean = true,
     /** Set when saved data is shown instead of a fresh scan. */
@@ -31,8 +30,6 @@ data class HomeUiState(
     val favourites: List<FavouriteItem> = emptyList(),
     val suggested: List<Suggestion> = emptyList(),
     val top: List<Title> = emptyList(),
-    /** Null when the user is not searching. */
-    val searchResults: List<Title>? = null,
     /** True once after a scan finished with fresh data; the screen shows "Up to date" and then calls consumeUpToDate. */
     val showUpToDate: Boolean = false,
     /** The last favourite change, shown in the snackbar with Undo. */

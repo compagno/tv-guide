@@ -58,6 +58,10 @@ import com.tvguide.app.ui.components.PosterCard
 import com.tvguide.app.ui.components.ScanStatusPill
 import com.tvguide.app.ui.components.SearchField
 import com.tvguide.app.ui.components.SegmentedToggle
+import com.tvguide.app.domain.search.SearchState
+import com.tvguide.app.ui.search.SearchActions
+import com.tvguide.app.ui.search.SearchContent
+import com.tvguide.app.ui.search.SearchUiState
 import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.Motion
@@ -120,7 +124,9 @@ private class ScrollDistanceConnection(
 @Composable
 fun HomeScreen(
     state: HomeUiState,
+    search: SearchUiState,
     actions: HomeActions,
+    searchActions: SearchActions,
     gridState: LazyGridState,
     scrollDistance: ScrollDistanceState,
     modifier: Modifier = Modifier,
@@ -140,9 +146,10 @@ fun HomeScreen(
         }.toMap()
     }
     val activeFilterCount = state.filters.forKind(state.kind).activeCount
+    val isSearching = search.state != SearchState.Idle
 
     Column(modifier.fillMaxSize()) {
-        TopBar(state, actions, activeFilterCount)
+        TopBar(state, search.query, actions, activeFilterCount)
         FilterPanel(
             visible = state.filtersExpanded,
             kind = state.kind,
@@ -155,25 +162,22 @@ fun HomeScreen(
         if (state.isScanning) ScanStatusPill(scanLabel(state))
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyVerticalGrid(
-                state = gridState,
-                columns = GridCells.Adaptive(layout.posterWidth - 8.dp),
-                // Search results are plain poster cells, so the grid itself provides the side gutters.
-                contentPadding = PaddingValues(
-                    start = if (state.searchResults != null) layout.gutter else 0.dp,
-                    end = if (state.searchResults != null) layout.gutter else 0.dp,
-                    bottom = Spacing.Xl,
-                ),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
-                modifier = Modifier.fillMaxSize().nestedScroll(connection),
-            ) {
-                val results = state.searchResults
-                when {
-                    results != null -> searchResultItems(state, results, favouriteIds, actions, layout.gutter)
-                    state.isScanning && state.top.isEmpty() && state.favourites.isEmpty() ->
-                        fullWidth("skeleton") { HomeSkeleton() }
-                    else -> homeRows(state, favouriteIds, badges, actions)
+            if (isSearching) {
+                SearchContent(search, favouriteIds, searchActions)
+            } else {
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Adaptive(layout.posterWidth - 8.dp),
+                    contentPadding = PaddingValues(bottom = Spacing.Xl),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
+                    modifier = Modifier.fillMaxSize().nestedScroll(connection),
+                ) {
+                    when {
+                        state.isScanning && state.top.isEmpty() && state.favourites.isEmpty() ->
+                            fullWidth("skeleton") { HomeSkeleton() }
+                        else -> homeRows(state, favouriteIds, badges, actions)
+                    }
                 }
             }
             BackToTopOverlay(
@@ -256,32 +260,6 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
     }
 }
 
-private fun androidx.compose.foundation.lazy.grid.LazyGridScope.searchResultItems(
-    state: HomeUiState,
-    results: List<Title>,
-    favouriteIds: Set<String>,
-    actions: HomeActions,
-    gutter: Dp,
-) {
-    fullWidth("results-header") {
-        Column {
-            Text("Results for \"${state.searchQuery.trim()}\"", style = MaterialTheme.typography.titleMedium)
-            Text("${results.size} ${state.kind.plural()} found", style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
-        }
-    }
-    if (results.isEmpty()) {
-        fullWidth("results-empty") { EmptyMessage("Nothing found. Try another title or clear the filters.", withGutter = false) }
-    } else {
-        items(results, key = { it.id }) { title ->
-            PosterCard(
-                title, title.id in favouriteIds, null, title.caption(), false,
-                onClick = { actions.onTitleClick(title) },
-                onToggleFavourite = { actions.onToggleFavourite(title) },
-            )
-        }
-    }
-}
-
 @Composable
 private fun CarouselCard(
     title: Title,
@@ -341,7 +319,7 @@ private fun TitleCarousel(
 }
 
 @Composable
-private fun TopBar(state: HomeUiState, actions: HomeActions, activeFilterCount: Int) {
+private fun TopBar(state: HomeUiState, searchQuery: String, actions: HomeActions, activeFilterCount: Int) {
     val layout = LocalLayoutSpec.current
     val brand: @Composable () -> Unit = {
         Text(
@@ -363,7 +341,7 @@ private fun TopBar(state: HomeUiState, actions: HomeActions, activeFilterCount: 
         ) {
             brand()
             SegmentedToggle(state.kind, actions.onSelectKind)
-            SearchField(state.searchQuery, actions.onSearchChange, Modifier.weight(1f))
+            SearchField(searchQuery, actions.onSearchChange, Modifier.weight(1f))
             FilterButton(activeFilterCount, state.filtersExpanded, actions.onToggleFilterPanel)
         }
     } else {
@@ -376,7 +354,7 @@ private fun TopBar(state: HomeUiState, actions: HomeActions, activeFilterCount: 
                 SegmentedToggle(state.kind, actions.onSelectKind)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
-                SearchField(state.searchQuery, actions.onSearchChange, Modifier.weight(1f))
+                SearchField(searchQuery, actions.onSearchChange, Modifier.weight(1f))
                 FilterButton(activeFilterCount, state.filtersExpanded, actions.onToggleFilterPanel)
             }
         }

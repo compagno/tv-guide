@@ -1,22 +1,15 @@
 package com.tvguide.app.domain.scan
 
 import com.tvguide.app.domain.model.Filters
-import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.TitleKind
 
 /** Turns the current section + filters into the smallest set of requests that covers them. */
 object ScanPlanner {
     /**
-     * TV: one request per wanted service (all services when none selected; genres are filtered later,
-     * TVmaze cannot filter by genre). Movies: one request per wanted genre, or a single "top" request.
+     * One "top" request per wanted genre, or a single general one when no genre is selected.
+     * The service filter (TV only) is not part of the plan: it is applied afterwards, title by title.
      */
-    fun plan(kind: TitleKind, filters: Filters): List<ScanRequest> = when (kind) {
-        TitleKind.TV -> {
-            val wanted = if (filters.services.isEmpty()) Service.entries else Service.entries.filter { it in filters.services }
-            wanted.map { ScanRequest.TvService(it) }
-        }
-        TitleKind.MOVIE ->
-            if (filters.genres.isEmpty()) listOf(ScanRequest.MovieTop)
-            else filters.genres.sorted().map { ScanRequest.MovieGenre(it) }
-    }
+    fun plan(kind: TitleKind, filters: Filters): List<ScanRequest> =
+        if (filters.genres.isEmpty()) listOf(ScanRequest.Top(kind, null))
+        else filters.genres.sorted().map { ScanRequest.Top(kind, it) }
 }
