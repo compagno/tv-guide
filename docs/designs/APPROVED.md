@@ -1,0 +1,1 @@
+- home screen v1 – approved by owner 2026-11-05 (docs/designs/home/, design-system.md)

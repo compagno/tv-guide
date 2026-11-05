@@ -1,0 +1,74 @@
+# TV Guide – Project Brief & Working Rules
+
+## Product
+Personal Android app (single user, never sold – ignore legal/payment concerns).
+The owner watches on many services (Netflix, HBO/Max, Apple TV+, Prime, Disney+, etc.) and loses track of what to watch next or when new episodes drop.
+
+### Features
+- **Scan on app open**: fetch top shows/movies across major networks/streaming services.
+- **Tracking lists**: one-tap marking of a title as **Favourites** or **Watching**; get told when new episodes are out.
+- **Suggested list**: based on already-ticked titles, suggest similar titles not yet ticked that the owner would likely enjoy.
+- **Search**: field for finding a specific title.
+- **Collapsible filters**: selection persisted on device storage. The open-scan MUST respect the filters and fetch no more than needed.
+- **Movies and TV shows are separate sections** with the same layout. Choosing TV shows shows only TV shows, and likewise for movies.
+- **Look & feel**: like Netflix / Prime / Apple TV – polished, poster-driven, horizontal carousels, hero banner, smooth meaningful animations (not excessive).
+
+## Tech stack (decided by developer agent; update here if changed)
+- Kotlin, Jetpack Compose (Material 3), single-activity, MVVM + Repository.
+- Room (tracked titles, cache), DataStore (filters/settings), Retrofit + kotlinx.serialization, Coil (images), Hilt (DI), WorkManager (new-episode checks).
+- Data (free, NO API keys, owner must not need to sign up for anything): TVmaze API for TV shows (schedule, episodes, networks/web channels); Cinemeta public catalog API for movies (unofficial, may have weaker streaming-service info). Verify both work before relying on them.
+- Tests: JUnit5/JUnit4, MockK, Turbine (Flow), Compose UI tests.
+
+## Team (subagents in `.claude/agents/`)
+Main Claude = **general manager**. It orchestrates; agents do not talk to the owner directly.
+- `designer` – mockups, design approval, implementation visual sign-off.
+- `developer` – TDD implementation, README upkeep, branching, commits.
+- `code-reviewer` – reviews tests and code before commit.
+- `qa` – tests committed feature branch before merge.
+- `brainstormer` – ideas only, runs ONLY when owner asks to discuss ideas.
+
+## Communication rules (manager)
+- Be concise. No reports/recaps unless the owner asks.
+- Whenever anyone is unsure: ask the owner, with a suggested answer.
+- Relay agent questions to the owner; relay answers back.
+- Nothing is built unless the owner has explicitly approved it. Brainstormed ideas are NOT approved until the owner says so.
+
+## Feature workflow (strict order)
+1. **Design**: designer produces mockups (`docs/designs/<feature>/`). Owner must approve. No dev before approval. Record approval in `docs/designs/APPROVED.md`.
+2. **Branch**: developer creates `feature/<name>` from `main`. NEVER commit to `main` directly.
+3. **Tests first (TDD)**: developer writes failing tests. code-reviewer reviews the tests BEFORE any feature code (see test checklist below).
+4. **Implement** until tests pass. Follow the approved design.
+5. **Designer sign-off** on the implementation (screen sizes, portrait/landscape, look).
+6. **Code review**: reviewer ⇄ developer, max 3 rounds; ideally reviewer approves before commit. If limits remain after 3 rounds, manager asks the owner.
+7. **Commit** on the feature branch.
+8. **QA** tests the committed branch. Any flagged issue is double-checked with the relevant agent (design issue → designer, code issue → code-reviewer). Confirmed issues go back to developer. Max 2 confirmed rejection cycles; then manager asks owner.
+9. **Merge** to `main` only after QA go-ahead. Owner creates and owns the GitHub remote.
+
+## Git rules
+- Simple, short commit messages (e.g. `Add search bar`). **No Co-Authored-By / no mention of Claude or AI** in commits.
+- One branch per feature. Merge only after QA approval.
+
+## Code standards (junior-friendly)
+- Clear, descriptive names; small single-purpose functions; KDoc on every public class/function.
+- Obvious folder structure by feature: `data/`, `domain/`, `ui/<feature>/`, `di/`, `util/`.
+- No clever tricks, no unexplained magic numbers. Comments explain *why*.
+- Layouts must adapt: phones small/large, tablets, portrait and landscape (use window size classes, adaptive grids, no hard-coded sizes).
+- Theme colours/typography/spacing live in one place (`ui/theme`). Reuse shared components.
+
+## Test checklist (common AI mistakes to guard against)
+- Tests assert real behaviour, not just that mocks were called or that code "doesn't crash".
+- No tautologies (expected value computed with the same logic as the code).
+- Cover edge cases: empty, error, offline, duplicates, boundaries, rotation/state restore.
+- Each test fails for the right reason before implementation (verify red first).
+- No over-mocking of the unit under test; no flaky time/network dependence; clear test names.
+
+## README requirement
+`README.md` must always explain: what the app is, how it is built, project structure with where the important code lives, how AI agents are used in this project (agent roles + workflow above), how to set up and run/test (no keys needed).
+
+## Project memory (add important decisions here)
+- NO Settings screen. Permanent behaviours: new-episode notifications always on (owner uses Android settings to disable); scan on open always on, scoped to the current section (TV or Movies); switching section triggers a scan for that section; skip if that section was scanned within the last 24h; scans are Wi-Fi only (otherwise use cached data).
+- Only one tracking state: Favourites (no "Watching"). Favourites ignores filters; hero, Suggested and Top rows obey the main filters.
+- Navigation: Home and My List only. Home shows a back-to-top arrow (top right) when scrolled far down.
+- Owner rule: commit design/setup work on main first, then create a new feature branch before any development starts (after owner go-ahead).
+- Design mockups: HTML files in `docs/designs/<feature>/`, include portrait + landscape + small/large phone + tablet views.
+- Dark, cinematic theme by default; accent colour to be set by first approved design.

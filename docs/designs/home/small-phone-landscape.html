@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home - Small phone - landscape</title><link rel="stylesheet" href="assets/home.css"></head><body>
+<div class="viewer-bar"><a href="index.html">&larr; All views</a><a href="small-phone-portrait.html" class="">Small phone - portrait</a><a href="small-phone-landscape.html" class="cur">Small phone - landscape</a><a href="large-phone-portrait.html" class="">Large phone - portrait</a><a href="large-phone-landscape.html" class="">Large phone - landscape</a><a href="tablet-portrait.html" class="">Tablet - portrait</a><a href="tablet-landscape.html" class="">Tablet - landscape</a><button id="replay">Replay scan-on-open</button><button id="offtoggle">Simulate mobile data</button><a href="small-phone-landscape.html?state=offline">Offline state</a><a href="small-phone-landscape.html?state=loading">Hold loading state</a><span>640x360 dp</span></div>
+<div class="stage"><div class="device short" style="--w:640px;--h:360px"><div class="app">
+<nav class="app-nav"><button class="nav-item" data-nav="home"><span class="ic">&#8962;</span>Home</button><button class="nav-item" data-nav="list"><span class="ic">&#9829;</span>My List</button></nav>
+<div class="main">
+ <div id="homeScreen">
+ <header class="topbar"><div class="brand">TV<b>Guide</b></div>
+  <div class="seg" data-v="tv"><span class="thumb"></span><button data-v="tv" class="on">TV Shows</button><button data-v="movies">Movies</button></div>
+  <div class="searchrow"><label class="search"><span>&#9906;</span><input id="q" placeholder="Search shows and movies" autocomplete="off"><button class="x" id="qx" hidden aria-label="Clear search">&#10005;</button></label>
+  <button class="icon-btn" id="ftoggle" aria-label="Filters" title="Filters">&#9776;<span class="dot" id="fbadge" hidden>0</span></button></div></header>
+ <div class="filters" id="filters"></div>
+ <div class="offline" id="offline" hidden>Offline – showing saved data</div>
+ <div id="scanwrap" class="loading"><div class="scan" id="scanbar"><div class="scan-bar"><span class="spin"></span><span id="scanlab">Scanning...</span><span class="bar"><i id="scanfill"></i></span></div></div>
+ <div class="skeleton"><div class="sk sk-hero"></div><section class="row"><div class="sk sk-title"></div><div class="track"><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div></div></section><section class="row"><div class="sk sk-title"></div><div class="track"><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div></div></section></div><div id="content" class="real"></div></div>
+ </div>
+ <div id="seeScreen" hidden></div>
+</div>
+<nav class="bottom-nav"><button class="nav-item" data-nav="home"><span class="ic">&#8962;</span>Home</button><button class="nav-item" data-nav="list"><span class="ic">&#9829;</span>My List</button></nav>
+<button class="totop" id="totop" aria-label="Back to top">&uarr;</button>
+<div class="toast" id="toast"><span id="toastmsg"></span><button id="undo" hidden>Undo</button></div>
+</div></div></div><script src="assets/data.js"></script><script src="assets/home.js"></script></body></html>

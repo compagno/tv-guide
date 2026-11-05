@@ -1,0 +1,67 @@
+# TV Guide Design System
+
+Dark, cinematic, poster-driven. Material 3 on Android (Compose). Source of truth for `ui/theme`. Established by the Home mockups (`docs/designs/home/`), revision 2.
+
+## Colour tokens
+| Token | Hex | Use |
+|---|---|---|
+| background | #0B0D12 | App background |
+| surface | #141822 | Nav, panels |
+| surfaceVariant | #1E2330 | Search field, segmented control, icon buttons |
+| surfaceHighest | #2A3040 | Skeleton highlight, snackbar, switch off |
+| outline | #2F3647 | Borders |
+| onBackground | #F2F4F8 | Primary text |
+| onMuted | #9AA3B5 | Secondary text |
+| accent (primary) | #8B7BFF | Selected state, toggle, primary highlights |
+| accentSecondary | #5EC8FF | Kickers, "Because you like..." reasons |
+| onAccent | #0B0D12 | Text on accent |
+| favourite | #FF4D79 | Favourite (heart) state |
+| newEpisode | #FFB020 | "NEW" badge |
+
+Posters come from the data sources (TVmaze `image.medium`, Cinemeta `poster`). Fallback when an image fails: deterministic gradient (from title) with the title text on the poster. Overlay a bottom scrim (black ~65% to transparent). Hero backdrop = blurred poster (22dp blur, slow zoom) plus scrim, with the sharp poster beside the text.
+
+## Typography (Roboto / system)
+Brand 20/800; hero title 24-42/800 (scales with width); screen title 20/700; row title 17/700; body 15; card caption 12 (secondary 11, muted); chip/button 13; kicker 11 uppercase, tracking 1. M3 mapping: headlineLarge (hero), titleLarge (screen), titleMedium (row), labelLarge (buttons/chips), labelSmall (badges).
+
+## Spacing (4dp grid)
+4, 8, 12, 16 (gutter; 24 at >= 900dp), 24 (between rows), 32.
+
+## Shape
+Small 8dp (chips, badges), Medium 12dp (posters), Large 20dp (hero, panels), Pill (search, buttons, segmented control).
+
+## Motion
+Easing cubic-bezier(.2,0,0,1). Durations: 120 press, 220 state change, 280 expand/collapse, 450 content reveal, 600 hero cross-fade. Heart toggle: 300ms pop. Snackbar auto-dismiss 3s (Undo for favourite changes). Skeleton shimmer 1.3s loop. Honour reduced motion.
+
+## Layout (window size classes)
+| Width | Class | Navigation | Poster width | Gutter | See-all columns |
+|---|---|---|---|---|---|
+| < 600dp | Compact | Bottom nav (64dp) | 128dp | 16 | adaptive, min ~96dp (3 on phones) |
+| 600-899dp | Medium | Nav rail (80dp) | 148dp | 16 | adaptive, min ~140dp |
+| >= 900dp | Expanded | Nav rail | 168dp | 24 | adaptive, min ~160dp |
+Posters 2:3. Hero 340-420dp tall on compact, 300-440dp on larger; phone landscape (height < 500dp) fixed 220dp. Use window size classes and adaptive grids (`GridCells.Adaptive`), no fixed device sizes.
+
+## Shared components
+- **SegmentedToggle** (TV Shows / Movies), sliding thumb.
+- **SearchField** (pill, 44dp, clear button when text present).
+- **FilterButton** with active-count badge; **FilterPanel**: animated expand, chip groups (network/service: Netflix, HBO, Apple TV+, Prime Video, Disney+, Hulu; genre), full-width "Clear all filters" button.
+- **HeroBanner**: auto-advancing pager (5s), blurred backdrop, poster, kicker, title, meta, Favourite button, dots.
+- **TitleCarousel**: title + subtitle + "See all" text button, horizontal scroll (max 12 items).
+- **PosterCard**: poster image with gradient fallback, heart button (36dp visual, 48dp touch target), optional NEW badge, caption (service - genre, or reason).
+- **SeeAllScreen**: top bar with back arrow, title, count, applied-filter summary, adaptive poster grid.
+- **MyListScreen** (also opened by Favourites "See all"): top bar with back arrow, adaptive grid of list cards (poster, title, service - genre - year, full-text episode info, heart to remove); columns = `GridCells.Adaptive(~320dp)` so 1 column on portrait phones, 2-3 on landscape/tablets. Episode text: amber "New episode: Season 1, Episode 1"; blue "Coming soon: Fri 14 Nov - Season 3, Episode 7" (only when the date is known); otherwise muted "No new or upcoming episodes known".
+- **BackToTopButton**: 40dp accent circle, top right below the top bar, appears after scrolling about 700dp, fades/scales in and out (220ms), jumps instantly to top.
+- **OfflineIndicator**: small muted line with amber dot, "Offline - showing saved data", under the top bar; shown when on mobile data.
+- **ScanStatusPill**, **Skeletons**, **Snackbar** (with Undo), **BottomNav / NavRail** (Home, My List). There is no Search tab (search field is on Home) and no Settings page.
+
+## Permanent behaviour (no settings page)
+- New-episode alerts are always on.
+- Scan on open is always on, per section (TV Shows / Movies). Switching section starts a new scan for that section, skipped if it was scanned in the last 24h. Scans respect the saved filters.
+- Scans run on Wi-Fi only. On mobile data the previous saved data is shown with the OfflineIndicator.
+- All carousels scroll horizontally (swipe).
+
+## Rules
+- Movies and TV shows share every layout; only data differs.
+- Only one tracking state exists: Favourite (pink heart). New-episode badge shows on favourites.
+- Filters apply to hero, Suggested and Top (and search results); Favourites ignore filters.
+- No dead controls: every visible button must do something; placeholders say which later feature owns them.
+- Never rely on colour alone; add content descriptions.
