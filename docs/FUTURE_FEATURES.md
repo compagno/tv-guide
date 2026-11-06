@@ -25,6 +25,14 @@ Example: first item has a new episode, second has one coming soon, third has nei
 ### 4. "Load more" in See all (top shows and top movies)
 When scrolled to the bottom of the See all list, show a "Load more" button that loads more titles.
 
+### 5. "Similar shows" / "Similar movies" row on the detail screen
+At the bottom of the detail view of a single title, show a row of similar titles: "Similar shows" for a TV show, "Similar movies" for a movie. Part of idea 2 (needs the detail screen first).
+
+### 6. "Watch later" list
+- The detail screen gets a "Watch later" action next to the Favourite action.
+- My List gets a toggle to switch between **Favourites** and **Watch later**. The toggle looks and behaves like the existing TV shows / Movies toggle.
+- Needs idea 2 (the detail screen). Note: this changes the earlier rule "only one tracking state: Favourites", so the project memory in `CLAUDE.md` must be updated when it is built.
+
 ## Owner decisions on the brainstormer's questions
 These shape the ideas above. The features are still **not approved for building**.
 1. My List: recently released movies count as "new" (within 30 days) and go in the top group.
