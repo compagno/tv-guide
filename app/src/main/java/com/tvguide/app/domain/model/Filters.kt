@@ -7,7 +7,7 @@ package com.tvguide.app.domain.model
 data class Filters(
     val services: Set<Service> = emptySet(),
     val genres: Set<String> = emptySet(),
-    /** "Show disliked": when on, the hiding rules for disliked titles (Top, Suggested, hero) are lifted. */
+    /** "Show disliked": when on, the hiding rules for disliked titles (Top, the Because rows, hero) are lifted. */
     val showDisliked: Boolean = false,
 ) {
     /** Number shown on the filter button badge. */

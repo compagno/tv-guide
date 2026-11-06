@@ -4,7 +4,7 @@ import com.tvguide.app.domain.model.Title
 
 /**
  * The two lists a user can put a title on. They are independent of each other. FAVOURITES is the Liked list: the name
- * (and the stored `my_list_mode` value) is kept so saved settings keep working; only the label shown to the user changed.
+ * is kept as an internal name (renamed from Favourites); only the label shown to the user changed.
  */
 enum class TrackingList { FAVOURITES, WATCH_LATER }
 
