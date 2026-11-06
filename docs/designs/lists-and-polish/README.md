@@ -45,5 +45,5 @@ Other notes were checked and are already neutral: "Offline - showing saved data"
 
 ## Part 9 - date with year
 - Last aired tile: "Dead Man's Hand - 12 Mar 2026" (format `d MMM yyyy`, no weekday; the date is bold and never wraps mid-date).
-- Coming soon tile (owner decision): "Ghost Town - Fri 14 Nov 2026" (`EEE d MMM yyyy`; weekday kept because it helps for upcoming dates). The movie Release tile already shows the full date.
+- Coming soon tile (owner decision): "Ghost Town - Sat 14 Nov 2026" (`EEE d MMM yyyy`; weekday kept because it helps for upcoming dates). The movie Release tile already shows the full date.
 - NEW state (amber border, pulsing tag) and RECENT tag unchanged.

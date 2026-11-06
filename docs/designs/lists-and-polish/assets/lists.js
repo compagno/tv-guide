@@ -26,7 +26,7 @@ function nav(){
 function seg(){
  return `<div class="seg" data-v="${kind}"><span class="thumb"></span><button class="${kind==='tv'?'on':''}" onclick="location.href='${link(v,'tv')}'">TV Shows</button><button class="${kind==='movies'?'on':''}" onclick="location.href='${link(v,'movies')}'">Movies</button></div>`;
 }
-function ep(i){const k=i%3;return k===0?['new','New episode: Season 2, Episode 4']:k===1?['soon','Coming soon: Fri 14 Nov - Season 3, Episode 7']:['none','No new or upcoming episodes known'];}
+function ep(i){const k=i%3;return k===0?['new','New episode: Season 2, Episode 4']:k===1?['soon','Coming soon: Sat 14 Nov - Season 3, Episode 7']:['none','No new or upcoming episodes known'];}
 function item(t,i,type){
  const e=kind==='tv'?ep(i):null;
  const btn=type==='liked'?`<button class="act" aria-label="Remove from Liked" title="Remove from Liked">${ICON.liked}</button>`:`<button class="act later" aria-label="Remove from Watch later" title="Remove from Watch later">${ICON.later}</button>`;
@@ -79,7 +79,7 @@ function detail(){
   ?`<div class="wcard unknown"><div class="wlogo">?</div><div><b>Unknown service</b></div></div>`
   :`<div class="wcard"><div class="wlogo">${t.svc[0]}</div><div><b>${t.svc}</b><small>Streaming service</small></div></div>`;
  const tiles=kind==='tv'
-  ?`<div class="eptiles"><div class="etile ${isNew?'newer':''}"><div class="kicker">Last aired ${isNew?'<span class="tag-new">NEW</span>':'<span class="tag-recent">RECENT</span>'}</div><b>Season 5, Episode 3</b><div class="d">Dead Man's Hand · <span class="date">${isNew?'3 Nov 2026':'12 Mar 2026'}</span></div></div><div class="etile soon"><div class="kicker">Coming soon</div><b>Season 5, Episode 4</b><div class="d">Ghost Town · <span class="date">Fri 14 Nov 2026</span></div></div></div>`
+  ?`<div class="eptiles"><div class="etile ${isNew?'newer':''}"><div class="kicker">Last aired ${isNew?'<span class="tag-new">NEW</span>':'<span class="tag-recent">RECENT</span>'}</div><b>Season 5, Episode 3</b><div class="d">Dead Man's Hand · <span class="date">${isNew?'3 Nov 2026':'12 Mar 2026'}</span></div></div><div class="etile soon"><div class="kicker">Coming soon</div><b>Season 5, Episode 4</b><div class="d">Ghost Town · <span class="date">Sat 14 Nov 2026</span></div></div></div>`
   :`<div class="eptiles one"><div class="etile"><div class="kicker">Release</div><b>Released 30 Mar 1988</b></div></div>`;
  return `<div class="dx-wrap"><div class="dx-bar"><button class="back" aria-label="Back">&larr;</button></div>
  <div class="dx-hero"><div class="dx-poster" style="--g:${grad(t.t)}">${imgTag(t)}</div><div class="dx-info"><div class="kicker">${kind==='tv'?'TV show':'Movie'}</div><h1>${esc(t.t)}</h1><div class="meta"><span>${t.yr}</span>${unknown?'':`<span class="pill">${t.svc}</span>`}</div></div></div>
