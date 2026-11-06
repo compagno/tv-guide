@@ -15,8 +15,8 @@ import java.time.LocalDate
 
 /**
  * The new hero: up to 6 relevant slides, never padded. Order: new favourites, new Watch later titles, then top
- * titles the owner would want (what SuggestionEngine suggests from the favourites). With no favourites at all up
- * to 3 top titles show. "Today" is 2026-11-05.
+ * titles the owner would want (what SuggestionEngine suggests from the favourites). With no favourites at all, up
+ * to 3 top titles follow the new Watch later slides (6 in total at most). "Today" is 2026-11-05.
  */
 class HeroSelectorSlidesTest {
     private val today = LocalDate.of(2026, 11, 5)
@@ -249,17 +249,48 @@ class HeroSelectorSlidesTest {
     }
 
     @Test
-    fun `the no favourites fallback tops up new watch later titles to three slides`() {
+    fun `the top titles of the no favourites fallback are trending slides`() {
+        val hero = select(top = top(6))
+        assertEquals(3, hero.size)
+        assertTrue(hero.all { it.source == HeroSource.TRENDING })
+    }
+
+    @Test
+    fun `with no favourites new watch later slides come first and then three top titles`() {
+        val later = (1..3).map { show(it) }
+        val hero = select(top = top(5), watchLater = later, newEpisodes = newFor(*later.toTypedArray()))
+        assertEquals(listOf("Show 1", "Show 2", "Show 3", "Top 1", "Top 2", "Top 3"), hero.names())
+        assertEquals(List(3) { HeroSource.WATCH_LATER } + List(3) { HeroSource.TRENDING }, hero.map { it.source })
+    }
+
+    @Test
+    fun `one new watch later slide plus three top titles makes four`() {
         val later = show(1)
         val hero = select(top = top(5), watchLater = listOf(later), newEpisodes = newFor(later))
-        assertEquals(listOf("Show 1", "Top 1", "Top 2"), hero.names())
+        assertEquals(listOf("Show 1", "Top 1", "Top 2", "Top 3"), hero.names())
+    }
+
+    @Test
+    fun `four new watch later slides leave room for only two top titles`() {
+        val later = (1..4).map { show(it) }
+        val hero = select(top = top(5), watchLater = later, newEpisodes = newFor(*later.toTypedArray()))
+        assertEquals(listOf("Show 1", "Show 2", "Show 3", "Show 4", "Top 1", "Top 2"), hero.names())
+    }
+
+    @Test
+    fun `six or more new watch later slides leave no room for top titles`() {
+        val later = (1..8).map { show(it) }
+        val hero = select(top = top(5), watchLater = later, newEpisodes = newFor(*later.toTypedArray()))
+        assertEquals(6, hero.size)
+        assertTrue(hero.all { it.source == HeroSource.WATCH_LATER })
     }
 
     @Test
     fun `the no favourites fallback skips titles already shown`() {
         val later = title("t1", "Top 1", genres = listOf("Drama"))
         val hero = select(top = top(5), watchLater = listOf(later), newEpisodes = newFor(later))
-        assertEquals(listOf("Top 1", "Top 2", "Top 3"), hero.names())
+        assertEquals(listOf("Top 1", "Top 2", "Top 3", "Top 4"), hero.names())
+        assertEquals(HeroSource.WATCH_LATER, hero.first().source)
     }
 
     @Test

@@ -46,8 +46,8 @@ object HeroSelector {
     /** Most slides the hero can have. */
     const val MAX_SLIDES = 6
 
-    /** With no favourites at all (fresh install) top titles fill the hero up to this many slides. */
-    const val NO_FAVOURITES_FALLBACK_SLIDES = 3
+    /** With no favourites at all (fresh install) up to this many top titles are added after the Watch later slides. */
+    const val NO_FAVOURITES_TOP_TITLES = 3
 
     /**
      * The new hero (written test-first). Every list obeys [filters]. Order:
@@ -55,7 +55,8 @@ object HeroSelector {
      * 2. the same from [watchLater]; a title already used as a favourite is skipped;
      * 3. titles `SuggestionEngine` would suggest from [top] for [favourites] (only favourites shape taste), in its order,
      *    skipping titles already used, while there are fewer than [MAX_SLIDES] slides. Nothing else is added.
-     * Exception: with no favourites at all, [top] titles fill the hero up to [NO_FAVOURITES_FALLBACK_SLIDES] slides.
+     * Exception: with no favourites at all, up to [NO_FAVOURITES_TOP_TITLES] [top] titles are added after the new
+     * Watch later slides (still at most [MAX_SLIDES] in total).
      */
     fun selectSlides(
         top: List<Title>,

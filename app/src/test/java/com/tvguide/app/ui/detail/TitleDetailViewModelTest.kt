@@ -472,4 +472,24 @@ class TitleDetailViewModelTest {
 
         assertEquals(setOf("tt1"), favourites.observeIds().first())
     }
+
+    @Test
+    fun `ended and unaired shows in the cache are not suggested as similar`() = runTest {
+        val ended = title("tt2", "Ended", genres = listOf("Drama"), isEnded = true)
+        val unaired = title("tt3", "Unaired", genres = listOf("Drama"), premiered = "2027-01-01")
+        val running = title("tt4", "Running", genres = listOf("Drama"))
+        cacheTv(cachedSilo, ended, unaired, running)
+        remote.answer("tt1", detailsOf(freshSilo))
+
+        assertEquals(listOf("tt4"), start().uiState.value.similar.map { it.id })
+    }
+
+    @Test
+    fun `an ended show being viewed still gets a similar row`() = runTest {
+        val endedSilo = freshSilo.copy(isEnded = true)
+        cacheTv(endedSilo, title("tt2", "Running", genres = listOf("Drama")))
+        remote.answer("tt1", detailsOf(endedSilo))
+
+        assertEquals(listOf("tt2"), start().uiState.value.similar.map { it.id })
+    }
 }
