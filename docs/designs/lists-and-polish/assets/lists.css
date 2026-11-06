@@ -1,0 +1,67 @@
+/* TV Guide - lists-and-polish. Extends ../../home/assets/home.css (tokens: docs/designs/design-system.md) */
+.viewer-bar .grp{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;border-left:1px solid #333;padding-left:10px}
+.viewer-bar .grp>span{color:#778}
+.nav-item{text-decoration:none;min-width:64px}
+.nav-item .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.nav-item.active .ic svg{fill:currentColor}
+.bottom-nav .nav-item{flex:1}
+
+/* ---------- list pages (Liked, Watch later) ---------- */
+.page-head{display:grid;grid-template-columns:1fr auto;gap:var(--s2) var(--s3);align-items:center;padding:var(--s3) var(--s4);position:sticky;top:0;z-index:4;background:linear-gradient(var(--bg) 80%,transparent)}
+.page-head h1{font-size:22px;font-weight:700;line-height:1.1}
+.page-head h1 small{display:block;font-size:12px;font-weight:400;color:var(--on-muted);margin-top:3px}
+.li .act{position:absolute;top:var(--s3);right:var(--s3);z-index:2;width:36px;height:36px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:var(--fav);color:#fff;transition:transform 160ms var(--ease)}
+.li .act:active{transform:scale(.85)}
+.li .act svg{width:18px;height:18px;fill:currentColor;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+.li .act.later{background:var(--accent);color:var(--on-accent)}
+.li.leaving{opacity:0;transform:translateX(24px);transition:all 280ms var(--ease)}
+.li-body h4{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.empty-state{margin:var(--s5) var(--s4);padding:var(--s6) var(--s4);border:1px dashed var(--outline);border-radius:var(--r-lg);text-align:center;display:grid;gap:var(--s3);justify-items:center;animation:fadein 450ms var(--ease)}
+.empty-state .big{width:64px;height:64px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;color:var(--fav)}
+.empty-state .big.later{color:var(--accent)}
+.empty-state .big svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.empty-state h3{font-size:18px}
+.empty-state p{font-size:13px;color:var(--on-muted);line-height:1.5;max-width:380px}
+.btn.primary{background:var(--accent);color:var(--on-accent);text-decoration:none}
+.hint{margin:var(--s3) var(--s4) 0;font-size:11px;color:var(--on-muted);line-height:1.4}
+
+/* ---------- Because you liked rows ---------- */
+.row-head>div:first-child{min-width:0;flex:1}
+.row-head h3.because{display:flex;min-width:0;white-space:pre}
+.because .pre{flex:none}
+.because .ttl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-head .more{flex:none}
+.card .cap span.why{color:var(--accent-2)}
+.heart svg{width:17px;height:17px;fill:currentColor;vertical-align:middle}
+.sec-title{padding:var(--s2) var(--s4) 0;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--on-muted)}
+
+/* ---------- detail excerpt: Where to watch + tiles ---------- */
+.dx-bar{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4)}
+.back{width:40px;height:40px;border-radius:50%;border:0;background:var(--surface-2);color:#fff;font-size:20px;flex:none}
+.dx-hero{display:flex;gap:var(--s4);align-items:flex-end;padding:0 var(--s4) var(--s4)}
+.dx-poster{width:clamp(88px,26cqw,130px);flex:none;aspect-ratio:2/3;border-radius:var(--r-md);background:var(--g);box-shadow:0 10px 30px #000b;overflow:hidden;position:relative}
+.dx-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dx-info h1{font-size:clamp(22px,6.5cqw,36px);line-height:1.05;font-weight:800;margin:2px 0 var(--s2)}
+.sec{padding:0 var(--s4);margin-top:var(--s5)}
+.sec>h3{font-size:17px;font-weight:700;margin-bottom:var(--s3)}
+.wcard{display:flex;gap:var(--s3);align-items:center;background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-lg);padding:var(--s3)}
+.wlogo{width:44px;height:44px;border-radius:var(--r-md);display:grid;place-items:center;font-weight:800;font-size:18px;flex:none;color:#fff;background:var(--surface-3)}
+.wcard b{font-size:15px;display:block}
+.wcard small{font-size:12px;color:var(--on-muted);line-height:1.35;display:block;margin-top:2px}
+.wcard.unknown .wlogo{color:var(--on-muted);border:1px dashed var(--outline);background:none}
+.eptiles{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3);margin-top:var(--s3)}
+.eptiles.one{grid-template-columns:1fr}
+.etile{background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-lg);padding:var(--s3);display:grid;gap:4px;align-content:start;min-width:0}
+.etile .kicker{margin:0;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.etile b{font-size:15px;line-height:1.25}
+.etile .d{font-size:12px;color:var(--on-muted);line-height:1.35}
+.etile .d .date{color:var(--on-bg);font-weight:600;white-space:nowrap}
+.etile.soon .kicker{color:var(--accent-2)}
+.etile.newer{border-color:#FFB02066}
+.tag-new{background:var(--new);color:#2a1b00;font:800 10px var(--font);letter-spacing:.4px;padding:3px 7px;border-radius:var(--r-sm);animation:pulse 2.4s infinite}
+.tag-recent{background:var(--surface-3);color:var(--on-muted);font:800 10px var(--font);padding:3px 7px;border-radius:var(--r-sm);border:1px solid #ffffff22}
+.dx-wrap{max-width:900px}
+@container app (min-width:600px){.dx-wrap .eptiles{max-width:640px}}
+.short .page-head{padding-top:var(--s2);padding-bottom:var(--s2)}
+@container app (min-width:900px){.page-head,.sec,.dx-bar,.dx-hero,.hint,.sec-title{padding-left:var(--s5);padding-right:var(--s5)}}
