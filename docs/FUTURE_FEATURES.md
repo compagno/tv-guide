@@ -46,3 +46,13 @@ Disliked gets its own menu item and page. This reverses the earlier decision to 
 - Open points: layout (same as the Liked page, with TV Shows / Movies toggle and `MyListSorter`?), the card actions ("Remove dislike", "Move to Liked"), and how it relates to the "Show disliked" filter. Ask the owner when it starts.
 - When built, update the project memory in `CLAUDE.md` (navigation and Disliked rules).
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
+
+### 14. Remove mentions of TVmaze and other third-party tools from the UI
+Clean up every place where the app names TVmaze or another third-party data source in text the user sees.
+- Example: when the streaming service is unknown, the subtext mentions TVmaze. Use neutral wording (or omit it).
+- Check all screens, notes and error messages. The TVmaze attribution stays in the README (CC BY-SA).
+- Use the designer? Not yet answered (ask when it starts). Not approved for building.
+
+### 15. Year in "Last aired" date on the detail screen
+The "Last aired" tile on the title detail screen shows the date with the year included (for example "12 Mar 2026").
+- Use the designer? Not yet answered (ask when it starts). Not approved for building.
