@@ -28,16 +28,17 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
     val showsNavigation: Boolean get() = current !is AppDestination.Detail
 
     /**
-     * Opens [destination] on top of the current screen. Opening what is already on top does nothing. Opening a title
-     * that is already somewhere in the stack (Similar leading back to an earlier title) goes back to that entry instead
-     * of making the stack longer, so Back never walks through the same title twice. Only the openId may differ.
+     * Opens [destination] on top of the current screen. Opening what is already on top does nothing.
+     * A title opened while a detail screen is showing (a tap in "Similar") REPLACES that detail instead of
+     * stacking on it, so Back leaves the detail screens in one step and returns to where the first one was opened.
+     * Tapping the title that is already open (or a double tap) is ignored; only the openId may differ.
      */
     fun open(destination: AppDestination): NavigationStack {
-        if (destination is AppDestination.Detail) {
-            val existing = entries.indexOfLast { it is AppDestination.Detail && it.ref == destination.ref }
-            if (existing >= 0) return NavigationStack(entries.take(existing + 1))
+        val top = current
+        if (destination is AppDestination.Detail && top is AppDestination.Detail) {
+            return if (destination.ref == top.ref) this else NavigationStack(entries.dropLast(1) + destination)
         }
-        return if (destination == current) this else NavigationStack(entries + destination)
+        return if (destination == top) this else NavigationStack(entries + destination)
     }
 
     /** Bottom bar / rail tap: Home gives [Home]; My List gives [Home, MyList] so Back returns to Home. */

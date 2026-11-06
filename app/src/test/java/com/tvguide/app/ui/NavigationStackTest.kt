@@ -40,10 +40,30 @@ class NavigationStackTest {
     }
 
     @Test
-    fun `a similar title opens on top and back returns to the first detail`() {
+    fun `a similar title replaces the open detail so back skips it`() {
         val stack = NavigationStack().open(silo).open(coraline)
+        assertEquals(listOf<AppDestination>(AppDestination.Home, coraline), stack.entries)
+        assertEquals(AppDestination.Home, stack.back()!!.current)
+    }
+
+    @Test
+    fun `a chain of similar titles still needs only one back to leave the detail screens`() {
+        val stack = NavigationStack().open(silo).open(coraline).open(AppDestination.Detail(TitleRef("tt3", TitleKind.TV), 3))
+        assertEquals(2, stack.entries.size)
+        assertEquals(AppDestination.Home, stack.back()!!.current)
+    }
+
+    @Test
+    fun `a similar title opened from My List goes back to My List`() {
+        val stack = NavigationStack().selectTopLevel(AppDestination.MyList).open(silo).open(coraline)
         assertEquals(coraline, stack.current)
-        assertEquals(silo, stack.back()!!.current)
+        assertEquals(AppDestination.MyList, stack.back()!!.current)
+    }
+
+    @Test
+    fun `a similar title opened from a see all list goes back to that list`() {
+        val stack = NavigationStack().open(AppDestination.SeeAllTop).open(silo).open(coraline)
+        assertEquals(AppDestination.SeeAllTop, stack.back()!!.current)
     }
 
     @Test
@@ -53,16 +73,24 @@ class NavigationStackTest {
     }
 
     @Test
-    fun `opening a title that is already in the stack goes back to it instead of growing the stack`() {
-        val stack = NavigationStack().open(silo).open(coraline).open(AppDestination.Detail(silo.ref, openId = 7))
-        assertEquals(listOf<AppDestination>(AppDestination.Home, silo), stack.entries)
-        assertEquals(silo, stack.current) // the original entry (and its state) is kept
+    fun `a double tap on the same similar title keeps the first opening`() {
+        val first = NavigationStack().open(silo).open(coraline)
+        val doubleTap = first.open(AppDestination.Detail(coraline.ref, openId = 9))
+        assertEquals(first, doubleTap) // the second tap does not restart the screen (new openId)
     }
 
     @Test
-    fun `opening a title that is not in the stack still pushes it`() {
-        val stack = NavigationStack().open(silo).open(coraline)
-        assertEquals(listOf<AppDestination>(AppDestination.Home, silo, coraline), stack.entries)
+    fun `tapping the title that is already open does nothing`() {
+        val stack = NavigationStack().open(silo)
+        assertEquals(stack, stack.open(AppDestination.Detail(silo.ref, openId = 5)))
+    }
+
+    @Test
+    fun `a replaced detail survives saving and restoring with its open id`() {
+        val stack = NavigationStack().open(silo).open(AppDestination.Detail(coraline.ref, openId = 4))
+        val restored = NavigationStack.fromSaved(stack.toSaved())
+        assertEquals(stack, restored)
+        assertEquals(AppDestination.Home, restored.back()!!.current)
     }
 
     @Test

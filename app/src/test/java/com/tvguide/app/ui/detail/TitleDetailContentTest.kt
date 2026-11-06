@@ -391,6 +391,26 @@ abstract class TitleDetailContentTestBase {
     }
 
     @Test
+    fun `the same actor playing two characters does not crash the cast row`() {
+        val twoRoles = listOf(
+            CastMember("Voice Actor", "Bart", null),
+            CastMember("Voice Actor", "Lisa", null),
+        )
+        show(stateOf(details = detailsOf(cast = twoRoles)))
+        scrollBodyTo("Cast")
+        assertTextExists("Bart")
+        assertTextExists("Lisa")
+    }
+
+    @Test
+    fun `the same title twice in the similar row does not crash`() {
+        val other = title("tt2", "Other Show", genres = listOf("Drama"))
+        show(stateOf(similar = listOf(other, other)))
+        scrollBodyTo("Similar shows")
+        assertTextExists("Other Show")
+    }
+
+    @Test
     fun `no cast data means no cast row`() {
         show(stateOf(details = detailsOf(cast = emptyList())))
         compose.onAllNodesWithText("Cast").assertCountEquals(0)
