@@ -198,10 +198,11 @@ class CinemetaTopSourceTest {
     }
 
     @Test
-    fun `stops after a short page because there is nothing more to fetch`() = runTest {
-        val api = FakeCatalogApi(mapOf(0 to page(0), 50 to page(50, count = 20)))
+    fun `a short page does not stop the fetch, only an empty page does`() = runTest {
+        // Cinemeta sends 45-49 entries on some pages mid-catalog and the list continues.
+        val api = FakeCatalogApi(mapOf(0 to page(0), 50 to page(50, count = 20), 100 to page(100, count = 0)))
         val result = CinemetaTopSource(api).fetch(ScanRequest.Top(TitleKind.TV, null))
-        assertEquals(listOf(0, 50), api.calls.map { it.third })
+        assertEquals(listOf(0, 50, 100), api.calls.map { it.third })
         assertEquals(70, result.size)
     }
 
@@ -211,7 +212,7 @@ class CinemetaTopSourceTest {
         val broken = (0 until 50).map { if (it < 10) """{"imdb_id":"tt$it"}""" else fakeMeta(it) }
         val api = FakeCatalogApi(mapOf(0 to catalog(*broken.toTypedArray()), 50 to page(50, count = 5)))
         val result = CinemetaTopSource(api).fetch(ScanRequest.Top(TitleKind.TV, null))
-        assertEquals(listOf(0, 50), api.calls.map { it.third })
+        assertEquals(listOf(0, 50, 100), api.calls.map { it.third })
         assertEquals(45, result.size)
     }
 

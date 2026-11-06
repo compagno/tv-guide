@@ -30,7 +30,7 @@ object CinemetaParser {
     /** Titles of a catalog or search answer. @throws com.tvguide.app.data.remote.CatalogParseException if [json] is not a JSON object. */
     fun parseCatalog(json: String, kind: TitleKind): List<Title> = parseCatalogPage(json, kind).titles
 
-    /** Same as [parseCatalog] but also tells how many entries the server sent (a full page means "maybe more"). */
+    /** Same as [parseCatalog] but also tells how many entries the server sent (0 means the end of the list). */
     fun parseCatalogPage(json: String, kind: TitleKind): CatalogPage {
         val metas = LenientJson.parseObject(json)["metas"] as? JsonArray ?: return CatalogPage(emptyList(), 0)
         return CatalogPage(metas.mapNotNull { (it as? JsonObject)?.let { meta -> parseMeta(meta, kind) } }, metas.size)
@@ -115,7 +115,8 @@ object CinemetaParser {
 
 /**
  * Fetches [ScanRequest.Top]: up to [MAX_PAGES] pages of [PAGE_SIZE] from Cinemeta's "top" catalog, in Cinemeta's order.
- * Stops early when a page is not full, because then there is nothing more to fetch.
+ * Only an EMPTY page (raw entry count 0) ends the list: Cinemeta sends short pages (45-49 entries) mid-catalog and the
+ * catalog continues after them. The raw count is used, not the parsed one, so unparseable entries never end paging.
  */
 class CinemetaTopSource(private val api: CinemetaCatalogApi) : CatalogSource, CatalogPageSource {
     override suspend fun fetch(request: ScanRequest): List<Title> {
@@ -124,16 +125,15 @@ class CinemetaTopSource(private val api: CinemetaCatalogApi) : CatalogSource, Ca
         for (pageNumber in 0 until MAX_PAGES) {
             val page = CinemetaParser.parseCatalogPage(api.top(request.kind, request.genre, pageNumber * PAGE_SIZE), request.kind)
             titles += page.titles
-            // The raw size is checked, not the parsed size: unparseable entries must not end the paging early.
-            if (page.rawEntryCount < PAGE_SIZE) break
+            if (page.rawEntryCount == 0) break
         }
         return titles.distinctBy { it.id }
     }
 
-    /** ONE numbered page (0 = first), used by lazy loading. A page that is not full is the last one (raw size). */
+    /** ONE numbered page (0 = first), used by lazy loading. Only an empty raw page is the last one (short pages happen mid-catalog). */
     override suspend fun fetchPage(request: ScanRequest.Top, page: Int): TopPage {
         val parsed = CinemetaParser.parseCatalogPage(api.top(request.kind, request.genre, page * PAGE_SIZE), request.kind)
-        return TopPage(parsed.titles, isLast = parsed.rawEntryCount < PAGE_SIZE)
+        return TopPage(parsed.titles, isLast = parsed.rawEntryCount == 0)
     }
 
     companion object {

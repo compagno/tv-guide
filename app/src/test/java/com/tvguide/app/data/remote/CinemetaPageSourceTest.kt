@@ -70,10 +70,13 @@ class CinemetaPageSourceTest {
     }
 
     @Test
-    fun `a short page is the last page`() = runTest {
-        val page = CinemetaTopSource(RecordingApi(mapOf(skipOfFirstLazyPage to metas(150, 20)))).fetchPage(top, firstLazyPage)
-        assertTrue(page.isLast)
-        assertEquals(20, page.titles.size)
+    fun `a short page is NOT the last page because Cinemeta sends 45 to 49 entries mid-catalog`() = runTest {
+        for (count in listOf(49, 46, 1)) {
+            val api = RecordingApi(mapOf(skipOfFirstLazyPage to metas(150, count)))
+            val page = CinemetaTopSource(api).fetchPage(top, firstLazyPage)
+            assertFalse("a page of $count entries must not end paging", page.isLast)
+            assertEquals(count, page.titles.size)
+        }
     }
 
     @Test
@@ -84,13 +87,11 @@ class CinemetaPageSourceTest {
     }
 
     @Test
-    fun `a full raw page with unparseable entries is still not the last page`() = runTest {
-        val entries = (0 until 50).joinToString(",") {
-            if (it < 10) """{"imdb_id":"tt$it"}""" else """{"imdb_id":"tt$it","name":"S$it"}"""
-        }
+    fun `a raw page of only unparseable entries is still not the last page`() = runTest {
+        val entries = (0 until 5).joinToString(",") { """{"imdb_id":"tt$it"}""" } // no names: none parse
         val api = RecordingApi(mapOf(skipOfFirstLazyPage to """{"metas":[$entries]}"""))
         val page = CinemetaTopSource(api).fetchPage(top, firstLazyPage)
-        assertEquals(40, page.titles.size)
+        assertEquals(0, page.titles.size)
         assertFalse(page.isLast)
     }
 
@@ -111,5 +112,21 @@ class CinemetaPageSourceTest {
         val titles = CinemetaTopSource(api).fetch(top)
         assertEquals((0 until CinemetaTopSource.MAX_PAGES).map { it * 50 }, api.skips)
         assertEquals(CinemetaTopSource.MAX_PAGES * 50, titles.size)
+    }
+
+    @Test
+    fun `the scan fetch does not stop at a short page`() = runTest {
+        val api = RecordingApi(mapOf(0 to metas(0, 49), 50 to metas(50, 46), 100 to metas(100, 48)))
+        val titles = CinemetaTopSource(api).fetch(top)
+        assertEquals(listOf(0, 50, 100), api.skips)
+        assertEquals(49 + 46 + 48, titles.size)
+    }
+
+    @Test
+    fun `the scan fetch stops at an empty page`() = runTest {
+        val api = RecordingApi(mapOf(0 to metas(0, 49)))
+        val titles = CinemetaTopSource(api).fetch(top)
+        assertEquals(listOf(0, 50), api.skips)
+        assertEquals(49, titles.size)
     }
 }
