@@ -99,7 +99,6 @@ data class MyListActions(
     val onOpenTitle: (Title) -> Unit = {},
     /** The "Browse ..." button of the empty state: goes to Home. */
     val onBrowse: () -> Unit = {},
-
 )
 
 /**
@@ -187,26 +186,25 @@ private fun TitleKind.words() = if (this == TitleKind.TV) "TV shows" else "movie
 
 /**
  * Body of the Liked page and the Watch later page (no ViewModel), so it can be tested on its own. Header with the
- * section toggle, then the cards or an empty state. Cards have no thumbs up or bookmark: titles are removed from Home or the detail screen.
+ * section toggle, then the cards or an empty state. Cards have no thumbs up or bookmark: titles are removed from
+ * Home or the detail screen.
  */
 @Composable
 fun MyListContent(state: MyListUiState, actions: MyListActions, modifier: Modifier = Modifier) {
     val layout = LocalLayoutSpec.current
-    Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            ScreenHeader(state, actions)
-            if (state.entries.isEmpty()) {
-                EmptyState(state, actions)
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(layout.listCardMinWidth),
-                    contentPadding = PaddingValues(horizontal = layout.gutter, vertical = Spacing.Sm),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.Md),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(state.entries, key = { it.item.title.id }) { entry -> MyListCard(entry, state.list, actions, Modifier.animateItem()) }
-                }
+    Column(modifier.fillMaxSize()) {
+        ScreenHeader(state, actions)
+        if (state.entries.isEmpty()) {
+            EmptyState(state, actions)
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(layout.listCardMinWidth),
+                contentPadding = PaddingValues(horizontal = layout.gutter, vertical = Spacing.Sm),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Md),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(state.entries, key = { it.item.title.id }) { entry -> MyListCard(entry, state.list, actions, Modifier.animateItem()) }
             }
         }
     }
@@ -282,31 +280,30 @@ private fun MyListCard(entry: MyListEntry, list: TrackingList, actions: MyListAc
     val title = entry.item.title
     val layout = LocalLayoutSpec.current
     val isFavourites = list == TrackingList.FAVOURITES
-    Box(
+    Row(
         modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
             .background(AppColors.Surface)
             .clickable { actions.onOpenTitle(title) }
             .padding(Spacing.Md),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Md)) {
-            Box(Modifier.width(if (layout.isExpanded) 110.dp else 84.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium)) {
-                PosterImage(title, Modifier.fillMaxSize(), showScrim = false)
-                EpisodeInfoFormatter.cardBadge(entry.item.episodeInfo)?.let {
-                    EpisodeBadge(it, Modifier.align(Alignment.TopStart).padding(4.dp))
-                }
+        Box(Modifier.width(if (layout.isExpanded) 110.dp else 84.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium)) {
+            PosterImage(title, Modifier.fillMaxSize(), showScrim = false)
+            EpisodeInfoFormatter.cardBadge(entry.item.episodeInfo)?.let {
+                EpisodeBadge(it, Modifier.align(Alignment.TopStart).padding(4.dp))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title.name, style = MaterialTheme.typography.titleMedium)
-                Text(metaLine(title), style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
-                EpisodeInfoFormatter.lines(entry.item.episodeInfo).forEach { EpisodeLineRow(it) }
-                if (entry.alsoInOtherList) {
-                    Text(
-                        if (isFavourites) "Also in Watch later" else "Also Liked",
-                        style = MaterialTheme.typography.labelMedium, color = AppColors.AccentSecondary,
-                    )
-                }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title.name, style = MaterialTheme.typography.titleMedium)
+            Text(metaLine(title), style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
+            EpisodeInfoFormatter.lines(entry.item.episodeInfo).forEach { EpisodeLineRow(it) }
+            if (entry.alsoInOtherList) {
+                Text(
+                    if (isFavourites) "Also in Watch later" else "Also Liked",
+                    style = MaterialTheme.typography.labelMedium, color = AppColors.AccentSecondary,
+                )
             }
         }
     }

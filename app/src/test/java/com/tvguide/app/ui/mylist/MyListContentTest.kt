@@ -7,7 +7,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.tvguide.app.domain.favourites.FavouriteItem
@@ -15,7 +14,6 @@ import com.tvguide.app.domain.model.EpisodeInfo
 import com.tvguide.app.domain.model.EpisodeRef
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
-import com.tvguide.app.domain.tracking.TrackingChange
 import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.testutil.title
 import com.tvguide.app.ui.theme.TvGuideTheme
