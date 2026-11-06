@@ -9,7 +9,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.TitleKind
-import com.tvguide.app.domain.tracking.TrackingList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -27,10 +26,10 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /**
- * The Favourites / Watch later choice of My List is remembered in DataStore (owner decision).
- * Kept apart from UserPreferencesStoreTest on purpose. Same Okio storage trick for Windows.
+ * The old "Liked / Watch later" choice of My List is gone (each list has its own page). A value stored by an older
+ * app version under "my_list_mode" must stay harmless. Same Okio storage trick for Windows.
  */
-class MyListModePreferenceTest {
+class LegacyMyListModeTest {
     @get:Rule
     val folder = TemporaryFolder()
 
@@ -56,47 +55,37 @@ class MyListModePreferenceTest {
         scopes.forEach { it.coroutineContext[Job]?.cancel() }
     }
 
-    @Test
-    fun `the default list is Favourites`() = runTest {
-        val store = DataStoreUserPreferencesStore(openDataStore())
-        assertEquals(TrackingList.FAVOURITES, store.preferences.first().myListMode)
-    }
+    private val oldKey = stringPreferencesKey("my_list_mode")
 
     @Test
-    fun `the chosen list is stored`() = runTest {
-        val store = DataStoreUserPreferencesStore(openDataStore())
-        store.setMyListMode(TrackingList.WATCH_LATER)
-        assertEquals(TrackingList.WATCH_LATER, store.preferences.first().myListMode)
-    }
-
-    @Test
-    fun `the chosen list survives closing and reopening the app`() = runTest {
-        DataStoreUserPreferencesStore(openDataStore()).setMyListMode(TrackingList.WATCH_LATER)
-
-        val reopened = DataStoreUserPreferencesStore(reopen())
-
-        assertEquals(TrackingList.WATCH_LATER, reopened.preferences.first().myListMode)
-    }
-
-    @Test
-    fun `choosing a list keeps the section and filters, and the other way round`() = runTest {
-        val store = DataStoreUserPreferencesStore(openDataStore())
+    fun `a value stored by an older version does not disturb the other settings`() = runTest {
+        val dataStore = openDataStore()
+        dataStore.edit { it[oldKey] = "WATCH_LATER" }
+        val store = DataStoreUserPreferencesStore(dataStore)
         store.setKind(TitleKind.MOVIE)
         store.setFilters(Filters(genres = setOf("Horror")))
 
-        store.setMyListMode(TrackingList.WATCH_LATER)
-        assertEquals(TitleKind.MOVIE, store.preferences.first().kind)
-        assertEquals(setOf("Horror"), store.preferences.first().filters.genres)
+        val prefs = store.preferences.first()
 
-        store.setKind(TitleKind.TV)
-        store.setFilters(Filters.NONE)
-        assertEquals(TrackingList.WATCH_LATER, store.preferences.first().myListMode)
+        assertEquals(TitleKind.MOVIE, prefs.kind)
+        assertEquals(setOf("Horror"), prefs.filters.genres)
     }
 
     @Test
-    fun `an unknown stored value falls back to Favourites`() = runTest {
+    fun `the settings survive closing and reopening with an old value still stored`() = runTest {
         val dataStore = openDataStore()
-        dataStore.edit { it[stringPreferencesKey("my_list_mode")] = "SOMETHING_NEW" }
-        assertEquals(TrackingList.FAVOURITES, DataStoreUserPreferencesStore(dataStore).preferences.first().myListMode)
+        dataStore.edit { it[oldKey] = "FAVOURITES" }
+        DataStoreUserPreferencesStore(dataStore).setKind(TitleKind.MOVIE)
+
+        val reopened = DataStoreUserPreferencesStore(reopen())
+
+        assertEquals(TitleKind.MOVIE, reopened.preferences.first().kind)
+    }
+
+    @Test
+    fun `a garbage old value does not stop the settings from loading`() = runTest {
+        val dataStore = openDataStore()
+        dataStore.edit { it[oldKey] = "SOMETHING_NEW" }
+        assertEquals(TitleKind.TV, DataStoreUserPreferencesStore(dataStore).preferences.first().kind)
     }
 }

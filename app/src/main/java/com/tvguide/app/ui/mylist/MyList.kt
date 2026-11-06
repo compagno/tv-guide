@@ -66,6 +66,9 @@ import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.PillShape
 import com.tvguide.app.ui.theme.Spacing
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -82,33 +85,31 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
-import javax.inject.Inject
 
 /** One card of My List. [alsoInOtherList]: the title is on the other list too (shows the small hint). */
 data class MyListEntry(val item: FavouriteItem, val alsoInOtherList: Boolean)
 
 /**
- * Everything My List draws for the selected list ([mode]) and section ([kind]).
- * Counts are for the selected section. [otherSectionCount] = titles of the same list in the other section
- * (used by the "empty section, other has items" message).
+ * Everything a list page (Liked or Watch later) draws. [list] says which page it is, [kind] is the section.
+ * [count] = titles of this page in the selected section. [otherSectionCount] = titles of this page in the other
+ * section (used by the "empty section, other has items" message).
  */
 data class MyListUiState(
+    val list: TrackingList = TrackingList.FAVOURITES,
     val kind: TitleKind = TitleKind.TV,
-    val mode: TrackingList = TrackingList.FAVOURITES,
     val entries: List<MyListEntry> = emptyList(),
-    val likedCount: Int = 0,
-    val watchLaterCount: Int = 0,
+    val count: Int = 0,
     val otherSectionCount: Int = 0,
     val lastChange: TrackingChange? = null,
 )
 
-/** What My List can do. */
+/** What a list page can do. */
 data class MyListActions(
-    val onSelectMode: (TrackingList) -> Unit = {},
     val onSelectKind: (TitleKind) -> Unit = {},
     val onOpenTitle: (Title) -> Unit = {},
     val onRemove: (Title) -> Unit = {},
-    val onBack: () -> Unit = {},
+    /** The "Browse ..." button of the empty state: goes to Home. */
+    val onBrowse: () -> Unit = {},
     /** "Undo" on the snackbar that follows a removal. */
     val onUndo: () -> Unit = {},
     /** The snackbar went away without Undo (after 3 seconds). */
@@ -116,18 +117,26 @@ data class MyListActions(
 )
 
 /**
- * State holder of My List: Liked | Watch later, per section, sorted by `MyListSorter`, filters never apply.
- * The chosen list and section are stored in the preferences (DataStore).
+ * State holder of one list page, per section, sorted by `MyListSorter`, filters never apply. One class serves both
+ * pages: [list] tells which one (it is given when the screen creates the ViewModel, see [Factory]).
+ * The section is stored in the preferences (DataStore) and shared with Home.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-@HiltViewModel
-class MyListViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = MyListViewModel.Factory::class)
+class MyListViewModel @AssistedInject constructor(
+    @Assisted private val list: TrackingList,
     private val preferences: UserPreferencesStore,
     private val taste: TasteRepository,
     private val watchLater: WatchLaterRepository,
     private val episodeInfo: EpisodeInfoProvider,
     private val clock: Clock,
 ) : ViewModel() {
+
+    /** Creates the ViewModel of the Liked page or of the Watch later page. */
+    @AssistedFactory
+    interface Factory {
+        fun create(list: TrackingList): MyListViewModel
+    }
 
     /** All four lists (two lists, two sections) as they are right now. */
     private data class Saved(
@@ -155,25 +164,23 @@ class MyListViewModel @Inject constructor(
         Triple(prefs, saved, change)
     }
         .mapLatest { (prefs, saved, change) -> build(prefs, saved, change) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, MyListUiState())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, MyListUiState(list = list))
 
     private suspend fun build(prefs: UserPreferences, saved: Saved, change: TrackingChange?): MyListUiState {
         val kind = prefs.kind
-        val mode = prefs.myListMode
-        val otherList = if (mode == TrackingList.FAVOURITES) TrackingList.WATCH_LATER else TrackingList.FAVOURITES
+        val otherList = if (list == TrackingList.FAVOURITES) TrackingList.WATCH_LATER else TrackingList.FAVOURITES
         val otherIds = saved.of(otherList, kind).map { it.id }.toSet()
         val today = LocalDate.now(clock)
         val items = MyListSorter.sort(
-            episodeInfoFor(saved.of(mode, kind)).map { (title, info) -> FavouriteItem(title, info) },
+            episodeInfoFor(saved.of(list, kind)).map { (title, info) -> FavouriteItem(title, info) },
             today,
         )
         return MyListUiState(
             kind = kind,
-            mode = mode,
+            list = list,
             entries = items.map { MyListEntry(it, alsoInOtherList = it.title.id in otherIds) },
-            likedCount = saved.of(TrackingList.FAVOURITES, kind).size,
-            watchLaterCount = saved.of(TrackingList.WATCH_LATER, kind).size,
-            otherSectionCount = saved.of(mode, if (kind == TitleKind.TV) TitleKind.MOVIE else TitleKind.TV).size,
+            count = saved.of(list, kind).size,
+            otherSectionCount = saved.of(list, if (kind == TitleKind.TV) TitleKind.MOVIE else TitleKind.TV).size,
             lastChange = change,
         )
     }
@@ -185,11 +192,6 @@ class MyListViewModel @Inject constructor(
 
     // ---- user actions ------------------------------------------------------------------------------
 
-    /** Switches between Liked and Watch later; the choice is remembered. */
-    fun selectMode(mode: TrackingList) {
-        viewModelScope.launch { preferences.setMyListMode(mode) }
-    }
-
     /** Switches between TV shows and movies (the same choice as on Home). */
     fun selectKind(kind: TitleKind) {
         viewModelScope.launch { preferences.setKind(kind) }
@@ -198,15 +200,14 @@ class MyListViewModel @Inject constructor(
     /** Removes [title] from the list on screen (thumbs up or bookmark on the card). */
     fun remove(title: Title) {
         viewModelScope.launch {
-            val mode = preferences.preferences.first().myListMode
-            if (mode == TrackingList.FAVOURITES) {
+            if (list == TrackingList.FAVOURITES) {
                 val result = taste.toggleLike(title)
                 pendingUndo = { taste.undo(result) }
-                lastChange.value = TrackingChange(mode, result.title, added = result.now == Taste.LIKED)
+                lastChange.value = TrackingChange(list, result.title, added = result.now == Taste.LIKED)
             } else {
                 val result = watchLater.toggle(title)
                 pendingUndo = { watchLater.undo(result) }
-                lastChange.value = TrackingChange(mode, result.title, result.added)
+                lastChange.value = TrackingChange(list, result.title, result.added)
             }
         }
     }
@@ -230,14 +231,16 @@ class MyListViewModel @Inject constructor(
 
 private fun TrackingList.label() = if (this == TrackingList.FAVOURITES) "Liked" else "Watch later"
 
+private fun TrackingList.subtitleText() = if (this == TrackingList.FAVOURITES) "Titles you liked" else "Titles to watch later"
+
 private fun TitleKind.sectionName() = if (this == TitleKind.TV) "TV Shows" else "Movies"
 
 /** "TV shows" / "movies" (lower case, plural) used inside sentences. */
 private fun TitleKind.words() = if (this == TitleKind.TV) "TV shows" else "movies"
 
 /**
- * My List body (no ViewModel), so it can be tested on its own. Header, the two toggles (list and section),
- * then the cards or an empty state; removal messages with Undo appear at the bottom.
+ * Body of the Liked page and the Watch later page (no ViewModel), so it can be tested on its own. Header with the
+ * section toggle, then the cards or an empty state; removal messages with Undo appear at the bottom.
  */
 @Composable
 fun MyListContent(state: MyListUiState, actions: MyListActions, modifier: Modifier = Modifier) {
@@ -257,7 +260,7 @@ fun MyListContent(state: MyListUiState, actions: MyListActions, modifier: Modifi
                     verticalArrangement = Arrangement.spacedBy(Spacing.Md),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    items(state.entries, key = { it.item.title.id }) { entry -> MyListCard(entry, state.mode, actions) }
+                    items(state.entries, key = { it.item.title.id }) { entry -> MyListCard(entry, state.list, actions) }
                 }
             }
         }
@@ -265,81 +268,38 @@ fun MyListContent(state: MyListUiState, actions: MyListActions, modifier: Modifi
     }
 }
 
+/** Page title and subtitle on the left, the TV Shows | Movies toggle on the right. */
 @Composable
 private fun ScreenHeader(state: MyListUiState, actions: MyListActions) {
     val layout = LocalLayoutSpec.current
-    Column(Modifier.padding(horizontal = layout.gutter).padding(top = Spacing.Md), verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
-        Text("Liked", style = MaterialTheme.typography.titleLarge)
-        Text(
-            "${state.entries.size} in ${state.mode.label()} · ${state.kind.sectionName()}",
-            style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted,
-        )
-        // Side by side when there is room (about 480dp), stacked on small phones.
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth >= SIDE_BY_SIDE_FROM) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Md), verticalAlignment = Alignment.CenterVertically) {
-                    ListToggle(state, actions.onSelectMode)
-                    SegmentedToggle(state.kind, actions.onSelectKind)
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
-                    ListToggle(state, actions.onSelectMode)
-                    SegmentedToggle(state.kind, actions.onSelectKind)
-                }
-            }
+    val subtitle = listOfNotNull(state.list.subtitleText(), state.kind.sectionName(), state.count.takeIf { it > 0 }?.toString())
+        .joinToString(" · ")
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = layout.gutter).padding(top = Spacing.Md),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(state.list.label(), style = MaterialTheme.typography.titleLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
         }
-    }
-}
-
-private val SIDE_BY_SIDE_FROM = 480.dp
-
-/** Liked | Watch later with the number of titles of each in the selected section. */
-@Composable
-private fun ListToggle(state: MyListUiState, onSelect: (TrackingList) -> Unit) {
-    Row(Modifier.clip(PillShape).background(AppColors.SurfaceVariant).padding(3.dp)) {
-        TrackingList.entries.forEach { list ->
-            val selected = list == state.mode
-            val count = if (list == TrackingList.FAVOURITES) state.likedCount else state.watchLaterCount
-            Row(
-                Modifier
-                    .clip(PillShape)
-                    .background(if (selected) AppColors.Accent else androidx.compose.ui.graphics.Color.Transparent)
-                    .clickable { onSelect(list) }
-                    .padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(list.label(), style = MaterialTheme.typography.labelLarge, color = if (selected) AppColors.OnAccent else AppColors.OnBackground)
-                Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = if (selected) AppColors.OnAccent else AppColors.OnMuted)
-            }
-        }
+        SegmentedToggle(state.kind, actions.onSelectKind)
     }
 }
 
 @Composable
 private fun EmptyState(state: MyListUiState, actions: MyListActions) {
+    val isLiked = state.list == TrackingList.FAVOURITES
     val otherKind = if (state.kind == TitleKind.TV) TitleKind.MOVIE else TitleKind.TV
     val other = state.otherSectionCount
-    val heading: String
-    val text: String
-    val buttonLabel: String
-    val onButton: () -> Unit
-    if (other > 0) {
-        heading = "No ${state.kind.words()} in ${state.mode.label()}"
-        val noun = if (otherKind == TitleKind.TV) (if (other == 1) "TV show" else "TV shows") else (if (other == 1) "movie" else "movies")
-        text = "You have $other $noun here. Switch the section to see ${if (other == 1) "it" else "them"}."
-        buttonLabel = "Show ${otherKind.words()}"
-        onButton = { actions.onSelectKind(otherKind) }
-    } else if (state.mode == TrackingList.FAVOURITES) {
-        heading = "Nothing liked yet"
-        text = "Tap the thumbs up on any show or movie to follow it. Liked shows get new-episode alerts."
-        buttonLabel = "Find something to watch"
-        onButton = actions.onBack
-    } else {
-        heading = "Nothing saved for later"
-        text = "Open a show or movie and tap Watch later to keep it here for when you have time."
-        buttonLabel = "Find something to watch"
-        onButton = actions.onBack
+    val heading = when {
+        !isLiked -> "Nothing to watch later"
+        else -> "No liked ${state.kind.words()} yet"
+    }
+    val text = when {
+        !isLiked -> "Open any title and tap Watch later to keep it here for when you have time. It does not change what we suggest."
+        state.kind == TitleKind.TV -> "Tap the thumbs up on any title and it appears here. Liked shows also tell you when a new episode drops."
+        else -> "Tap the thumbs up on any title and it appears here. Liked movies help us suggest more you will enjoy."
     }
     Column(
         Modifier.fillMaxSize().padding(Spacing.Xl),
@@ -347,25 +307,38 @@ private fun EmptyState(state: MyListUiState, actions: MyListActions) {
         verticalArrangement = Arrangement.spacedBy(Spacing.Sm, Alignment.CenterVertically),
     ) {
         Icon(
-            if (state.mode == TrackingList.FAVOURITES) Icons.Filled.ThumbUp else BookmarkFilled,
+            if (isLiked) Icons.Filled.ThumbUp else BookmarkFilled,
             contentDescription = null,
-            tint = if (state.mode == TrackingList.FAVOURITES) AppColors.Liked else AppColors.Accent,
+            tint = if (isLiked) AppColors.Liked else AppColors.Accent,
             modifier = Modifier.size(40.dp),
         )
         Text(heading, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Text(text, style = MaterialTheme.typography.bodyMedium, color = AppColors.OnMuted, textAlign = TextAlign.Center)
-        Button(onClick = onButton, colors = ButtonDefaults.buttonColors(containerColor = AppColors.Accent, contentColor = AppColors.OnAccent)) {
-            Text(buttonLabel, style = MaterialTheme.typography.labelLarge)
+        if (other > 0) {
+            val noun = if (otherKind == TitleKind.TV) (if (other == 1) "TV show" else "TV shows") else (if (other == 1) "movie" else "movies")
+            Text(
+                "You have $other $noun here. Switch the section to see ${if (other == 1) "it" else "them"}.",
+                style = MaterialTheme.typography.bodyMedium, color = AppColors.OnBackground, textAlign = TextAlign.Center,
+            )
+            EmptyStateButton("Show ${otherKind.words()}") { actions.onSelectKind(otherKind) }
         }
+        EmptyStateButton("Browse ${state.kind.words()}", actions.onBrowse)
+    }
+}
+
+@Composable
+private fun EmptyStateButton(label: String, onClick: () -> Unit) {
+    Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = AppColors.Accent, contentColor = AppColors.OnAccent)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MyListCard(entry: MyListEntry, mode: TrackingList, actions: MyListActions) {
+private fun MyListCard(entry: MyListEntry, list: TrackingList, actions: MyListActions) {
     val title = entry.item.title
     val layout = LocalLayoutSpec.current
-    val isFavourites = mode == TrackingList.FAVOURITES
+    val isFavourites = list == TrackingList.FAVOURITES
     Box(
         Modifier
             .fillMaxWidth()
@@ -394,7 +367,7 @@ private fun MyListCard(entry: MyListEntry, mode: TrackingList, actions: MyListAc
             }
         }
         // Thumbs up on Liked, accent bookmark on Watch later: both remove the title from the list on screen.
-        val removeDescription = "Remove ${title.name} from ${mode.label()}"
+        val removeDescription = "Remove ${title.name} from ${list.label()}"
         Box(
             Modifier
                 .align(Alignment.TopEnd)

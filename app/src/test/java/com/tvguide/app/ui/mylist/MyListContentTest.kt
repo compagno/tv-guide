@@ -27,8 +27,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * My List states of the approved design (docs/designs/title-detail, "My List" views): the Liked | Watch later
- * toggle with counts, empty states, hints and the removal snackbar. Texts are copied from the mockup.
+ * The Liked page and the Watch later page (approved design docs/designs/lists-and-polish, part 3). Both pages use
+ * the same content; [MyListUiState.list] says which one is drawn. There is no Liked | Watch later toggle any more,
+ * only the TV Shows | Movies toggle. Texts are copied from the mockup.
  */
 @RunWith(RobolectricTestRunner::class)
 abstract class MyListContentTestBase {
@@ -49,26 +50,44 @@ abstract class MyListContentTestBase {
 
     private fun assertTextMissing(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
 
-    // ---- the list toggle ----
+    private val likedList = TrackingList.FAVOURITES
+    private val laterList = TrackingList.WATCH_LATER
+
+    // ---- headers ----
 
     @Test
-    fun `the list toggle shows both lists with their counts`() {
-        show(MyListUiState(likedCount = 3, watchLaterCount = 1, entries = listOf(entry(oldShow))))
-        compose.onNode(hasClickAction() and hasText("Liked") and hasText("3")).assertExists()
-        compose.onNode(hasClickAction() and hasText("Watch later") and hasText("1")).assertExists()
+    fun `the Liked page says what it lists, which section and how many`() {
+        show(MyListUiState(list = likedList, kind = TitleKind.TV, count = 7, entries = listOf(entry(oldShow))))
+        assertTextExists("Titles you liked · TV Shows · 7")
     }
 
     @Test
-    fun `tapping a list asks to select it`() {
-        val selected = mutableListOf<TrackingList>()
-        show(
-            MyListUiState(likedCount = 1, watchLaterCount = 1, entries = listOf(entry(oldShow))),
-            MyListActions(onSelectMode = { selected += it }),
-        )
+    fun `the Watch later page has its own subtitle`() {
+        show(MyListUiState(list = laterList, kind = TitleKind.MOVIE, count = 2, entries = listOf(entry(oldShow))))
+        assertTextExists("Titles to watch later · Movies · 2")
+    }
 
-        compose.onNode(hasClickAction() and hasText("Watch later")).performClick()
+    @Test
+    fun `an empty list leaves the count out of the subtitle`() {
+        show(MyListUiState(list = likedList, kind = TitleKind.TV, count = 0))
+        assertTextExists("Titles you liked · TV Shows")
+        assertTextMissing("TV Shows · 0")
+    }
 
-        assertEquals(listOf(TrackingList.WATCH_LATER), selected)
+    // ---- toggles ----
+
+    @Test
+    fun `there is no list toggle any more, only the section toggle`() {
+        show(MyListUiState(list = likedList, count = 3, entries = listOf(entry(oldShow))))
+        compose.onNode(hasClickAction() and hasText("Watch later")).assertDoesNotExist()
+        compose.onNode(hasClickAction() and hasText("TV Shows")).assertExists()
+        compose.onNode(hasClickAction() and hasText("Movies")).assertExists()
+    }
+
+    @Test
+    fun `the Watch later page has no Liked button either`() {
+        show(MyListUiState(list = laterList, count = 1, entries = listOf(entry(oldShow))))
+        compose.onNode(hasClickAction() and hasText("Liked")).assertDoesNotExist()
     }
 
     @Test
@@ -81,20 +100,13 @@ abstract class MyListContentTestBase {
         assertEquals(listOf(TitleKind.MOVIE), kinds)
     }
 
-    @Test
-    fun `the header says how many titles are in the selected list`() {
-        show(MyListUiState(mode = TrackingList.WATCH_LATER, watchLaterCount = 2, entries = listOf(entry(oldShow), entry(freshShow))))
-        assertTextExists("Liked")
-        assertTextExists("2 in Watch later")
-    }
-
     // ---- cards ----
 
     @Test
     fun `cards show the title and the episode line and open the title when tapped`() {
         val opened = mutableListOf<Title>()
         val info = EpisodeInfo(newEpisode = EpisodeRef(3, 4), upcoming = null)
-        show(MyListUiState(likedCount = 1, entries = listOf(entry(oldShow, info = info))), MyListActions(onOpenTitle = { opened += it }))
+        show(MyListUiState(count = 1, entries = listOf(entry(oldShow, info = info))), MyListActions(onOpenTitle = { opened += it }))
 
         assertTextExists("New episode: Season 3, Episode 4")
         compose.onAllNodesWithText("Old show").onFirst().performClick()
@@ -103,72 +115,132 @@ abstract class MyListContentTestBase {
     }
 
     @Test
-    fun `the remove button matches the list`() {
+    fun `on the Liked page the remove button says Liked`() {
         val removed = mutableListOf<Title>()
-        show(MyListUiState(likedCount = 1, entries = listOf(entry(oldShow))), MyListActions(onRemove = { removed += it }))
+        show(MyListUiState(list = likedList, count = 1, entries = listOf(entry(oldShow))), MyListActions(onRemove = { removed += it }))
         compose.onNodeWithContentDescription("Remove Old show from Liked").performClick()
         assertEquals(listOf(oldShow), removed)
     }
 
     @Test
-    fun `on Watch later the remove button says Watch later`() {
-        show(MyListUiState(mode = TrackingList.WATCH_LATER, watchLaterCount = 1, entries = listOf(entry(oldShow))))
+    fun `on the Watch later page the remove button says Watch later`() {
+        show(MyListUiState(list = laterList, count = 1, entries = listOf(entry(oldShow))))
         compose.onNodeWithContentDescription("Remove Old show from Watch later").assertExists()
     }
 
     // ---- hints ----
 
     @Test
-    fun `on Favourites a title also on Watch later carries the hint, others do not`() {
-        show(MyListUiState(likedCount = 2, entries = listOf(entry(oldShow, also = true), entry(freshShow))))
+    fun `on the Liked page a title also on Watch later carries the hint, others do not`() {
+        show(MyListUiState(list = likedList, count = 2, entries = listOf(entry(oldShow, also = true), entry(freshShow))))
         compose.onAllNodesWithText("Also in Watch later").assertCountEquals(1)
         assertTextMissing("Also Liked")
     }
 
     @Test
-    fun `on Watch later a title also a favourite carries the hint`() {
-        show(MyListUiState(mode = TrackingList.WATCH_LATER, watchLaterCount = 2, entries = listOf(entry(oldShow, also = true), entry(freshShow))))
+    fun `on the Watch later page a title also liked carries the hint`() {
+        show(MyListUiState(list = laterList, count = 2, entries = listOf(entry(oldShow, also = true), entry(freshShow))))
         compose.onAllNodesWithText("Also Liked").assertCountEquals(1)
         assertTextMissing("Also in Watch later")
     }
 
-    // ---- empty states ----
+    // ---- empty states (one per page and section) ----
 
     @Test
-    fun `empty Favourites explains how to add one and offers to find something`() {
-        var back = 0
-        show(MyListUiState(), MyListActions(onBack = { back++ }))
-        assertTextExists("Nothing liked yet")
-        assertTextExists("Tap the thumbs up on any show or movie to follow it. Liked shows get new-episode alerts.")
-        compose.onNodeWithText("Find something to watch").performClick()
-        assertEquals(1, back)
+    fun `empty Liked TV explains how to add one and mentions new episode alerts`() {
+        show(MyListUiState(list = likedList, kind = TitleKind.TV))
+        assertTextExists("No liked TV shows yet")
+        assertTextExists("Tap the thumbs up on any title and it appears here. Liked shows also tell you when a new episode drops.")
+        compose.onNodeWithText("Browse TV shows").assertExists()
     }
 
     @Test
-    fun `empty Watch later explains how to add one`() {
-        show(MyListUiState(mode = TrackingList.WATCH_LATER))
-        assertTextExists("Nothing saved for later")
-        assertTextExists("Open a show or movie and tap Watch later to keep it here for when you have time.")
+    fun `empty Liked movies has its own wording`() {
+        show(MyListUiState(list = likedList, kind = TitleKind.MOVIE))
+        assertTextExists("No liked movies yet")
+        assertTextExists("Liked movies help us suggest more you will enjoy.")
+        assertTextMissing("new episode drops")
+        compose.onNodeWithText("Browse movies").assertExists()
     }
+
+    @Test
+    fun `empty Watch later says it does not change suggestions`() {
+        show(MyListUiState(list = laterList, kind = TitleKind.TV))
+        assertTextExists("Nothing to watch later")
+        assertTextExists("Open any title and tap Watch later to keep it here for when you have time. It does not change what we suggest.")
+        compose.onNodeWithText("Browse TV shows").assertExists()
+    }
+
+    @Test
+    fun `empty Watch later movies offers to browse movies`() {
+        show(MyListUiState(list = laterList, kind = TitleKind.MOVIE))
+        compose.onNodeWithText("Browse movies").assertExists()
+    }
+
+    @Test
+    fun `the Browse button takes the user to Home`() {
+        var browsed = 0
+        show(MyListUiState(list = likedList), MyListActions(onBrowse = { browsed++ }))
+        compose.onNodeWithText("Browse TV shows").performClick()
+        assertEquals(1, browsed)
+    }
+
+    @Test
+    fun `a section with titles shows no empty state`() {
+        show(MyListUiState(count = 1, entries = listOf(entry(oldShow))))
+        assertTextMissing("No liked")
+        assertTextMissing("Browse")
+    }
+
+    // ---- page titles ----
+
+    @Test
+    fun `the Liked page is titled exactly Liked`() {
+        show(MyListUiState(list = likedList, count = 1, entries = listOf(entry(oldShow))))
+        compose.onNodeWithText("Liked").assertExists()
+        compose.onAllNodesWithText("Watch later").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the Watch later page is titled exactly Watch later`() {
+        show(MyListUiState(list = laterList, count = 1, entries = listOf(entry(oldShow))))
+        compose.onNodeWithText("Watch later").assertExists()
+        compose.onAllNodesWithText("Liked").assertCountEquals(0)
+    }
+
+    // ---- empty section while the other section has titles ----
 
     @Test
     fun `an empty section whose other section has titles says so and offers to switch`() {
         val kinds = mutableListOf<TitleKind>()
         show(
-            MyListUiState(kind = TitleKind.MOVIE, otherSectionCount = 2),
+            MyListUiState(list = likedList, kind = TitleKind.MOVIE, otherSectionCount = 2),
             MyListActions(onSelectKind = { kinds += it }),
         )
-        assertTextExists("No movies in Liked")
+        assertTextExists("No liked movies yet")
         assertTextExists("You have 2 TV shows here. Switch the section to see them.")
         compose.onNodeWithText("Show TV shows").performClick()
         assertEquals(listOf(TitleKind.TV), kinds)
     }
 
     @Test
-    fun `the other section hint uses the singular and the right list name`() {
-        show(MyListUiState(kind = TitleKind.TV, mode = TrackingList.WATCH_LATER, otherSectionCount = 1))
-        assertTextExists("No TV shows in Watch later")
+    fun `the other section hint uses the singular`() {
+        show(MyListUiState(list = laterList, kind = TitleKind.TV, otherSectionCount = 1))
         assertTextExists("You have 1 movie here. Switch the section to see it.")
+        compose.onNodeWithText("Show movies").assertExists()
+    }
+
+    @Test
+    fun `no other section titles means no switch offer`() {
+        show(MyListUiState(list = likedList, kind = TitleKind.MOVIE, otherSectionCount = 0))
+        assertTextMissing("You have")
+        assertTextMissing("Show TV shows")
+    }
+
+    @Test
+    fun `a section with titles never shows the switch offer`() {
+        show(MyListUiState(count = 1, otherSectionCount = 3, entries = listOf(entry(oldShow))))
+        assertTextMissing("You have")
     }
 
     // ---- removal snackbar ----
@@ -176,14 +248,14 @@ abstract class MyListContentTestBase {
     private val removedLater = TrackingChange(TrackingList.WATCH_LATER, oldShow, added = false)
 
     @Test
-    fun `a removal shows a message with Undo`() {
-        show(MyListUiState(mode = TrackingList.WATCH_LATER, lastChange = removedLater))
+    fun `a Watch later removal shows a message with Undo`() {
+        show(MyListUiState(list = laterList, lastChange = removedLater))
         assertTextExists("Removed Old show from Watch later")
         assertTextExists("Undo")
     }
 
     @Test
-    fun `a favourite removal names Favourites`() {
+    fun `a Liked removal names Liked`() {
         show(MyListUiState(lastChange = TrackingChange(TrackingList.FAVOURITES, oldShow, added = false)))
         assertTextExists("Removed Old show from Liked")
     }
@@ -193,7 +265,7 @@ abstract class MyListContentTestBase {
         var undone = 0
         var dismissed = 0
         show(
-            MyListUiState(mode = TrackingList.WATCH_LATER, lastChange = removedLater),
+            MyListUiState(list = laterList, lastChange = removedLater),
             MyListActions(onUndo = { undone++ }, onDismissChange = { dismissed++ }),
         )
 
@@ -207,10 +279,7 @@ abstract class MyListContentTestBase {
     @Test
     fun `the message goes away by itself after three seconds`() {
         var dismissed = 0
-        show(
-            MyListUiState(mode = TrackingList.WATCH_LATER, lastChange = removedLater),
-            MyListActions(onDismissChange = { dismissed++ }),
-        )
+        show(MyListUiState(list = laterList, lastChange = removedLater), MyListActions(onDismissChange = { dismissed++ }))
 
         compose.mainClock.advanceTimeBy(2_000)
         assertEquals("still showing after 2s", 0, dismissed)
@@ -221,7 +290,7 @@ abstract class MyListContentTestBase {
 
     @Test
     fun `no change means no message`() {
-        show(MyListUiState(likedCount = 1, entries = listOf(entry(oldShow))))
+        show(MyListUiState(count = 1, entries = listOf(entry(oldShow))))
         assertTextMissing("Undo")
         compose.onAllNodesWithContentDescription("Undo").assertCountEquals(0)
     }

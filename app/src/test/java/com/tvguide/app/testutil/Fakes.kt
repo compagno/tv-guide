@@ -18,7 +18,6 @@ import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.taste.TasteEntry
 import com.tvguide.app.domain.taste.TasteStore
-import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.domain.scan.CatalogSource
 import com.tvguide.app.domain.scan.NetworkStatus
 import com.tvguide.app.domain.scan.WifiMonitor
@@ -161,9 +160,6 @@ class FakeUserPreferencesStore(initial: UserPreferences = UserPreferences()) : U
         state.value = state.value.copy(filters = filters)
     }
 
-    override suspend fun setMyListMode(mode: TrackingList) {
-        state.value = state.value.copy(myListMode = mode)
-    }
 }
 
 /** Scanner whose answer is scripted by the test; records every call. */
