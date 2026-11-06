@@ -42,7 +42,7 @@ object EpisodeInfoResolver {
             ?.takeIf { newEpisode == null && ageInDays!! <= RECENT_WINDOW_DAYS }
             ?.let { EpisodeRef(it.season, it.number) }
         val upcoming = nextUp?.let { UpcomingEpisode(EpisodeRef(it.season, it.number), it.date) }
-        return EpisodeInfo(newEpisode = newEpisode, upcoming = upcoming, recentEpisode = recent)
+        return EpisodeInfo(newEpisode = newEpisode, upcoming = upcoming, recentEpisode = recent, latestAiredDate = latestAired?.date)
     }
 }
 

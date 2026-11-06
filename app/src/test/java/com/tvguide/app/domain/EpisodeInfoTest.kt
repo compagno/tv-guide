@@ -100,7 +100,7 @@ class EpisodeInfoResolverTest {
             EpisodeRef(2, 3),
             EpisodeInfoResolver.resolve(listOf(ep(2, 3, today.minusDays(30))), today).recentEpisode,
         )
-        assertEquals(EpisodeInfo.NONE, EpisodeInfoResolver.resolve(listOf(ep(2, 3, today.minusDays(31))), today))
+        assertEquals(EpisodeInfo.NONE.copy(latestAiredDate = today.minusDays(31)), EpisodeInfoResolver.resolve(listOf(ep(2, 3, today.minusDays(31))), today))
     }
 
     @Test
@@ -135,7 +135,7 @@ class EpisodeInfoResolverTest {
     @Test
     fun `old episodes alone give nothing`() {
         val info = EpisodeInfoResolver.resolve(listOf(ep(1, 1, today.minusYears(2))), today)
-        assertEquals(EpisodeInfo.NONE, info)
+        assertEquals(EpisodeInfo.NONE.copy(latestAiredDate = today.minusYears(2)), info)
     }
 
     @Test
@@ -151,6 +151,18 @@ class EpisodeInfoResolverTest {
     fun `two episodes on the same day pick the higher episode number as the latest`() {
         val info = EpisodeInfoResolver.resolve(listOf(ep(1, 1, today), ep(1, 2, today)), today)
         assertEquals(EpisodeRef(1, 2), info.newEpisode)
+    }
+
+    @Test
+    fun `the latest aired date is kept even when it is too old to be new or recent`() {
+        val episodes = listOf(ep(1, 1, today.minusDays(400)), ep(1, 2, today.minusDays(200)), ep(1, 3, today.plusDays(3)))
+        assertEquals(today.minusDays(200), EpisodeInfoResolver.resolve(episodes, today).latestAiredDate)
+    }
+
+    @Test
+    fun `no aired episode means no latest aired date`() {
+        val episodes = listOf(ep(1, 1, today.plusDays(3)), ep(1, 2, null))
+        assertNull(EpisodeInfoResolver.resolve(episodes, today).latestAiredDate)
     }
 }
 

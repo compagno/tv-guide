@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.tvguide.app.domain.favourites.FavouriteItem
 import com.tvguide.app.domain.episodes.EpisodeInfoFormatter
 import com.tvguide.app.domain.episodes.EpisodeLine
 import com.tvguide.app.domain.episodes.EpisodeLineKind

@@ -1,16 +1,13 @@
 package com.tvguide.app.ui.home
 
 import com.tvguide.app.domain.favourites.FavouriteChange
+import com.tvguide.app.domain.favourites.FavouriteItem
 import com.tvguide.app.domain.hero.HeroItem
-import com.tvguide.app.domain.model.EpisodeInfo
 import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.SavedDataReason
 import com.tvguide.app.domain.suggest.Suggestion
-
-/** A favourite with its episode information (movies always have none). */
-data class FavouriteItem(val title: Title, val episodeInfo: EpisodeInfo)
 
 /**
  * Everything the Home screen draws.

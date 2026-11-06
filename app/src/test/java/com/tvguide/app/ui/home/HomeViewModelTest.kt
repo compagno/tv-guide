@@ -400,12 +400,49 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `favourites row is capped at 12 newest first while my list keeps everything`() = runTest {
+    fun `favourites row is capped at 12 while my list keeps everything`() = runTest {
         favourite(*manyShows.toTypedArray())
-        val viewModel = start()
-        val state = viewModel.state()
+        val state = start().state()
         assertEquals(15, state.favourites.size)
-        assertEquals((15 downTo 4).map { "t%02d".format(it) }, names(state.favouritesPreview.map { it.title }))
+        // No dates differ, so the alphabetical tie-break decides the order.
+        assertEquals((1..12).map { "t%02d".format(it) }, names(state.favouritesPreview.map { it.title }))
+    }
+
+    @Test
+    fun `movies with a recent or future release date are not hidden from top and suggested`() = runTest {
+        val recent = title("tt8", "Recent", kind = TitleKind.MOVIE, genres = listOf("Drama"), premiered = today.minusDays(3).toString())
+        val future = title("tt9", "Future", kind = TitleKind.MOVIE, genres = listOf("Drama"), premiered = today.plusDays(30).toString())
+        favourite(pastLives)
+        val viewModel = start(defaultScanner { _, _ -> fresh(listOf(recent, future, pastLives, coraline)) })
+        viewModel.selectKind(TitleKind.MOVIE)
+        advanceUntilIdle()
+        assertEquals(listOf("Recent", "Future", "Past Lives", "Coraline"), names(viewModel.state().top))
+        assertTrue(viewModel.state().suggested.any { it.title.name == "Recent" })
+    }
+
+    @Test
+    fun `my list shows the most current favourites first`() = runTest {
+        favourite(silo, severance, bear, abbott) // added in this order
+        val episodes = FakeEpisodeSource(
+            mapOf(
+                "tv4" to listOf(Episode(3, 4, today.minusDays(1))), // Severance: new
+                "tv5" to listOf(Episode(2, 2, today.minusDays(60)), Episode(2, 3, today.plusDays(4))), // The Bear: upcoming
+                "tv3" to listOf(Episode(1, 1, today.minusDays(100))), // Silo: nothing current
+            ),
+        )
+        val state = start(episodes = episodes).state()
+        assertEquals(listOf("Severance", "The Bear", "Silo", "Abbott Elementary"), names(state.favourites.map { it.title }))
+    }
+
+    @Test
+    fun `my list sorts each section on its own`() = runTest {
+        favourite(silo, severance, coraline, pastLives)
+        val episodes = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(1)))))
+        val viewModel = start(episodes = episodes)
+        assertEquals(listOf("Severance", "Silo"), names(viewModel.state().favourites.map { it.title }))
+        viewModel.selectKind(TitleKind.MOVIE)
+        advanceUntilIdle()
+        assertEquals(listOf("Coraline", "Past Lives"), names(viewModel.state().favourites.map { it.title }))
     }
 
     // ---- movies have no service filter -----------------------------------------------------------
@@ -672,7 +709,7 @@ class HomeViewModelTest {
 
         val byName = viewModel.state().favourites.associate { it.title.name to it.episodeInfo }
 
-        assertEquals(EpisodeInfo(EpisodeRef(3, 4), null), byName["Severance"])
+        assertEquals(EpisodeInfo(EpisodeRef(3, 4), null, latestAiredDate = today.minusDays(2)), byName["Severance"])
         assertEquals(EpisodeInfo(null, UpcomingEpisode(EpisodeRef(3, 7), today.plusDays(9))), byName["Silo"])
     }
 
@@ -749,7 +786,7 @@ class HomeViewModelTest {
         val viewModel = HomeViewModel(FakeUserPreferencesStore(), favouritesRepository, defaultScanner(), source, clock, SavedStateHandle())
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
-        assertEquals(EpisodeInfo.NONE, viewModel.state().favourites.single().episodeInfo)
+        assertEquals(EpisodeInfo.NONE.copy(latestAiredDate = today.minusDays(40)), viewModel.state().favourites.single().episodeInfo)
 
         episodesNow = listOf(Episode(1, 2, today.minusDays(1))) // a new episode appears
         viewModel.toggleGenre("Drama") // triggers a new scan
