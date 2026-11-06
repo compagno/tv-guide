@@ -106,3 +106,44 @@ data class ServiceLookupEntity(
     @PrimaryKey val imdbId: String,
     val service: String?,
 )
+
+/** A title on the Watch later list: same snapshot as a favourite, in its own table so the lists stay independent. */
+@Entity(tableName = "watch_later")
+data class WatchLaterTitleEntity(
+    @PrimaryKey val id: String,
+    val kind: String,
+    val name: String,
+    val service: String?,
+    val genres: String,
+    val imageUrl: String?,
+    val year: Int?,
+    val rating: Double?,
+    val popularity: Int?,
+    val premiered: String?,
+    @ColumnInfo(defaultValue = "0") val isEnded: Boolean,
+    val addedAtMillis: Long,
+)
+
+/**
+ * A saved copy of the detail screen data. [episodesJson] holds the episode list as JSON text
+ * (season, number, date, name); [savedAtMillis] is when the copy was made.
+ */
+@Entity(tableName = "title_details")
+data class TitleDetailsEntity(
+    @PrimaryKey val id: String,
+    val kind: String,
+    val name: String,
+    val service: String?,
+    val genres: String,
+    val imageUrl: String?,
+    val year: Int?,
+    val rating: Double?,
+    val premiered: String?,
+    @ColumnInfo(defaultValue = "0") val isEnded: Boolean,
+    val overview: String?,
+    val runtimeMinutes: Int?,
+    val episodesJson: String,
+    val castJson: String,
+    val trailerUrl: String?,
+    val savedAtMillis: Long,
+)

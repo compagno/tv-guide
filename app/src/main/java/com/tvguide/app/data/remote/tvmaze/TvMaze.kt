@@ -11,6 +11,8 @@ import com.tvguide.app.data.remote.leadingYear
 import com.tvguide.app.data.remote.serviceFromChannelName
 import com.tvguide.app.data.remote.toHttps
 import com.tvguide.app.domain.episodes.EpisodeSource
+import com.tvguide.app.domain.detail.CastMember
+import com.tvguide.app.domain.detail.TvCastSource
 import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
@@ -88,6 +90,12 @@ object TvMazeParser {
         return serviceFromChannelName(channel) ?: serviceFromChannelName(webChannel)
     }
 
+    /**
+     * `/shows/{id}/cast`: person name, character name and photo (medium, else original). Blank values become null;
+     * entries without a person name are skipped. STUB: written test-first.
+     */
+    fun parseCast(json: String): List<CastMember> = TODO("Cast feature")
+
     /** Episodes without a number (specials) are skipped. */
     fun parseEpisodes(json: String): List<Episode> =
         LenientJson.parseArray(json).mapNotNull { element ->
@@ -128,4 +136,14 @@ class TvMazeEpisodeSource(private val api: TvMazeApi, private val lookup: TvMaze
         showIds[imdbId] = found
         return found
     }
+}
+
+/** Raw TVmaze cast call (`/shows/{id}/cast`). */
+interface TvMazeCastApi {
+    suspend fun cast(showId: Long): String
+}
+
+/** Cast from TVmaze, found by IMDb id like [TvMazeEpisodeSource]. STUB: written test-first. */
+class TvMazeCastSource(private val api: TvMazeCastApi, private val lookup: TvMazeShowIdLookup) : TvCastSource {
+    override suspend fun cast(title: Title): List<CastMember> = TODO("Cast feature")
 }

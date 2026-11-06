@@ -1,6 +1,10 @@
 package com.tvguide.app.data.local.db
 
+import com.tvguide.app.domain.detail.SavedTitleDetails
+import com.tvguide.app.domain.detail.TitleDetailsStore
 import com.tvguide.app.domain.favourites.FavouriteEntry
+import com.tvguide.app.domain.watchlater.WatchLaterEntry
+import com.tvguide.app.domain.watchlater.WatchLaterStore
 import com.tvguide.app.domain.favourites.FavouritesStore
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
@@ -60,4 +64,17 @@ class RoomFavouritesStore(private val dao: FavouriteDao) : FavouritesStore {
     }
 
     override suspend fun delete(id: String) = dao.delete(id)
+}
+
+/** [WatchLaterStore] on top of Room. STUB: written test-first. */
+class RoomWatchLaterStore(private val dao: WatchLaterDao) : WatchLaterStore {
+    override fun observeAll(): Flow<List<WatchLaterEntry>> = TODO("Watch later feature")
+    override suspend fun upsert(entry: WatchLaterEntry): Unit = TODO("Watch later feature")
+    override suspend fun delete(id: String): Unit = TODO("Watch later feature")
+}
+
+/** [TitleDetailsStore] on top of Room. STUB: written test-first. */
+class RoomTitleDetailsStore(private val dao: TitleDetailsDao) : TitleDetailsStore {
+    override suspend fun load(id: String): SavedTitleDetails? = TODO("Title detail feature")
+    override suspend fun save(saved: SavedTitleDetails): Unit = TODO("Title detail feature")
 }

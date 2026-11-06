@@ -6,6 +6,7 @@ import com.tvguide.app.data.remote.asObject
 import com.tvguide.app.data.remote.asText
 import com.tvguide.app.data.remote.asTextList
 import com.tvguide.app.data.remote.leadingYear
+import com.tvguide.app.domain.detail.TitleDetails
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.CatalogSource
@@ -40,6 +41,14 @@ object CinemetaParser {
         val meta = LenientJson.parseObject(json)["meta"].asObject() ?: return null
         return parseMeta(meta, kind)
     }
+
+    /**
+     * `/meta/<type>/<imdbId>.json` as detail data: the title plus overview ("description") and runtime in minutes
+     * ("49 min", "2h 28min"), cast names ("cast" list) and the first YouTube trailer ("trailers" with type "Trailer").
+     * Blank or unreadable values become null. Episodes are not part of Cinemeta data.
+     * STUB: written test-first.
+     */
+    fun parseDetails(json: String, kind: TitleKind): TitleDetails? = TODO("Title detail feature")
 
     private fun parseMeta(meta: JsonObject, kind: TitleKind): Title? {
         val id = meta["imdb_id"].asText() ?: meta["id"].asText() ?: return null

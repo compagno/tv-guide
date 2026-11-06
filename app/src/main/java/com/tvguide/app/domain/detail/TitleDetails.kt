@@ -1,0 +1,83 @@
+package com.tvguide.app.domain.detail
+
+import com.tvguide.app.domain.model.Episode
+import com.tvguide.app.domain.model.Title
+import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.domain.scan.NetworkStatus
+import kotlinx.coroutines.flow.Flow
+import java.time.Clock
+import java.time.Instant
+
+/** Which title the detail screen shows. The kind is needed because an IMDb id alone does not say TV or movie. */
+data class TitleRef(val id: String, val kind: TitleKind)
+
+/** One person in the Cast row. TV: photo from TVmaze. Movies: name only (Cinemeta), so no photo and no character. */
+data class CastMember(val name: String, val character: String?, val photoUrl: String?)
+
+/** Finds the cast of a show (TVmaze). Movies and unknown shows give an empty list. Problems are thrown. */
+interface TvCastSource {
+    suspend fun cast(title: Title): List<CastMember>
+}
+
+/**
+ * Everything the detail screen knows about one title. Every field except the title itself can be missing.
+ * [episodes] is the full dated episode list (TV only); tiles are worked out from it when the screen is drawn.
+ * [cast] has at most [MAX_CAST] people. [trailerUrl] is a YouTube link from Cinemeta, null when there is none.
+ */
+data class TitleDetails(
+    val title: Title,
+    val overview: String?,
+    val runtimeMinutes: Int?,
+    val episodes: List<Episode> = emptyList(),
+    val cast: List<CastMember> = emptyList(),
+    val trailerUrl: String? = null,
+) {
+    companion object {
+        const val MAX_CAST = 12
+    }
+}
+
+/** A [TitleDetails] copy kept on the device, with the moment it was saved (for the offline note). */
+data class SavedTitleDetails(val details: TitleDetails, val savedAt: Instant)
+
+/** Fetches fresh details online. Null = the title is unknown to the source. Problems are thrown. */
+interface TitleDetailsRemote {
+    suspend fun fetch(ref: TitleRef): TitleDetails?
+}
+
+/** Saved detail copies (Room). */
+interface TitleDetailsStore {
+    suspend fun load(id: String): SavedTitleDetails?
+    suspend fun save(saved: SavedTitleDetails)
+}
+
+/** What the detail screen is in. */
+sealed interface DetailsState {
+    /** Refresh running; [saved] is shown meanwhile (null = nothing known yet, show a skeleton). */
+    data class Loading(val saved: SavedTitleDetails?) : DetailsState
+
+    /** Details are ready. [offlineSavedAt] is set when this is a saved copy shown because we are not on Wi-Fi. */
+    data class Loaded(val details: TitleDetails, val offlineSavedAt: Instant? = null) : DetailsState
+
+    /** Not on Wi-Fi and nothing saved: offer a one-time mobile data load. */
+    data object NeedsMobileData : DetailsState
+
+    /** Refresh failed; the saved copy (if any) stays on screen and Retry is offered. */
+    data class Failed(val saved: SavedTitleDetails?) : DetailsState
+}
+
+/** Cached first, then refreshed; Wi-Fi only. STUB: written test-first. */
+class TitleDetailsRepository(
+    private val remote: TitleDetailsRemote,
+    private val store: TitleDetailsStore,
+    private val network: NetworkStatus,
+    private val clock: Clock,
+) {
+    /**
+     * The states of one load, in order. [allowMobileData] covers this one load only.
+     * - Wi-Fi (or allowed): Loading(saved) then Loaded(fresh) or Failed(saved). A fresh answer is saved.
+     * - Not on Wi-Fi with a saved copy: only Loaded(saved, offlineSavedAt); no network call.
+     * - Not on Wi-Fi without a saved copy: only NeedsMobileData; no network call.
+     */
+    fun load(ref: TitleRef, allowMobileData: Boolean = false): Flow<DetailsState> = TODO("Title detail feature")
+}

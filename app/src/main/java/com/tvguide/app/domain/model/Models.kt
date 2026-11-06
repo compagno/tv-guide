@@ -41,8 +41,8 @@ data class Title(
     val language: String? = null,
 )
 
-/** One episode of a show. [airdate] is null when the date is not known yet. */
-data class Episode(val season: Int, val number: Int, val airdate: LocalDate?)
+/** One episode of a show. [airdate] is null when the date is not known yet; [name] when TVmaze has none. */
+data class Episode(val season: Int, val number: Int, val airdate: LocalDate?, val name: String? = null)
 
 /** Points at one episode, e.g. Season 3, Episode 4. */
 data class EpisodeRef(val season: Int, val number: Int)
