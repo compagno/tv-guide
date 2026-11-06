@@ -25,7 +25,7 @@ import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.SavedDataReason
 import com.tvguide.app.domain.scan.ScanStatus
 import com.tvguide.app.domain.scan.TitleScanner
-import com.tvguide.app.domain.suggest.SuggestionEngine
+import com.tvguide.app.domain.suggest.BecauseYouLiked
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -223,7 +223,7 @@ class HomeViewModel @Inject constructor(
         val disliked = inputs.disliked.filter { it.kind == kind }
         val catalog = if (inputs.scan.kind == kind) inputs.scan.titles.filter { it.kind == kind } else emptyList()
 
-        // Top, Hero and Suggested only show what is relevant now (TV: aired and not ended). The same rule is
+        // Top, Hero and the Because rows only show what is relevant now (TV: aired and not ended). The same rule is
         // applied in the TV source too, but the saved cache may hold older data, so we check again here.
         val today = LocalDate.now(clock)
         val relevant = if (kind == TitleKind.TV) catalog.filter { TitleRelevance.isRelevant(it, today) } else catalog
@@ -248,7 +248,7 @@ class HomeViewModel @Inject constructor(
             hero = HeroSelector.selectSlides(top, liked, watchLater, newEpisodes, filters, today, disliked),
             liked = favouriteItems,
             dislikedIds = dislikedIds,
-            suggested = SuggestionEngine.suggest(relevant, liked, filters, disliked, watchLater.map { it.id }.toSet()),
+            becauseRows = BecauseYouLiked.rows(relevant, liked, filters, disliked, watchLater.map { it.id }.toSet()),
             top = top,
             showUpToDate = inputs.upToDate,
             lastTasteChange = inputs.lastChange,

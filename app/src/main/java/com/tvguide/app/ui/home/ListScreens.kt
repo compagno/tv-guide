@@ -53,32 +53,33 @@ internal fun ScreenBar(title: String, subtitle: String, onBack: () -> Unit) {
         IconButton(onClick = onBack, modifier = Modifier.size(44.dp).clip(CircleShape).background(AppColors.SurfaceVariant)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
         }
-        Column {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
         }
     }
 }
 
-/** "See all" for Suggested: a back-navigable adaptive poster grid. (Top has its own lazily loading screen.) */
+/** "See all" for one "Because you liked" row: a back-navigable adaptive poster grid. (Top has its own screen.) */
 @Composable
 fun SeeAllScreen(
     state: HomeUiState,
+    likedId: String,
     actions: HomeActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val layout = LocalLayoutSpec.current
-    val word = state.kind.plural()
-    val title = "Suggested for you"
-    val titles = state.suggested.map { it.title }
-    val captions = state.suggested.associate { it.title.id to "Because you like ${it.becauseOf.name}" }
+    val row = state.becauseRow(likedId)
+    val title = "Because you liked ${row?.becauseOf?.name ?: ""}".trim()
+    val titles = row?.titles.orEmpty()
+    val captions = titles.associate { it.id to sharedGenres(it, row!!.becauseOf) }
     val likedIds = state.liked.map { it.title.id }.toSet()
     val filters = state.filters.forKind(state.kind)
     val filterNames = filters.services.map { it.displayName } + filters.genres
 
     Column(modifier.fillMaxSize()) {
-        ScreenBar(title, "${titles.size} $word", onBack)
+        ScreenBar(title, row?.subtitle(state.kind) ?: "0 similar ${state.kind.plural()}", onBack)
         FilterSummary(filterNames)
         if (titles.isEmpty()) {
             EmptyMessage("Nothing here yet.")
@@ -92,7 +93,7 @@ fun SeeAllScreen(
             ) {
                 items(titles, key = { it.id }) { item ->
                     PosterCard(
-                        item, item.id in likedIds, item.id in state.dislikedIds, null, captions[item.id] ?: item.caption(), item.id in captions,
+                        item, item.id in likedIds, item.id in state.dislikedIds, null, captions[item.id].orEmpty(), true,
                         onClick = { actions.onTitleClick(item) },
                         onToggleLike = { actions.onToggleLike(item) },
                     )

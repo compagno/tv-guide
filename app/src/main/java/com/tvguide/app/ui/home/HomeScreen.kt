@@ -82,13 +82,15 @@ data class HomeActions(
     val onToggleShowDisliked: () -> Unit,
     val onTitleClick: (Title) -> Unit,
     val onSeeAll: (SeeAllList) -> Unit,
+    /** "See all" of the Because row of this liked title. */
+    val onSeeAllBecause: (Title) -> Unit,
 )
 
 /** Lets a carousel reuse the layout of a scrolled-away poster card for the next one. */
 private const val POSTER_CONTENT_TYPE = "poster"
 
 /** Which list a "See all" screen shows. */
-enum class SeeAllList { LIKED, SUGGESTED, TOP }
+enum class SeeAllList { LIKED, TOP }
 
 /** Words used in row titles: "shows" or "movies". */
 internal fun TitleKind.plural(): String = if (this == TitleKind.TV) "shows" else "movies"
@@ -239,16 +241,34 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
             }
         }
     }
-    fullWidth("suggested") {
-        if (state.showSkeletons) CarouselSkeleton() else TitleCarousel(
-            title = "Suggested for you",
-            subtitle = "Based on what you liked",
-            onSeeAll = { actions.onSeeAll(SeeAllList.SUGGESTED) },
-            isEmpty = state.suggestedPreview.isEmpty(),
-            emptyText = if (state.liked.isEmpty()) "Like some titles to get suggestions." else "No $word match your filters.",
-        ) {
-            items(state.suggestedPreview, key = { it.title.id }, contentType = { POSTER_CONTENT_TYPE }) { suggestion ->
-                CarouselCard(suggestion.title, likedIds, state.dislikedIds, badges, "Because you like ${suggestion.becauseOf.name}", true, actions)
+    if (state.showSkeletons) {
+        fullWidth("because-skeleton") { CarouselSkeleton() }
+    } else if (state.becauseRows.isEmpty()) {
+        fullWidth("because-empty") {
+            TitleCarousel(
+                title = "Suggested for you",
+                subtitle = "Based on what you liked",
+                onSeeAll = null,
+                isEmpty = true,
+                emptyText = if (state.liked.isEmpty()) "Like some titles to get suggestions." else "No $word match your filters.",
+            ) {}
+        }
+    } else {
+        state.becauseRowsPreview.forEach { row ->
+            fullWidth("because-${row.becauseOf.id}") {
+                // The reason lives in the row header, so the cards only show the genres they share with the liked title.
+                val fullRow = state.becauseRow(row.becauseOf.id) ?: row
+                TitleCarousel(
+                    titleContent = { BecauseTitle(row.becauseOf.name) },
+                    subtitle = fullRow.subtitle(state.kind),
+                    onSeeAll = { actions.onSeeAllBecause(row.becauseOf) },
+                    isEmpty = false,
+                    emptyText = "",
+                ) {
+                    items(row.titles, key = { it.id }, contentType = { POSTER_CONTENT_TYPE }) { title ->
+                        CarouselCard(title, likedIds, state.dislikedIds, badges, sharedGenres(title, row.becauseOf), true, actions)
+                    }
+                }
             }
         }
     }
@@ -290,12 +310,44 @@ private fun CarouselCard(
     )
 }
 
+/** Header of a "Because you liked" row: the fixed prefix never shrinks, only the liked title is cut with an ellipsis. */
+@Composable
+private fun BecauseTitle(likedName: String) {
+    Row {
+        Text("Because you liked ", style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
+        Text(
+            likedName, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+        )
+    }
+}
+
+/** The genres [title] shares with [liked] (at most 2), shown as the card caption in a Because row. */
+internal fun sharedGenres(title: Title, liked: Title): String {
+    val likedGenres = liked.genres.map { it.lowercase() }.toSet()
+    return title.genres.filter { it.lowercase() in likedGenres }.take(2).joinToString(", ")
+}
+
 /** Row title, subtitle, "See all" and a horizontally scrolling list of posters. */
 @Composable
 private fun TitleCarousel(
     title: String,
     subtitle: String,
-    onSeeAll: () -> Unit,
+    onSeeAll: (() -> Unit)?,
+    isEmpty: Boolean,
+    emptyText: String,
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) = TitleCarousel(
+    titleContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+    subtitle = subtitle, onSeeAll = onSeeAll, isEmpty = isEmpty, emptyText = emptyText, content = content,
+)
+
+/** Same as above with a custom title (used by the Because rows). [onSeeAll] null hides the button. */
+@Composable
+private fun TitleCarousel(
+    titleContent: @Composable () -> Unit,
+    subtitle: String,
+    onSeeAll: (() -> Unit)?,
     isEmpty: Boolean,
     emptyText: String,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
@@ -308,10 +360,10 @@ private fun TitleCarousel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                titleContent()
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
             }
-            TextButton(onClick = onSeeAll) {
+            if (onSeeAll != null) TextButton(onClick = onSeeAll) {
                 Text("See all", style = MaterialTheme.typography.labelLarge, color = AppColors.Accent)
             }
         }

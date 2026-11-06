@@ -207,7 +207,7 @@ class HomeViewModelTest {
         val state = viewModel.state()
         assertTrue(state.isScanning)
         assertTrue(state.showSkeletons)
-        assertTrue(state.top.isEmpty() && state.suggested.isEmpty() && state.hero.isEmpty())
+        assertTrue(state.top.isEmpty() && state.becauseRows.isEmpty() && state.hero.isEmpty())
         assertEquals(listOf("Coraline"), names(state.liked.map { it.title })) // only the new section's own likes
     }
 
@@ -468,7 +468,7 @@ class HomeViewModelTest {
         val viewModel = start(defaultScanner { _, _ -> fresh(listOf(future, undated, aired, severance)) })
         val state = viewModel.state()
         assertEquals(listOf("Aired", "Severance"), names(state.top))
-        assertEquals(listOf("Aired"), names(state.suggested.map { it.title }))
+        assertEquals(listOf("Aired"), names(state.becauseRows.flatMap { it.titles }))
         assertTrue(state.hero.none { it.title.id == "u1" || it.title.id == "u2" })
     }
 
@@ -483,7 +483,7 @@ class HomeViewModelTest {
 
         val state = viewModel.state()
         assertEquals(listOf("Found Aired", "Severance"), names(state.top))
-        assertEquals(listOf("Found Aired"), names(state.suggested.map { it.title }))
+        assertEquals(listOf("Found Aired"), names(state.becauseRows.flatMap { it.titles }))
         assertTrue(state.hero.all { it.title.id in setOf("s4", "tv4") })
     }
 
@@ -493,7 +493,7 @@ class HomeViewModelTest {
         val ended = title("p3", "Over", genres = listOf("Drama"), isEnded = true)
         val running = title("p4", "Going", genres = listOf("Drama"))
         val viewModel = start(defaultScanner { _, _ -> fresh(listOf(ended, running, severance)) })
-        assertEquals(listOf("Going"), names(viewModel.state().suggested.map { it.title }))
+        assertEquals(listOf("Going"), names(viewModel.state().becauseRows.flatMap { it.titles }))
     }
 
     @Test
@@ -538,7 +538,7 @@ class HomeViewModelTest {
         assertFalse(state.isScanning)
         assertTrue(state.top.isEmpty())
         assertTrue(state.hero.isEmpty())
-        assertTrue(state.suggested.isEmpty())
+        assertTrue(state.becauseRows.isEmpty())
         assertEquals(SavedDataReason.SCAN_FAILED, state.savedDataReason)
     }
 
@@ -564,7 +564,7 @@ class HomeViewModelTest {
         // Hero: only what the owner would want (shares a genre with a favourite) and passes the Hulu filter.
         assertEquals(listOf("The Bear"), names(state.hero.map { it.title }))
         // Suggested candidates must be Hulu too: The Bear shares Drama with Severance, Abbott shares nothing.
-        assertEquals(listOf("The Bear"), names(state.suggested.map { it.title }))
+        assertEquals(listOf("The Bear"), names(state.becauseRows.flatMap { it.titles }))
     }
 
     @Test
@@ -603,12 +603,12 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `suggested row is capped at 12 in displayed order while see all keeps everything`() = runTest {
+    fun `Because row is capped at 12 in displayed order while see all keeps everything`() = runTest {
         like(seed)
         val viewModel = start(defaultScanner { _, _ -> fresh(manyShows + seed) })
         val state = viewModel.state()
-        assertEquals(15, state.suggested.size)
-        assertEquals((1..12).map { "t%02d".format(it) }, names(state.suggestedPreview.map { it.title }))
+        assertEquals(15, state.becauseRows.single().titles.size)
+        assertEquals((1..12).map { "t%02d".format(it) }, names(state.becauseRowsPreview.single().titles))
     }
 
     @Test
@@ -629,7 +629,7 @@ class HomeViewModelTest {
         viewModel.selectKind(TitleKind.MOVIE)
         advanceUntilIdle()
         assertEquals(listOf("Recent", "Future", "Past Lives", "Coraline"), names(viewModel.state().top))
-        assertTrue(viewModel.state().suggested.any { it.title.name == "Recent" })
+        assertTrue(viewModel.state().becauseRows.flatMap { it.titles }.any { it.name == "Recent" })
     }
 
     @Test
@@ -670,7 +670,7 @@ class HomeViewModelTest {
 
         assertEquals(listOf("Coraline", "Weapons", "Past Lives"), names(state.top))
         assertEquals(listOf("Past Lives"), names(state.hero.map { it.title })) // Coraline is a favourite, Weapons shares no genre
-        assertEquals(listOf("Past Lives"), names(state.suggested.map { it.title }))
+        assertEquals(listOf("Past Lives"), names(state.becauseRows.flatMap { it.titles }))
         assertEquals("movies are scanned without services", listOf(TitleKind.MOVIE to Filters.NONE), scanner.calls)
     }
 
@@ -736,23 +736,24 @@ class HomeViewModelTest {
     // ---- suggestions & hero ---------------------------------------------------------------------
 
     @Test
-    fun `suggestions come from the favourites and explain why`() = runTest {
+    fun `Because rows come from the likes and name the liked title`() = runTest {
         tasteRepository.toggleLike(severance)
         val viewModel = start()
 
-        val suggested = viewModel.state().suggested
+        val row = viewModel.state().becauseRows.first()
+        val suggested = row.titles
 
-        assertEquals("Silo", suggested.first().title.name)
-        assertEquals(severance, suggested.first().becauseOf)
-        assertFalse("favourites are not suggested", suggested.any { it.title.id == severance.id })
-        assertFalse("Abbott shares no genre with Severance", suggested.any { it.title.id == abbott.id })
+        assertEquals("Silo", suggested.first().name)
+        assertEquals(severance, row.becauseOf)
+        assertFalse("favourites are not suggested", suggested.any { it.id == severance.id })
+        assertFalse("Abbott shares no genre with Severance", suggested.any { it.id == abbott.id })
     }
 
     @Test
     fun `no favourites means no suggestions`() = runTest {
         val state = start().state()
         assertEquals("rows are loaded", 6, state.top.size)
-        assertTrue(state.suggested.isEmpty())
+        assertTrue(state.becauseRows.isEmpty())
     }
 
     @Test
@@ -1006,7 +1007,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `Home and My List share one episode lookup per show`() = runTest {
+    fun `Home and the Liked page share one episode lookup per show`() = runTest {
         like(severance)
         val source = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(1)))))
         val shared = provider(source)
@@ -1014,7 +1015,7 @@ class HomeViewModelTest {
             FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(), shared, clock, SavedStateHandle(),
         )
         val myList = com.tvguide.app.ui.mylist.MyListViewModel(
-            FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, shared, clock,
+            com.tvguide.app.domain.tracking.TrackingList.FAVOURITES, FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, shared, clock,
         )
         backgroundScope.launch { home.uiState.collect { } }
         backgroundScope.launch { myList.uiState.collect { } }
