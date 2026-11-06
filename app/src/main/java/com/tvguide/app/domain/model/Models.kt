@@ -59,6 +59,8 @@ data class EpisodeInfo(
     val newEpisode: EpisodeRef?,
     val upcoming: UpcomingEpisode?,
     val recentEpisode: EpisodeRef? = null,
+    /** Date of the latest episode that has already aired (any age); null when none is known. */
+    val latestAiredDate: LocalDate? = null,
 ) {
     companion object {
         /** Nothing new, nothing upcoming (also used for every movie). */

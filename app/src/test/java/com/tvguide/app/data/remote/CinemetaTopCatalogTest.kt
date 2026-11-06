@@ -71,12 +71,24 @@ class CinemetaCatalogParserTest {
     }
 
     @Test
-    fun `movies get kind movie and no premiere date like before`() {
+    fun `movies get kind movie and keep their release date`() {
         val movie = """{"imdb_id":"tt0107120","name":"Hocus Pocus","released":"1993-07-16T00:00:00.000Z","country":"United States"}"""
         val parsed = CinemetaParser.parseCatalog(catalog(movie), TitleKind.MOVIE).single()
         assertEquals(TitleKind.MOVIE, parsed.kind)
-        assertNull(parsed.premiered)
+        assertEquals("1993-07-16", parsed.premiered)
         assertEquals("United States", parsed.country)
+    }
+
+    @Test
+    fun `a movie without a release date has no premiere`() {
+        val movie = """{"imdb_id":"tt1","name":"Undated","year":"2020"}"""
+        assertNull(CinemetaParser.parseCatalog(catalog(movie), TitleKind.MOVIE).single().premiered)
+    }
+
+    @Test
+    fun `a movie with a year-only release keeps it year-only`() {
+        val movie = """{"imdb_id":"tt1","name":"Yearly","released":"2019"}"""
+        assertEquals("2019", CinemetaParser.parseCatalog(catalog(movie), TitleKind.MOVIE).single().premiered)
     }
 
     @Test

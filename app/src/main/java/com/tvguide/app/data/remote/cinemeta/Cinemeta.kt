@@ -55,8 +55,8 @@ object CinemetaParser {
             imageUrl = meta["poster"].asText(),
             year = releaseInfo.leadingYear(),
             rating = meta["imdbRating"].asText()?.toDoubleOrNull() ?: meta["imdbRating"].asDouble(),
-            // Movies have no premiere date in the app: only the TV rules (aired, not ended) use it.
-            premiered = if (kind == TitleKind.TV) released else null,
+            // Movies keep it too: My List ranks recent releases by it.
+            premiered = released,
             isEnded = kind == TitleKind.TV && meta["status"].asText().equals("Ended", ignoreCase = true),
             country = meta["country"].asText(),
         )

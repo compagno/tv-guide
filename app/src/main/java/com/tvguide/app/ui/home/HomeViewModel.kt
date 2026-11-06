@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tvguide.app.data.local.UserPreferences
 import com.tvguide.app.data.local.UserPreferencesStore
+import com.tvguide.app.domain.favourites.FavouriteItem
+import com.tvguide.app.domain.favourites.MyListSorter
 import com.tvguide.app.domain.ranking.TitleRelevance
 import com.tvguide.app.domain.episodes.EpisodeInfoResolver
 import com.tvguide.app.domain.episodes.EpisodeSource
@@ -155,7 +157,10 @@ class HomeViewModel @Inject constructor(
         val today = LocalDate.now(clock)
         val relevant = if (kind == TitleKind.TV) catalog.filter { TitleRelevance.isRelevant(it, today) } else catalog
         val top = relevant.filter { filters.matches(it) } // Cinemeta's popularity order is kept
-        val favouriteItems = episodeInfoFor(inputs.favourites).map { (title, info) -> FavouriteItem(title, info) }
+        val favouriteItems = MyListSorter.sort(
+            episodeInfoFor(inputs.favourites).map { (title, info) -> FavouriteItem(title, info) },
+            today,
+        )
         val newEpisodes: Map<String, EpisodeRef> = favouriteItems
             .mapNotNull { item -> item.episodeInfo.newEpisode?.let { item.title.id to it } }
             .toMap()
