@@ -64,3 +64,9 @@ Tapping a cast member on the title detail screen opens a new page listing everyt
 - Open points: layout (same carousel/grid look as See all?), what a tap on a title does (open its detail screen, presumably), Back behaviour, and whether the English-only and filter rules apply.
 - When built, update the project memory in `CLAUDE.md` (Cast is currently "not tappable").
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
+
+### 11. Hide the Liked and Suggested rows when nothing is liked
+With no liked titles, both the Liked row and the Suggested row would be empty (Suggested is built from likes), so do not show either row.
+- Home shows only the rows that have content, such as Top, until the first title is liked.
+- Ask the designer whether they agree with this approach before building (owner request, 2026-11-06). Open points: whether a short hint such as "Like a title to get suggestions" is better than no row, and how the rows appear (animation) once the first like is made.
+- Not approved for building.
