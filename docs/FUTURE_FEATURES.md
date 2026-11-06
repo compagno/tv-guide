@@ -43,7 +43,8 @@ Move the Watch later list out of My List and give it its own menu item and page.
 - The designer is to be used (owner answer, 2026-11-06). Not started.
 - When built, update the project memory in `CLAUDE.md` (navigation, My List toggle and the `my_list_mode` DataStore value).
 
-### 9. Liked and Disliked (replaces Favourites)
+### 9. Liked and Disliked (replaces Favourites) - BUILT (branch `feature/liked-disliked`)
+Built as described below, with one owner decision added: "related to a disliked title" means sharing 3 or more genres.
 Favourites becomes **Liked**, and a new **Disliked** is added.
 - Icons: the heart becomes a thumbs up, and a thumbs down is added next to it. "My List" becomes "Liked".
 - A disliked title never appears in **Suggested** or in **Top** rows (and so not in the hero).

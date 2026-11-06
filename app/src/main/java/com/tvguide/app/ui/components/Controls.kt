@@ -228,6 +228,7 @@ fun FilterPanel(
     onToggleGenre: (String) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
+    onToggleShowDisliked: () -> Unit = {},
 ) {
     val layout = LocalLayoutSpec.current
     AnimatedVisibility(
@@ -269,6 +270,8 @@ fun FilterPanel(
                     }
                 }
                 }
+                // Outside the scrolling chips, so it is always reachable (the genre list can be long).
+                ShowDislikedChip(filters, onToggleShowDisliked)
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -284,6 +287,12 @@ fun FilterPanel(
             }
         }
     }
+}
+
+/** The "Show disliked" option (off by default): when on, disliked titles are no longer hidden from Top, Suggested and the hero. */
+@Composable
+private fun ShowDislikedChip(filters: Filters, onToggle: () -> Unit) {
+    FilterChip("Show disliked", filters.showDisliked, onToggle)
 }
 
 @Composable

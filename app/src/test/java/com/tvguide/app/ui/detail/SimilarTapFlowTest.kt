@@ -27,13 +27,13 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.tvguide.app.domain.detail.TitleDetails
 import com.tvguide.app.domain.detail.TitleDetailsRepository
 import com.tvguide.app.domain.detail.TitleRef
-import com.tvguide.app.domain.favourites.FavouritesRepository
+import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeTitleDetailsRemote
-import com.tvguide.app.testutil.InMemoryFavouritesStore
+import com.tvguide.app.testutil.InMemoryTasteStore
 import com.tvguide.app.testutil.InMemoryTitleCache
 import com.tvguide.app.testutil.InMemoryTitleDetailsStore
 import com.tvguide.app.testutil.InMemoryWatchLaterStore
@@ -75,10 +75,10 @@ class SimilarTapFlowTest {
         runBlocking { cache.replaceAll(TitleKind.TV, listOf(silo, other)) }
         val remote = FakeTitleDetailsRemote().apply { answer("tt1", details(silo)); answer("tt2", details(other)) }
         val repository = TitleDetailsRepository(remote, InMemoryTitleDetailsStore(), network, clock)
-        val favourites = FavouritesRepository(InMemoryFavouritesStore(), clock)
+        val taste = TasteRepository(InMemoryTasteStore(), clock)
         val watchLater = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
         val factory = viewModelFactory {
-            initializer { TitleDetailViewModel(createSavedStateHandle(), repository, favourites, watchLater, cache, clock, network) }
+            initializer { TitleDetailViewModel(createSavedStateHandle(), repository, taste, watchLater, cache, clock, network) }
         }
         return object : ViewModelStoreOwner, HasDefaultViewModelProviderFactory {
             override val viewModelStore: ViewModelStore = activity.viewModelStore

@@ -11,13 +11,13 @@ import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.watchlater.WatchLaterEntry
 import com.tvguide.app.domain.watchlater.WatchLaterStore
-import com.tvguide.app.domain.favourites.FavouriteEntry
-import com.tvguide.app.domain.favourites.FavouritesStore
 import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.domain.taste.TasteEntry
+import com.tvguide.app.domain.taste.TasteStore
 import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.domain.scan.CatalogSource
 import com.tvguide.app.domain.scan.NetworkStatus
@@ -133,10 +133,14 @@ class FakeNetwork(onWifi: Boolean = true) : NetworkStatus, WifiMonitor {
     override val wifiChanges: Flow<Boolean> = state
 }
 
-class InMemoryFavouritesStore : FavouritesStore {
-    private val entries = MutableStateFlow<List<FavouriteEntry>>(emptyList())
-    override fun observeAll(): Flow<List<FavouriteEntry>> = entries
-    override suspend fun upsert(entry: FavouriteEntry) {
+/**
+ * One shared list for Liked and Disliked. An upsert REPLACES any entry with the same id; that is what makes the two
+ * lists exclusive. The real Room DAO must behave the same (see RoomTasteStoreTest).
+ */
+class InMemoryTasteStore : TasteStore {
+    private val entries = MutableStateFlow<List<TasteEntry>>(emptyList())
+    override fun observeAll(): Flow<List<TasteEntry>> = entries
+    override suspend fun upsert(entry: TasteEntry) {
         entries.value = entries.value.filterNot { it.title.id == entry.title.id } + entry
     }
 

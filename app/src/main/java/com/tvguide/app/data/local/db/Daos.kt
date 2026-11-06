@@ -41,16 +41,16 @@ interface ScanLogDao {
     suspend fun upsertAll(rows: List<ScanLogEntity>)
 }
 
-/** The user's favourites. */
+/** The user's liked and disliked titles (one row per title, so a title cannot be both). */
 @Dao
-interface FavouriteDao {
-    @Query("SELECT * FROM favourites")
-    fun observeAll(): Flow<List<FavouriteTitleEntity>>
+interface TasteDao {
+    @Query("SELECT * FROM taste_titles")
+    fun observeAll(): Flow<List<TasteTitleEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(row: FavouriteTitleEntity)
+    suspend fun upsert(row: TasteTitleEntity)
 
-    @Query("DELETE FROM favourites WHERE id = :id")
+    @Query("DELETE FROM taste_titles WHERE id = :id")
     suspend fun delete(id: String)
 }
 
@@ -90,19 +90,39 @@ interface ServiceLookupDao {
 /** The app's local database. */
 @Database(
     entities = [
-        CachedTitleEntity::class, FavouriteTitleEntity::class, ScanLogEntity::class, ServiceLookupEntity::class,
+        CachedTitleEntity::class, TasteTitleEntity::class, ScanLogEntity::class, ServiceLookupEntity::class,
         WatchLaterTitleEntity::class, TitleDetailsEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun cachedTitleDao(): CachedTitleDao
     abstract fun scanLogDao(): ScanLogDao
-    abstract fun favouriteDao(): FavouriteDao
+    abstract fun tasteDao(): TasteDao
     abstract fun serviceLookupDao(): ServiceLookupDao
     abstract fun watchLaterDao(): WatchLaterDao
     abstract fun titleDetailsDao(): TitleDetailsDao
+}
+
+/**
+ * Version 4 -> 5 (Liked and Disliked): the favourites table becomes `taste_titles` with a `taste` column. Every stored
+ * favourite is copied as LIKED, with all its data and its added time; Disliked starts empty. Nothing else is touched.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `taste_titles` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`service` TEXT, `genres` TEXT NOT NULL, `imageUrl` TEXT, `year` INTEGER, `rating` REAL, `popularity` INTEGER, " +
+                "`premiered` TEXT, `isEnded` INTEGER NOT NULL DEFAULT 0, `addedAtMillis` INTEGER NOT NULL, `taste` TEXT NOT NULL, " +
+                "PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "INSERT INTO taste_titles (id, kind, name, service, genres, imageUrl, year, rating, popularity, premiered, isEnded, addedAtMillis, taste) " +
+                "SELECT id, kind, name, service, genres, imageUrl, year, rating, popularity, premiered, isEnded, addedAtMillis, 'LIKED' FROM favourites",
+        )
+        db.execSQL("DROP TABLE favourites")
+    }
 }
 
 /**

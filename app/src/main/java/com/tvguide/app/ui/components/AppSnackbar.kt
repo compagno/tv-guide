@@ -8,6 +8,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.tvguide.app.domain.taste.Taste
+import com.tvguide.app.domain.taste.TasteChange
 import com.tvguide.app.domain.tracking.TrackingChange
 import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.ui.theme.AppColors
@@ -28,7 +30,7 @@ fun AppSnackbar(data: SnackbarData) {
 }
 
 /**
- * Shows "Added X to Watch later" / "Removed X from Favourites" with Undo for 3 seconds whenever [change] is set.
+ * Shows "Added X to Watch later" / "Removed X from Liked" with Undo for 3 seconds whenever [change] is set.
  * Undo calls [onUndo]; running out of time (or a swipe away) calls [onDismiss]. A new change replaces the old message.
  */
 @Composable
@@ -40,8 +42,7 @@ fun TrackingChangeSnackbar(
 ) {
     LaunchedEffect(change) {
         val shown = change ?: return@LaunchedEffect
-        val where = if (shown.list == TrackingList.FAVOURITES) "Favourites" else "Watch later"
-        val message = if (shown.added) "Added ${shown.title.name} to $where" else "Removed ${shown.title.name} from $where"
+        val message = trackingMessage(shown)
         val autoDismiss = launch {
             delay(Motion.SNACKBAR_MS)
             host.currentSnackbarData?.dismiss()
@@ -49,5 +50,23 @@ fun TrackingChangeSnackbar(
         val result = host.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
         autoDismiss.cancel()
         if (result == SnackbarResult.ActionPerformed) onUndo() else onDismiss()
+    }
+}
+
+/** The snackbar text of a change: "Added X to Liked", "Removed X from Watch later", "Disliked X", "Removed dislike from X". */
+fun trackingMessage(change: TrackingChange): String {
+    val name = change.title.name
+    if (change.disliked) return if (change.added) "Disliked $name" else "Removed dislike from $name"
+    val where = if (change.list == TrackingList.FAVOURITES) "Liked" else "Watch later"
+    return if (change.added) "Added $name to $where" else "Removed $name from $where"
+}
+
+/** Snackbar text of a like / dislike change made on Home: "Added X to Liked", "Removed X from Liked", "Disliked X", "Removed dislike from X". */
+fun tasteMessage(change: TasteChange): String {
+    val name = change.title.name
+    return when (change.now) {
+        Taste.LIKED -> "Added $name to Liked"
+        Taste.DISLIKED -> "Disliked $name"
+        null -> if (change.previous?.taste == Taste.DISLIKED) "Removed dislike from $name" else "Removed $name from Liked"
     }
 }

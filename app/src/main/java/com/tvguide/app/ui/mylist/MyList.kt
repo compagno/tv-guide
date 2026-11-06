@@ -21,7 +21,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -45,7 +45,8 @@ import com.tvguide.app.data.local.UserPreferencesStore
 import com.tvguide.app.domain.episodes.EpisodeInfoFormatter
 import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.domain.favourites.FavouriteItem
-import com.tvguide.app.domain.favourites.FavouritesRepository
+import com.tvguide.app.domain.taste.Taste
+import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.favourites.MyListSorter
 import com.tvguide.app.domain.model.EpisodeInfo
 import com.tvguide.app.domain.model.Title
@@ -95,7 +96,7 @@ data class MyListUiState(
     val kind: TitleKind = TitleKind.TV,
     val mode: TrackingList = TrackingList.FAVOURITES,
     val entries: List<MyListEntry> = emptyList(),
-    val favouritesCount: Int = 0,
+    val likedCount: Int = 0,
     val watchLaterCount: Int = 0,
     val otherSectionCount: Int = 0,
     val lastChange: TrackingChange? = null,
@@ -115,14 +116,14 @@ data class MyListActions(
 )
 
 /**
- * State holder of My List: Favourites | Watch later, per section, sorted by `MyListSorter`, filters never apply.
+ * State holder of My List: Liked | Watch later, per section, sorted by `MyListSorter`, filters never apply.
  * The chosen list and section are stored in the preferences (DataStore).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MyListViewModel @Inject constructor(
     private val preferences: UserPreferencesStore,
-    private val favourites: FavouritesRepository,
+    private val taste: TasteRepository,
     private val watchLater: WatchLaterRepository,
     private val episodeInfo: EpisodeInfoProvider,
     private val clock: Clock,
@@ -145,7 +146,7 @@ class MyListViewModel @Inject constructor(
     private var pendingUndo: (suspend () -> Unit)? = null
 
     private val saved = combine(
-        favourites.observe(TitleKind.TV), favourites.observe(TitleKind.MOVIE),
+        taste.observe(TitleKind.TV, Taste.LIKED), taste.observe(TitleKind.MOVIE, Taste.LIKED),
         watchLater.observe(TitleKind.TV), watchLater.observe(TitleKind.MOVIE),
     ) { favShows, favMovies, laterShows, laterMovies -> Saved(favShows, favMovies, laterShows, laterMovies) }
 
@@ -170,7 +171,7 @@ class MyListViewModel @Inject constructor(
             kind = kind,
             mode = mode,
             entries = items.map { MyListEntry(it, alsoInOtherList = it.title.id in otherIds) },
-            favouritesCount = saved.of(TrackingList.FAVOURITES, kind).size,
+            likedCount = saved.of(TrackingList.FAVOURITES, kind).size,
             watchLaterCount = saved.of(TrackingList.WATCH_LATER, kind).size,
             otherSectionCount = saved.of(mode, if (kind == TitleKind.TV) TitleKind.MOVIE else TitleKind.TV).size,
             lastChange = change,
@@ -184,7 +185,7 @@ class MyListViewModel @Inject constructor(
 
     // ---- user actions ------------------------------------------------------------------------------
 
-    /** Switches between Favourites and Watch later; the choice is remembered. */
+    /** Switches between Liked and Watch later; the choice is remembered. */
     fun selectMode(mode: TrackingList) {
         viewModelScope.launch { preferences.setMyListMode(mode) }
     }
@@ -194,14 +195,14 @@ class MyListViewModel @Inject constructor(
         viewModelScope.launch { preferences.setKind(kind) }
     }
 
-    /** Removes [title] from the list on screen (heart or bookmark on the card). */
+    /** Removes [title] from the list on screen (thumbs up or bookmark on the card). */
     fun remove(title: Title) {
         viewModelScope.launch {
             val mode = preferences.preferences.first().myListMode
             if (mode == TrackingList.FAVOURITES) {
-                val result = favourites.toggle(title)
-                pendingUndo = { favourites.undo(result) }
-                lastChange.value = TrackingChange(mode, result.title, result.added)
+                val result = taste.toggleLike(title)
+                pendingUndo = { taste.undo(result) }
+                lastChange.value = TrackingChange(mode, result.title, added = result.now == Taste.LIKED)
             } else {
                 val result = watchLater.toggle(title)
                 pendingUndo = { watchLater.undo(result) }
@@ -227,7 +228,7 @@ class MyListViewModel @Inject constructor(
 
 // ---- screen -------------------------------------------------------------------------------------------------
 
-private fun TrackingList.label() = if (this == TrackingList.FAVOURITES) "Favourites" else "Watch later"
+private fun TrackingList.label() = if (this == TrackingList.FAVOURITES) "Liked" else "Watch later"
 
 private fun TitleKind.sectionName() = if (this == TitleKind.TV) "TV Shows" else "Movies"
 
@@ -268,7 +269,7 @@ fun MyListContent(state: MyListUiState, actions: MyListActions, modifier: Modifi
 private fun ScreenHeader(state: MyListUiState, actions: MyListActions) {
     val layout = LocalLayoutSpec.current
     Column(Modifier.padding(horizontal = layout.gutter).padding(top = Spacing.Md), verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
-        Text("My List", style = MaterialTheme.typography.titleLarge)
+        Text("Liked", style = MaterialTheme.typography.titleLarge)
         Text(
             "${state.entries.size} in ${state.mode.label()} · ${state.kind.sectionName()}",
             style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted,
@@ -292,13 +293,13 @@ private fun ScreenHeader(state: MyListUiState, actions: MyListActions) {
 
 private val SIDE_BY_SIDE_FROM = 480.dp
 
-/** Favourites | Watch later with the number of titles of each in the selected section. */
+/** Liked | Watch later with the number of titles of each in the selected section. */
 @Composable
 private fun ListToggle(state: MyListUiState, onSelect: (TrackingList) -> Unit) {
     Row(Modifier.clip(PillShape).background(AppColors.SurfaceVariant).padding(3.dp)) {
         TrackingList.entries.forEach { list ->
             val selected = list == state.mode
-            val count = if (list == TrackingList.FAVOURITES) state.favouritesCount else state.watchLaterCount
+            val count = if (list == TrackingList.FAVOURITES) state.likedCount else state.watchLaterCount
             Row(
                 Modifier
                     .clip(PillShape)
@@ -330,8 +331,8 @@ private fun EmptyState(state: MyListUiState, actions: MyListActions) {
         buttonLabel = "Show ${otherKind.words()}"
         onButton = { actions.onSelectKind(otherKind) }
     } else if (state.mode == TrackingList.FAVOURITES) {
-        heading = "No favourites yet"
-        text = "Tap the heart on any show or movie to follow it. Favourites get new-episode alerts."
+        heading = "Nothing liked yet"
+        text = "Tap the thumbs up on any show or movie to follow it. Liked shows get new-episode alerts."
         buttonLabel = "Find something to watch"
         onButton = actions.onBack
     } else {
@@ -346,9 +347,9 @@ private fun EmptyState(state: MyListUiState, actions: MyListActions) {
         verticalArrangement = Arrangement.spacedBy(Spacing.Sm, Alignment.CenterVertically),
     ) {
         Icon(
-            if (state.mode == TrackingList.FAVOURITES) Icons.Filled.Favorite else BookmarkFilled,
+            if (state.mode == TrackingList.FAVOURITES) Icons.Filled.ThumbUp else BookmarkFilled,
             contentDescription = null,
-            tint = if (state.mode == TrackingList.FAVOURITES) AppColors.Favourite else AppColors.Accent,
+            tint = if (state.mode == TrackingList.FAVOURITES) AppColors.Liked else AppColors.Accent,
             modifier = Modifier.size(40.dp),
         )
         Text(heading, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -386,13 +387,13 @@ private fun MyListCard(entry: MyListEntry, mode: TrackingList, actions: MyListAc
                 EpisodeInfoFormatter.lines(entry.item.episodeInfo).forEach { EpisodeLineRow(it) }
                 if (entry.alsoInOtherList) {
                     Text(
-                        if (isFavourites) "Also in Watch later" else "Also a Favourite",
+                        if (isFavourites) "Also in Watch later" else "Also Liked",
                         style = MaterialTheme.typography.labelMedium, color = AppColors.AccentSecondary,
                     )
                 }
             }
         }
-        // Heart on Favourites, accent bookmark on Watch later: both remove the title from the list on screen.
+        // Thumbs up on Liked, accent bookmark on Watch later: both remove the title from the list on screen.
         val removeDescription = "Remove ${title.name} from ${mode.label()}"
         Box(
             Modifier
@@ -404,9 +405,9 @@ private fun MyListCard(entry: MyListEntry, mode: TrackingList, actions: MyListAc
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                if (isFavourites) Icons.Filled.Favorite else BookmarkFilled,
+                if (isFavourites) Icons.Filled.ThumbUp else BookmarkFilled,
                 contentDescription = null,
-                tint = if (isFavourites) AppColors.Favourite else AppColors.Accent,
+                tint = if (isFavourites) AppColors.Liked else AppColors.Accent,
                 modifier = Modifier.size(22.dp),
             )
         }

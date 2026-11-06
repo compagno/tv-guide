@@ -41,7 +41,7 @@ abstract class AppShellTestBase {
     fun `Home and My List navigation is shown on Home`() {
         show(NavigationStack())
         compose.onAllNodesWithText("Home").onFirst().assertExists()
-        compose.onAllNodesWithText("My List").onFirst().assertExists()
+        compose.onAllNodesWithText("Liked").onFirst().assertExists()
         compose.onAllNodesWithText("showing Home").onFirst().assertExists()
     }
 
@@ -50,13 +50,13 @@ abstract class AppShellTestBase {
         show(NavigationStack().open(detail))
         compose.onAllNodesWithText("showing Detail").onFirst().assertExists()
         compose.onAllNodesWithText("Home").assertCountEquals(0)
-        compose.onAllNodesWithText("My List").assertCountEquals(0)
+        compose.onAllNodesWithText("Liked").assertCountEquals(0)
     }
 
     @Test
     fun `detail opened from My List also hides the navigation`() {
         show(NavigationStack().selectTopLevel(AppDestination.MyList).open(detail))
-        compose.onAllNodesWithText("My List").assertCountEquals(0)
+        compose.onAllNodesWithText("Liked").assertCountEquals(0)
     }
 
     @Test
@@ -81,7 +81,7 @@ abstract class AppShellTestBase {
         val changes = mutableListOf<NavigationStack>()
         show(NavigationStack()) { changes += it }
 
-        compose.onAllNodesWithText("My List").onFirst().performClick()
+        compose.onAllNodesWithText("Liked").onFirst().performClick()
 
         assertEquals(AppDestination.MyList, changes.single().current)
     }

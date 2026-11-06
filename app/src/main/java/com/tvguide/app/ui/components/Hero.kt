@@ -25,8 +25,8 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -75,7 +75,7 @@ import kotlin.math.abs
 
 /**
  * Auto-advancing hero banner: blurred poster as backdrop, sharp poster beside the text,
- * kicker, title, meta line, a Favourite button and page dots.
+ * kicker, title, meta line, Like and Dislike buttons and page dots.
  * Slides cross-fade (600ms) and the backdrop slowly zooms out; auto-advance (every 5s) and the
  * zoom are skipped when the user turned animations off.
  */
@@ -83,10 +83,13 @@ import kotlin.math.abs
 @Composable
 fun HeroBanner(
     items: List<HeroItem>,
-    isFavourite: (String) -> Boolean,
-    onToggleFavourite: (HeroItem) -> Unit,
+    isLiked: (String) -> Boolean,
+    onToggleLike: (HeroItem) -> Unit,
     onClick: (HeroItem) -> Unit,
     modifier: Modifier = Modifier,
+    /** Disliked slides only appear when "Show disliked" is on; they say so and offer to remove the dislike. */
+    isDisliked: (String) -> Boolean = { false },
+    onToggleDislike: (HeroItem) -> Unit = {},
     /** True when animations are off: no auto-advance. A parameter so tests can set it. */
     reducedMotion: Boolean = rememberReducedMotion(),
 ) {
@@ -125,11 +128,13 @@ fun HeroBanner(
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 HeroSlide(
                     item = items[page],
-                    isFavourite = isFavourite(items[page].title.id),
+                    isLiked = isLiked(items[page].title.id),
+                    isDisliked = isDisliked(items[page].title.id),
                     heroWidth = heroWidth,
                     active = pagerState.currentPage == page,
                     reducedMotion = reducedMotion,
-                    onToggleFavourite = { onToggleFavourite(items[page]) },
+                    onToggleLike = { onToggleLike(items[page]) },
+                    onToggleDislike = { onToggleDislike(items[page]) },
                     onClick = { onClick(items[page]) },
                     modifier = Modifier.crossFade(pagerState, page),
                 )
@@ -175,11 +180,13 @@ private fun Modifier.crossFade(pagerState: PagerState, page: Int): Modifier = gr
 @Composable
 private fun HeroSlide(
     item: HeroItem,
-    isFavourite: Boolean,
+    isLiked: Boolean,
+    isDisliked: Boolean,
     heroWidth: Dp,
     active: Boolean,
     reducedMotion: Boolean,
-    onToggleFavourite: () -> Unit,
+    onToggleLike: () -> Unit,
+    onToggleDislike: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -259,27 +266,43 @@ private fun HeroSlide(
                 title.year?.let { Text(it.toString(), style = MaterialTheme.typography.bodySmall, color = AppColors.OnHeroMuted) }
                 title.rating?.let { Text("★ $it", style = MaterialTheme.typography.bodySmall, color = AppColors.OnHeroMuted) }
             }
-            Row(
-                Modifier
-                    .height(Sizes.HeroButtonHeight)
-                    .clip(PillShape)
-                    .background(if (isFavourite) AppColors.Favourite else AppColors.GlassFillStrong)
-                    .clickable(role = Role.Button, onClick = onToggleFavourite)
-                    .padding(horizontal = Spacing.Lg),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    if (isFavourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Sm), verticalAlignment = Alignment.CenterVertically) {
+                HeroPill(
+                    label = when {
+                        isLiked -> "Liked"
+                        isDisliked -> "Move to Liked"
+                        else -> "Like"
+                    },
+                    active = isLiked, activeColor = AppColors.Liked, facesDown = false, onClick = onToggleLike,
                 )
-                Text(
-                    if (isFavourite) "In Favourites" else "Favourite",
-                    style = MaterialTheme.typography.labelLarge,
+                HeroPill(
+                    label = if (isDisliked) "Disliked" else "Dislike",
+                    active = isDisliked, activeColor = AppColors.Disliked, facesDown = true, onClick = onToggleDislike,
                 )
             }
         }
+    }
+}
+
+/** A pill button of the hero: thumb icon plus text. The core icon set has no Thumb down, so it is drawn upside down. */
+@Composable
+private fun HeroPill(label: String, active: Boolean, activeColor: Color, facesDown: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .height(Sizes.HeroButtonHeight)
+            .clip(PillShape)
+            .background(if (active) activeColor else AppColors.GlassFillStrong)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.Lg),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            if (active) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp).graphicsLayer { scaleY = if (facesDown) -1f else 1f },
+        )
+        Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -293,7 +316,7 @@ private fun releaseDay(title: Title): String? = try {
 }
 
 /**
- * "New episode S3 E4 - HBO" for a show with a new episode (favourite or Watch later: they look the same),
+ * "New episode S3 E4 - HBO" for a show with a new episode (liked or Watch later: they look the same),
  * "New release - 3 Nov" for a new movie, otherwise "Trending on HBO".
  */
 private fun kicker(item: HeroItem): String {

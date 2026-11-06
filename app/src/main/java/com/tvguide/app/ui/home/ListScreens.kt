@@ -35,7 +35,6 @@ import com.tvguide.app.domain.episodes.EpisodeLine
 import com.tvguide.app.domain.episodes.EpisodeLineKind
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.ui.components.EmptyMessage
-import com.tvguide.app.ui.components.FavouriteHeart
 import com.tvguide.app.ui.components.PosterCard
 import com.tvguide.app.ui.components.PosterImage
 import com.tvguide.app.ui.theme.AppColors
@@ -80,7 +79,7 @@ fun SeeAllScreen(
         )
         else -> Triple("Top $word", state.top, emptyMap())
     }
-    val favouriteIds = state.favourites.map { it.title.id }.toSet()
+    val likedIds = state.liked.map { it.title.id }.toSet()
     val filters = state.filters.forKind(state.kind)
     val filterNames = filters.services.map { it.displayName } + filters.genres
 
@@ -104,9 +103,10 @@ fun SeeAllScreen(
             ) {
                 items(titles, key = { it.id }) { item ->
                     PosterCard(
-                        item, item.id in favouriteIds, null, captions[item.id] ?: item.caption(), item.id in captions,
+                        item, item.id in likedIds, item.id in state.dislikedIds, null, captions[item.id] ?: item.caption(), item.id in captions,
                         onClick = { actions.onTitleClick(item) },
-                        onToggleFavourite = { actions.onToggleFavourite(item) },
+                        onToggleLike = { actions.onToggleLike(item) },
+                        onToggleDislike = { actions.onToggleDislike(item) },
                     )
                 }
             }

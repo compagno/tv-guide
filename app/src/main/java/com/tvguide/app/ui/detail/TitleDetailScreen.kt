@@ -22,7 +22,7 @@ import com.tvguide.app.ui.components.TrackingChangeSnackbar
 
 /**
  * The detail screen with its ViewModel. [openId] makes every opening of a title a fresh screen state
- * (see `AppDestination.Detail`). Favourite / Watch later messages use the app's shared [snackbarHost].
+ * (see `AppDestination.Detail`). Like / Dislike / Watch later messages use the app's shared [snackbarHost].
  */
 @Composable
 fun TitleDetailScreen(
@@ -47,7 +47,8 @@ fun TitleDetailScreen(
             onRetry = viewModel::retry,
             onLoadWithMobileData = viewModel::loadWithMobileData,
             onToggleOverview = viewModel::toggleOverview,
-            onToggleFavourite = viewModel::toggleFavourite,
+            onToggleLike = viewModel::toggleLike,
+            onToggleDislike = viewModel::toggleDislike,
             onToggleWatchLater = viewModel::toggleWatchLater,
             onOpenTitle = onOpenTitle,
             onOpenTrailer = { url ->
