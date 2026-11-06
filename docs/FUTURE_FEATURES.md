@@ -59,6 +59,13 @@ Favourites becomes **Liked**, and a new **Disliked** is added.
 - **Search (owner answer):** search always ignores the dislike marking. Disliked titles always show in search results, whatever the "Show disliked" filter says (they are still marked as disliked).
 - No open points left. Still not approved for building.
 
+### 10. Fix the cut-off "Because you liked ..." text
+The "Because you liked ..." text is cut off on small screens because there is not enough space.
+- Make the text shorter, or show it differently.
+- Owner's suggestion: give each liked title its own row, titled for example "Because you liked South Park", and fill that row with the titles related to it.
+- Open points: how many liked titles get a row, what happens to titles related to several liked titles, and the Suggested list rules (disliked titles stay hidden). Ask the owner when it starts.
+- Use the designer? Not yet answered (ask when it starts). Not approved for building.
+
 ## Owner decisions on the brainstormer's questions
 These shape the ideas above. The features are still **not approved for building**.
 1. My List: recently released movies count as "new" (within 30 days) and go in the top group.
