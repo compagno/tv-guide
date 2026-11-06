@@ -4,12 +4,13 @@ Ideas the owner may want later. **Nothing here is approved.** A feature is only 
 
 ## Owner's ideas
 
-### 1. Export and import favourites
-Share favourites with someone else who has the same app.
-- **Export**: one button creates an export file and opens the phone's share sheet (for example to send it over Telegram).
-- **Import**: first ask whether to replace the entire favourites list with the import.
-  - If **replace**: the favourites list becomes the imported list.
-  - If **not replace**: the app finds the titles not yet favourited (new additions) and shows them as a list. Everything is ticked by default and the user can easily untick any they do not want, then confirm.
+### 1. Export and import lists
+Share lists with someone else who has the same app. It covers **Favourites** and **Watch later** (idea 6), and must also cover **Not interested** if that extra idea is ever built. The file format must be easy to extend with new lists.
+- **Export**: one button creates an export file and opens the phone's share sheet (for example to send it over Telegram). The file holds every list.
+- **Import**: the user picks what to import, without having to untick titles one by one.
+  - First, choose which lists to import (for example Favourites yes, Watch later no). A list can be switched off as a whole with one tap.
+  - For each chosen list, choose **replace** (the list becomes the imported list) or **merge** (only titles not yet in that list are added).
+  - For a merge, the new titles are shown as a list. Everything is ticked by default, with "Select all / none" per list so a whole list can be dropped in one tap, and single titles can still be unticked. Then confirm.
 
 ### 2. Title detail screen
 Tapping a show or movie opens a screen with more detail about that individual title.
@@ -32,6 +33,9 @@ At the bottom of the detail view of a single title, show a row of similar titles
 - The detail screen gets a "Watch later" action next to the Favourite action.
 - My List gets a toggle to switch between **Favourites** and **Watch later**. The toggle looks and behaves like the existing TV shows / Movies toggle.
 - Needs idea 2 (the detail screen). Note: this changes the earlier rule "only one tracking state: Favourites", so the project memory in `CLAUDE.md` must be updated when it is built.
+
+### 7. Home screen widget for new and upcoming episodes
+A home screen widget that shows only **favourited** titles with a **new episode** or an **upcoming episode**. Nothing else. (Replaces extra idea 6 below.)
 
 ## Owner decisions on the brainstormer's questions
 These shape the ideas above. The features are still **not approved for building**.
@@ -88,6 +92,6 @@ All suggestions. Nothing is approved. Code-specific points (for example the Room
 3. Episode-level "watched up to" with "3 new episodes to catch up" (M).
 4. "This week" view of the next 7 days of favourite episodes (M).
 5. Group several new-episode notifications into one, tapping opens the detail screen (S, needs idea 2).
-6. Home screen widget with upcoming episodes of favourites (M).
+6. (Moved to owner's idea 7: home screen widget.)
 7. Android Auto Backup for favourites so a new phone restores them (S).
 8. Share a single title (name + IMDb link) from the detail screen (S).
