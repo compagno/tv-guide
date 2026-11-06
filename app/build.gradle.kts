@@ -10,11 +10,6 @@ plugins {
 // The one place to change the app version. It is used for versionName and in the APK file name.
 val appVersionName = "1.0"
 
-// APK file name: tvguide-<version>-<buildType>.apk, e.g. tvguide-1.0-debug.apk
-base {
-    archivesName.set("tvguide-$appVersionName")
-}
-
 android {
     namespace = "com.tvguide.app"
     compileSdk = 36
@@ -54,6 +49,17 @@ android {
     }
 }
 
+// Owner rule: the APK is named Tv-guide-V<version>.apk (e.g. Tv-guide-V1.0.apk) with no build type suffix.
+// AGP always appends "-debug"/"-release" by default, so the output file name is set explicitly here.
+val apkFileName = "Tv-guide-V$appVersionName.apk"
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            (output as com.android.build.api.variant.impl.VariantOutputImpl).outputFileName.set(apkFileName)
+        }
+    }
+}
+
 ksp {
     // Room writes its database schema here so changes are visible in code review.
     arg("room.schemaLocation", "$projectDir/schemas")
@@ -61,7 +67,7 @@ ksp {
 
 // release/ is only a convenience copy of the debug APK (git-ignored); the real output stays in app/build/outputs.
 val copyDebugApk = tasks.register<Copy>("copyDebugApk") {
-    from(layout.buildDirectory.dir("outputs/apk/debug")) { include("tvguide-$appVersionName-debug.apk") }
+    from(layout.buildDirectory.dir("outputs/apk/debug")) { include(apkFileName) }
     into(rootProject.layout.projectDirectory.dir("release"))
 }
 tasks.matching { it.name == "assembleDebug" }.configureEach { finalizedBy(copyDebugApk) }
