@@ -72,5 +72,5 @@ With no liked titles, both the Liked row and the Suggested row would be empty (S
   - Permanent hint row: **no**.
   - One-time dismissible hint "Like a title to get suggestions" (under the hero or above Top; never returns once dismissed or after a like): **yes**.
   - After the first like, Liked slides and fades in (about 300 ms), Suggested about 80 ms later, rows below shift down smoothly, no animation at app start: **yes**.
-  - Also hide Suggested when it has no results even though there are likes: **no** (not adopted).
+  - Likes exist but Suggested has no results: **keep the Suggested row and show it empty** (not hidden). Only the no-likes case hides both rows.
 - Use the designer? Yes, for the mockup of the hint and the animation. Not approved for building.
