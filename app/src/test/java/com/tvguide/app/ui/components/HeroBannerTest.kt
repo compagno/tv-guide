@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -121,6 +122,22 @@ abstract class HeroBannerTestBase {
         compose.onAllNodesWithContentDescription("Watch later", substring = true, ignoreCase = true).assertCountEquals(0)
     }
 
+    @Test
+    fun `the favourite button of a slide toggles that title`() {
+        val toggled = mutableListOf<HeroItem>()
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TvGuideTheme {
+                HeroBanner(items = listOf(episode), isFavourite = { false }, onToggleFavourite = { toggled += it }, onClick = {})
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.onNodeWithText("Favourite").performClick()
+
+        assertEquals(listOf(episode), toggled)
+    }
+
     // ---- auto-advance ----
 
     @Test
@@ -131,7 +148,7 @@ abstract class HeroBannerTestBase {
         compose.mainClock.advanceTimeBy(5_500)
         assertSlide(2, 3)
 
-        compose.mainClock.advanceTimeBy(5_000)
+        compose.mainClock.advanceTimeBy(6_000) // 5 seconds plus the 0.6 second slide change
         assertSlide(3, 3)
     }
 
@@ -162,7 +179,7 @@ abstract class HeroBannerTestBase {
         compose.mainClock.advanceTimeBy(8_000) // about 9 seconds after the swipe: still paused
         assertSlide(2, 3)
 
-        compose.mainClock.advanceTimeBy(10_000) // pause over and one interval passed
+        compose.mainClock.advanceTimeBy(2_500) // 11.5 seconds after the swipe: the pause is over, one slide change happened
         assertSlide(3, 3)
     }
 }

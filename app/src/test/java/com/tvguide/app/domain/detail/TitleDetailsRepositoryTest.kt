@@ -122,6 +122,38 @@ class TitleDetailsRepositoryTest {
         assertEquals(1, remote.requested.size)
     }
 
+    private class BrokenStore(var failLoad: Boolean = false, var failSave: Boolean = false) : TitleDetailsStore {
+        val saved = mutableMapOf<String, SavedTitleDetails>()
+        override suspend fun load(id: String): SavedTitleDetails? {
+            if (failLoad) throw IllegalStateException("database unreadable")
+            return saved[id]
+        }
+
+        override suspend fun save(saved: SavedTitleDetails) {
+            if (failSave) throw IllegalStateException("disk full")
+            this.saved[saved.details.title.id] = saved
+        }
+    }
+
+    @Test
+    fun `an unreadable saved copy counts as not saved and the fresh details still load`() = runTest {
+        val repo = TitleDetailsRepository(remote, BrokenStore(failLoad = true), network, MutableClock(now))
+        assertEquals(listOf(DetailsState.Loading(null), DetailsState.Loaded(freshDetails)), repo.load(ref).toList())
+    }
+
+    @Test
+    fun `an unreadable saved copy off Wi-Fi asks about mobile data instead of crashing`() = runTest {
+        network.onWifi = false
+        val repo = TitleDetailsRepository(remote, BrokenStore(failLoad = true), network, MutableClock(now))
+        assertEquals(listOf(DetailsState.NeedsMobileData), repo.load(ref).toList())
+    }
+
+    @Test
+    fun `when saving fails the fresh details are still shown`() = runTest {
+        val repo = TitleDetailsRepository(remote, BrokenStore(failSave = true), network, MutableClock(now))
+        assertEquals(listOf(DetailsState.Loading(null), DetailsState.Loaded(freshDetails)), repo.load(ref).toList())
+    }
+
     @Test
     fun `a saved copy of one title is never shown for another`() = runTest {
         saveOldCopy()

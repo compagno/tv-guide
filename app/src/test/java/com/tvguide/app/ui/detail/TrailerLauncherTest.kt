@@ -35,6 +35,20 @@ class TrailerLauncherTest {
     }
 
     @Test
+    fun `openOrReport tells the caller when nothing could open the link`() {
+        var reported = 0
+        TrailerLauncher { throw ActivityNotFoundException("no app") }.openOrReport(url) { reported++ }
+        assertEquals(1, reported)
+    }
+
+    @Test
+    fun `openOrReport stays quiet when the link opened`() {
+        var reported = 0
+        TrailerLauncher { }.openOrReport(url) { reported++ }
+        assertEquals(0, reported)
+    }
+
+    @Test
     fun `other errors are not hidden`() {
         val result = runCatching { TrailerLauncher { throw IllegalStateException("bug") }.open(url) }
         assertTrue(result.exceptionOrNull() is IllegalStateException)

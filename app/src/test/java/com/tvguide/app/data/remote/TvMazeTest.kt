@@ -153,8 +153,8 @@ class TvMazeParserTest {
         ]"""
         assertEquals(
             listOf(
-                Episode(1, 1, LocalDate.of(2011, 4, 17)),
-                Episode(1, 2, LocalDate.of(2011, 4, 24)),
+                Episode(1, 1, LocalDate.of(2011, 4, 17), "Pilot"),
+                Episode(1, 2, LocalDate.of(2011, 4, 24), "Next"),
             ),
             TvMazeParser.parseEpisodes(json),
         )
@@ -229,12 +229,12 @@ class TvMazeEpisodeSourceTest {
     }
 
     @Test
-    fun `the show id is looked up once per title`() = runTest {
+    fun `the source asks the lookup every time because remembering lives in TvMazeRemote`() = runTest {
         val lookup = FakeLookup(mapOf("tt1" to 5L))
         val source = TvMazeEpisodeSource(FakeTvMazeApi(), lookup)
         source.episodes(title("tt1"))
         source.episodes(title("tt1"))
-        assertEquals(1, lookup.calls)
+        assertEquals(2, lookup.calls)
     }
 
     @Test

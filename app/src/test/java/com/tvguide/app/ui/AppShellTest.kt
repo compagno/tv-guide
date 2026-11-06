@@ -1,6 +1,11 @@
 package com.tvguide.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -55,6 +60,23 @@ abstract class AppShellTestBase {
     }
 
     @Test
+    fun `the system Back button goes one screen back`() {
+        val changes = mutableListOf<NavigationStack>()
+        var backDispatcher: androidx.activity.OnBackPressedDispatcher? = null
+        compose.setContent {
+            backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            TvGuideTheme {
+                AppShell(NavigationStack().open(detail), { changes += it }) { Text("content") }
+            }
+        }
+
+        compose.runOnUiThread { backDispatcher!!.onBackPressed() }
+        compose.waitForIdle()
+
+        assertEquals(AppDestination.Home, changes.single().current)
+    }
+
+    @Test
     fun `tapping My List reports the new stack`() {
         val changes = mutableListOf<NavigationStack>()
         show(NavigationStack()) { changes += it }
@@ -62,6 +84,52 @@ abstract class AppShellTestBase {
         compose.onAllNodesWithText("My List").onFirst().performClick()
 
         assertEquals(AppDestination.MyList, changes.single().current)
+    }
+
+    /** A counter that lives in `rememberSaveable`, like a scroll position, so we can see whether a screen kept its state. */
+    @androidx.compose.runtime.Composable
+    private fun Counter(label: String) {
+        var count by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+        Text("$label $count", modifier = androidx.compose.ui.Modifier.clickable { count++ })
+    }
+
+    @Test
+    fun `a screen keeps its state while another screen is on top`() {
+        var stack by mutableStateOf(NavigationStack())
+        compose.setContent {
+            TvGuideTheme {
+                AppShell(stack, { stack = it }) { destination ->
+                    if (destination is AppDestination.Detail) Counter("detail") else Counter("home")
+                }
+            }
+        }
+        compose.onNodeWithText("home 0").performClick()
+        compose.runOnIdle { stack = stack.open(detail) }
+        compose.onNodeWithText("detail 0").assertExists()
+        compose.runOnIdle { stack = stack.back()!! }
+
+        compose.onNodeWithText("home 1").assertExists()
+    }
+
+    @Test
+    fun `a screen that was closed starts fresh when opened again`() {
+        var stack by mutableStateOf(NavigationStack())
+        compose.setContent {
+            TvGuideTheme {
+                AppShell(stack, { stack = it }) { destination ->
+                    if (destination is AppDestination.Detail) Counter("detail") else Counter("home")
+                }
+            }
+        }
+        compose.runOnIdle { stack = stack.open(detail) }
+        compose.onNodeWithText("detail 0").performClick()
+        compose.onNodeWithText("detail 1").assertExists()
+        compose.runOnIdle { stack = stack.back()!! }
+        compose.waitForIdle()
+
+        compose.runOnIdle { stack = stack.open(detail) }
+
+        compose.onNodeWithText("detail 0").assertExists()
     }
 }
 

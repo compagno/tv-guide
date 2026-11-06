@@ -56,7 +56,7 @@ interface NetworkStatus {
 
 /** Live version of [NetworkStatus]: emits the current value first, then every change (true = on Wi-Fi). */
 interface WifiMonitor {
-    val isOnWifi: kotlinx.coroutines.flow.Flow<Boolean>
+    val wifiChanges: kotlinx.coroutines.flow.Flow<Boolean>
 }
 
 /** What the Home screen asks for. [ScanTitles] is the real implementation. */

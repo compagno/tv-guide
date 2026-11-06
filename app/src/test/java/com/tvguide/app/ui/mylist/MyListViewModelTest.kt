@@ -8,7 +8,9 @@ import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
+import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.testutil.FakeEpisodeSource
+import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeUserPreferencesStore
 import com.tvguide.app.testutil.InMemoryFavouritesStore
 import com.tvguide.app.testutil.InMemoryWatchLaterStore
@@ -39,6 +41,7 @@ class MyListViewModelTest {
     val mainRule = MainDispatcherRule()
 
     private val clock = MutableClock(Instant.parse("2026-11-05T10:00:00Z"))
+    private val network = FakeNetwork()
     private val favourites = FavouritesRepository(InMemoryFavouritesStore(), clock)
     private val watchLater = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
 
@@ -65,7 +68,7 @@ class MyListViewModelTest {
         preferences: FakeUserPreferencesStore = FakeUserPreferencesStore(),
         episodeSource: FakeEpisodeSource = FakeEpisodeSource(episodes),
     ): MyListViewModel {
-        val viewModel = MyListViewModel(preferences, favourites, watchLater, episodeSource, clock)
+        val viewModel = MyListViewModel(preferences, favourites, watchLater, EpisodeInfoProvider(episodeSource, network, clock), clock)
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -224,6 +227,18 @@ class MyListViewModelTest {
 
         // Zed would be a NEW episode (first) if its lookup had worked; it stays listed, just without episode info.
         assertEquals(listOf("Fresh show", "Old show", "Zed"), viewModel.names())
+    }
+
+    @Test
+    fun `off Wi-Fi no episode request is made and the list still shows`() = runTest {
+        network.onWifi = false
+        add(oldShow, freshShow, to = TrackingList.FAVOURITES)
+        val source = FakeEpisodeSource(episodes)
+
+        val viewModel = start(episodeSource = source)
+
+        assertTrue(source.asked.isEmpty())
+        assertEquals(setOf("Old show", "Fresh show"), viewModel.names().toSet())
     }
 
     @Test

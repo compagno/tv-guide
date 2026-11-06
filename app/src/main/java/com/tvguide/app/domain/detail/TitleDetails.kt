@@ -4,7 +4,9 @@ import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.NetworkStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import java.time.Clock
 import java.time.Instant
 
@@ -66,7 +68,7 @@ sealed interface DetailsState {
     data class Failed(val saved: SavedTitleDetails?) : DetailsState
 }
 
-/** Cached first, then refreshed; Wi-Fi only. STUB: written test-first. */
+/** Cached first, then refreshed; Wi-Fi only. */
 class TitleDetailsRepository(
     private val remote: TitleDetailsRemote,
     private val store: TitleDetailsStore,
@@ -79,5 +81,48 @@ class TitleDetailsRepository(
      * - Not on Wi-Fi with a saved copy: only Loaded(saved, offlineSavedAt); no network call.
      * - Not on Wi-Fi without a saved copy: only NeedsMobileData; no network call.
      */
-    fun load(ref: TitleRef, allowMobileData: Boolean = false): Flow<DetailsState> = TODO("Title detail feature")
+    fun load(ref: TitleRef, allowMobileData: Boolean = false): Flow<DetailsState> = flow {
+        val saved = savedCopyOrNull(ref)
+        if (!allowMobileData && !network.isOnWifi()) {
+            emit(if (saved != null) DetailsState.Loaded(saved.details, offlineSavedAt = saved.savedAt) else DetailsState.NeedsMobileData)
+            return@flow
+        }
+        emit(DetailsState.Loading(saved))
+        val fresh = fetchOrNull(ref)
+        if (fresh == null) {
+            emit(DetailsState.Failed(saved))
+        } else {
+            saveQuietly(SavedTitleDetails(fresh, clock.instant()))
+            emit(DetailsState.Loaded(fresh))
+        }
+    }
+
+    /** A damaged or unreadable saved copy is treated as "not saved": the screen then loads fresh details. */
+    private suspend fun savedCopyOrNull(ref: TitleRef): SavedTitleDetails? = try {
+        store.load(ref.id)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (problem: Exception) {
+        null
+    }
+
+    /** Failing to save must not hide details we already have; the next load simply saves again. */
+    private suspend fun saveQuietly(copy: SavedTitleDetails) {
+        try {
+            store.save(copy)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (problem: Exception) {
+            // ignored on purpose: see the comment above
+        }
+    }
+
+    /** A network problem or an unknown title both mean "no fresh details"; the screen then offers Retry. */
+    private suspend fun fetchOrNull(ref: TitleRef): TitleDetails? = try {
+        remote.fetch(ref)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (problem: Exception) {
+        null
+    }
 }

@@ -2,6 +2,7 @@ package com.tvguide.app.data.remote
 
 import com.tvguide.app.data.remote.cinemeta.CinemetaCatalogApi
 import com.tvguide.app.data.remote.tvmaze.TvMazeApi
+import com.tvguide.app.data.remote.tvmaze.TvMazeCastApi
 import com.tvguide.app.data.remote.tvmaze.TvMazeShowIdLookup
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
@@ -18,11 +19,15 @@ import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 
 /** Retrofit description of the TVmaze calls we use. Answers are raw JSON text, parsed by [TvMazeParser]. */
 interface TvMazeService {
     @GET("shows/{id}/episodes")
     suspend fun episodes(@Path("id") showId: Long): String
+
+    @GET("shows/{id}/cast")
+    suspend fun cast(@Path("id") showId: Long): String
 
     @GET("search/shows")
     suspend fun search(@Query("q") query: String): String
@@ -74,7 +79,9 @@ class CinemetaRemote(private val service: CinemetaService) : CinemetaCatalogApi,
  * TVmaze over Retrofit: episodes, search and lookup by IMDb id. The lookup answers null on 404
  * (TVmaze does not know the show).
  */
-class TvMazeRemote(private val service: TvMazeService) : TvMazeApi, TvMazeSearchApi, TvMazeLookupApi, TvMazeShowIdLookup {
+class TvMazeRemote(private val service: TvMazeService) : TvMazeApi, TvMazeSearchApi, TvMazeLookupApi, TvMazeShowIdLookup, TvMazeCastApi {
+    override suspend fun cast(showId: Long): String = service.cast(showId)
+
     override suspend fun episodes(showId: Long): String = service.episodes(showId)
 
     override suspend fun searchShows(query: String): String = service.search(query)
@@ -83,11 +90,26 @@ class TvMazeRemote(private val service: TvMazeService) : TvMazeApi, TvMazeSearch
 
     override suspend fun showIdByImdb(imdbId: String): Long? = lookupJson(imdbId)?.let { TvMazeParser.parseShowId(it) }
 
-    private suspend fun lookupJson(imdbId: String): String? = try {
-        service.lookup(imdbId)
-    } catch (notFound: HttpException) {
-        if (notFound.code() == 404) null else throw notFound
+    /**
+     * `/lookup/shows` answers by IMDb id. The service, the show id and the cast all start from this one answer, and
+     * TVmaze allows few calls per second, so every answer is remembered while the app runs, "not found" (null) too.
+     * A failure (network, server error) is NOT remembered, so the next try asks again.
+     */
+    private suspend fun lookupJson(imdbId: String): String? {
+        lookups[imdbId]?.let { return it.json }
+        val json = try {
+            service.lookup(imdbId)
+        } catch (notFound: HttpException) {
+            if (notFound.code() == 404) null else throw notFound
+        }
+        lookups[imdbId] = RememberedLookup(json)
+        return json
     }
+
+    /** A remembered answer; [json] is null when TVmaze does not know the show (a map cannot hold null values). */
+    private class RememberedLookup(val json: String?)
+
+    private val lookups = ConcurrentHashMap<String, RememberedLookup>()
 }
 
 /** Raw Cinemeta search and meta calls. [meta] is null when Cinemeta answers 404. */

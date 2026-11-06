@@ -120,7 +120,7 @@ class InMemoryScanLog : ScanLog {
     }
 }
 
-/** Network double that can also be watched live: setting [onWifi] notifies [isOnWifi] collectors. */
+/** Network double that can also be watched live: setting [onWifi] notifies [wifiChanges] collectors. */
 class FakeNetwork(onWifi: Boolean = true) : NetworkStatus, WifiMonitor {
     private val state = MutableStateFlow(onWifi)
     var onWifi: Boolean
@@ -130,7 +130,7 @@ class FakeNetwork(onWifi: Boolean = true) : NetworkStatus, WifiMonitor {
         }
 
     override fun isOnWifi(): Boolean = state.value
-    override val isOnWifi: Flow<Boolean> = state
+    override val wifiChanges: Flow<Boolean> = state
 }
 
 class InMemoryFavouritesStore : FavouritesStore {

@@ -12,7 +12,7 @@ import com.tvguide.app.domain.tracking.TrackingList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** What is remembered between app launches: the current section and the filter selection. */
+/** What is remembered between app launches: the current section, the filter selection and the My List choice. */
 data class UserPreferences(
     val kind: TitleKind = TitleKind.TV,
     val filters: Filters = Filters.NONE,
@@ -33,6 +33,7 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
     private val kindKey = stringPreferencesKey("section_kind")
     private val servicesKey = stringSetPreferencesKey("filter_services")
     private val genresKey = stringSetPreferencesKey("filter_genres")
+    private val myListModeKey = stringPreferencesKey("my_list_mode")
 
     override val preferences: Flow<UserPreferences> = dataStore.data.map { stored ->
         UserPreferences(
@@ -41,6 +42,7 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
                 services = stored[servicesKey].orEmpty().mapNotNull { name -> Service.entries.firstOrNull { it.name == name } }.toSet(),
                 genres = stored[genresKey].orEmpty(),
             ),
+            myListMode = TrackingList.entries.firstOrNull { it.name == stored[myListModeKey] } ?: TrackingList.FAVOURITES,
         )
     }
 
@@ -48,7 +50,9 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
         dataStore.edit { it[kindKey] = kind.name }
     }
 
-    override suspend fun setMyListMode(mode: TrackingList): Unit = TODO("Watch later feature")
+    override suspend fun setMyListMode(mode: TrackingList) {
+        dataStore.edit { it[myListModeKey] = mode.name }
+    }
 
     override suspend fun setFilters(filters: Filters) {
         dataStore.edit {

@@ -11,6 +11,9 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
 import com.tvguide.app.domain.detail.AiredEpisodeTile
 import com.tvguide.app.domain.detail.CastMember
 import com.tvguide.app.domain.detail.DetailsState
@@ -85,6 +88,11 @@ abstract class TitleDetailContentTestBase {
 
     private fun show(state: TitleDetailUiState, actions: TitleDetailActions = TitleDetailActions()) {
         compose.setContent { TvGuideTheme { TitleDetailContent(state, actions) } }
+    }
+
+    /** The page scrolls, so a card far down must be scrolled into view before it can be tapped. */
+    private fun scrollBodyTo(text: String) {
+        compose.onNodeWithTag(BODY_TAG).performScrollToNode(hasText(text, substring = true))
     }
 
     private fun assertTextExists(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().assertExists()
@@ -324,6 +332,7 @@ abstract class TitleDetailContentTestBase {
         val opened = mutableListOf<Title>()
         show(stateOf(similar = listOf(other)), TitleDetailActions(onOpenTitle = { opened += it }))
         assertTextExists("Similar shows")
+        scrollBodyTo("Severance")
         compose.onAllNodesWithText("Severance").onFirst().performClick()
         assertEquals(listOf(other), opened)
     }
@@ -347,6 +356,7 @@ abstract class TitleDetailContentTestBase {
         val other = title("tt2", "Severance", genres = listOf("Drama"))
         val toggled = mutableListOf<Title>()
         show(stateOf(similar = listOf(other)), TitleDetailActions(onToggleFavourite = { toggled += it }))
+        scrollBodyTo("Severance")
         compose.onAllNodesWithContentDescription("Add Severance to favourites").onFirst().performClick()
         assertEquals(listOf(other), toggled)
     }

@@ -3,6 +3,9 @@ package com.tvguide.app.domain.watchlater
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.time.Clock
 import java.time.Instant
 
 /** A title on the Watch later list with the moment it was added (used for ordering). */
@@ -18,20 +21,34 @@ interface WatchLaterStore {
     suspend fun delete(id: String)
 }
 
-/** Watch later rules: no duplicates, newest first, undo. Independent of Favourites. STUB: written test-first. */
+/** Watch later rules: no duplicates, newest first, undo. Independent of Favourites (own store, no alerts). */
 class WatchLaterRepository(
     private val store: WatchLaterStore,
-    private val clock: java.time.Clock,
+    private val clock: Clock,
 ) {
     /** Titles of one section, newest first. */
-    fun observe(kind: TitleKind): Flow<List<Title>> = TODO("Watch later feature")
+    fun observe(kind: TitleKind): Flow<List<Title>> = store.observeAll().map { entries ->
+        entries.filter { it.title.kind == kind }.sortedByDescending { it.addedAt }.map { it.title }
+    }
 
-    /** Ids of all titles on the list (both sections). */
-    fun observeIds(): Flow<Set<String>> = TODO("Watch later feature")
+    /** Ids of all titles on the list (both sections), for bookmark state. */
+    fun observeIds(): Flow<Set<String>> = store.observeAll().map { entries -> entries.map { it.title.id }.toSet() }
 
     /** Adds the title if it is not on the list, removes it if it is. */
-    suspend fun toggle(title: Title): WatchLaterChange = TODO("Watch later feature")
+    suspend fun toggle(title: Title): WatchLaterChange {
+        val existing = store.observeAll().first().firstOrNull { it.title.id == title.id }
+        if (existing != null) {
+            store.delete(existing.title.id)
+            return WatchLaterChange(existing.title, added = false, entryAddedAt = existing.addedAt)
+        }
+        val addedAt = clock.instant()
+        store.upsert(WatchLaterEntry(title, addedAt))
+        return WatchLaterChange(title, added = true, entryAddedAt = addedAt)
+    }
 
-    /** Reverses [change]. Safe to call twice. */
-    suspend fun undo(change: WatchLaterChange): Unit = TODO("Watch later feature")
+    /** Reverses [change]. Safe to call twice. A re-added title returns to its old position. */
+    suspend fun undo(change: WatchLaterChange) {
+        if (change.added) store.delete(change.title.id)
+        else store.upsert(WatchLaterEntry(change.title, change.entryAddedAt))
+    }
 }

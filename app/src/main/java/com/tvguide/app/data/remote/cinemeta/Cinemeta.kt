@@ -6,6 +6,7 @@ import com.tvguide.app.data.remote.asObject
 import com.tvguide.app.data.remote.asText
 import com.tvguide.app.data.remote.asTextList
 import com.tvguide.app.data.remote.leadingYear
+import com.tvguide.app.domain.detail.CastMember
 import com.tvguide.app.domain.detail.TitleDetails
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
@@ -43,12 +44,47 @@ object CinemetaParser {
     }
 
     /**
-     * `/meta/<type>/<imdbId>.json` as detail data: the title plus overview ("description") and runtime in minutes
+     * `/meta/<type>/<imdbId>.json` as detail data: the title plus overview ("description"), runtime in minutes
      * ("49 min", "2h 28min"), cast names ("cast" list) and the first YouTube trailer ("trailers" with type "Trailer").
      * Blank or unreadable values become null. Episodes are not part of Cinemeta data.
-     * STUB: written test-first.
      */
-    fun parseDetails(json: String, kind: TitleKind): TitleDetails? = TODO("Title detail feature")
+    fun parseDetails(json: String, kind: TitleKind): TitleDetails? {
+        val meta = LenientJson.parseObject(json)["meta"].asObject() ?: return null
+        val title = parseMeta(meta, kind) ?: return null
+        return TitleDetails(
+            title = title,
+            overview = meta["description"].asText()?.trim()?.ifEmpty { null },
+            runtimeMinutes = parseRuntimeMinutes(meta["runtime"].asText()),
+            cast = meta["cast"].asTextList().map { it.trim() }.filter { it.isNotEmpty() }.map { CastMember(it, null, null) },
+            trailerUrl = firstTrailerUrl(meta["trailers"]),
+        )
+    }
+
+    /** "49 min" -> 49, "2h 28min" -> 148, "1h" -> 60; anything else (empty, "N/A") -> null. */
+    private fun parseRuntimeMinutes(text: String?): Int? {
+        val match = RUNTIME_PATTERN.matchEntire(text.orEmpty().trim()) ?: return null
+        val hours = match.groupValues[1].toIntOrNull()
+        val minutes = match.groupValues[2].toIntOrNull()
+        if (hours == null && minutes == null) return null
+        return (hours ?: 0) * MINUTES_PER_HOUR + (minutes ?: 0)
+    }
+
+    /**
+     * The first entry of type "Trailer" whose source looks like a YouTube id (letters, digits, "_" and "-", 6 to 15
+     * characters) becomes a watch link. Clips and odd values are skipped, so a strange answer can never inject a link.
+     */
+    private fun firstTrailerUrl(trailers: kotlinx.serialization.json.JsonElement?): String? {
+        val youtubeId = (trailers as? JsonArray)
+            ?.mapNotNull { it as? JsonObject }
+            ?.filter { it["type"].asText() == "Trailer" }
+            ?.mapNotNull { it["source"].asText() }
+            ?.firstOrNull { YOUTUBE_ID_PATTERN.matches(it) }
+        return youtubeId?.let { "https://www.youtube.com/watch?v=$it" }
+    }
+
+    private val YOUTUBE_ID_PATTERN = Regex("[A-Za-z0-9_-]{6,15}")
+    private val RUNTIME_PATTERN = Regex("""(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?""")
+    private const val MINUTES_PER_HOUR = 60
 
     private fun parseMeta(meta: JsonObject, kind: TitleKind): Title? {
         val id = meta["imdb_id"].asText() ?: meta["id"].asText() ?: return null

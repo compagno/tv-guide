@@ -49,7 +49,26 @@ class NavigationStackTest {
     @Test
     fun `opening the same detail twice in a row does not stack it twice`() {
         val stack = NavigationStack().open(silo).open(silo)
-        assertEquals(AppDestination.Home, stack.back()!!.back()!!.current)
+        assertEquals(AppDestination.Home, stack.back()!!.current) // one Back is enough
+    }
+
+    @Test
+    fun `opening a title that is already in the stack goes back to it instead of growing the stack`() {
+        val stack = NavigationStack().open(silo).open(coraline).open(AppDestination.Detail(silo.ref, openId = 7))
+        assertEquals(listOf<AppDestination>(AppDestination.Home, silo), stack.entries)
+        assertEquals(silo, stack.current) // the original entry (and its state) is kept
+    }
+
+    @Test
+    fun `opening a title that is not in the stack still pushes it`() {
+        val stack = NavigationStack().open(silo).open(coraline)
+        assertEquals(listOf<AppDestination>(AppDestination.Home, silo, coraline), stack.entries)
+    }
+
+    @Test
+    fun `a title seen only on another tab is pushed normally`() {
+        val stack = NavigationStack().selectTopLevel(AppDestination.MyList).open(silo)
+        assertEquals(listOf<AppDestination>(AppDestination.Home, AppDestination.MyList, silo), stack.entries)
     }
 
     @Test

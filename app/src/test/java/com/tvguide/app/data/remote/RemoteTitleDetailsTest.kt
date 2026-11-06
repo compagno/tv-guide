@@ -144,9 +144,11 @@ class RemoteTitleDetailsTest {
     }
 
     @Test
-    fun `a failing cast request is thrown`() = runTest {
+    fun `a failing cast request is not fatal and falls back to the Cinemeta names`() = runTest {
         val casts = FakeCastSource(emptyList(), error = IOException("tvmaze down"))
-        assertTrue(runCatching { remote(casts = casts).fetch(tv) }.exceptionOrNull() is IOException)
+        val details = remote(casts = casts).fetch(tv)!!
+        assertEquals(listOf("Cin One", "Cin Two"), details.cast.map { it.name })
+        assertEquals(episodes, details.episodes)
     }
 
     @Test

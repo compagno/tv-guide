@@ -390,7 +390,8 @@ class HeroSelectorSlidesTest {
     fun `new movies and new shows share the slots in list order`() {
         val show = show(1)
         val fresh = movie("m1", "2026-11-01")
-        val hero = select(favourites = listOf(fresh, show), newEpisodes = newFor(show))
+        // The movie came out on 1 Nov, the show aired on 30 Oct: newest first puts the movie ahead although it is listed first anyway.
+        val hero = select(favourites = listOf(show, fresh), newEpisodes = newFor(show, airedOn = LocalDate.of(2026, 10, 30)))
         assertEquals(listOf("Movie m1", "Show 1"), hero.names())
     }
 }

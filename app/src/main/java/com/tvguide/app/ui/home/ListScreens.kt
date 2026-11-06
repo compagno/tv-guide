@@ -44,7 +44,7 @@ import com.tvguide.app.ui.theme.Spacing
 
 /** Top bar of the secondary screens: back arrow, title and a small subtitle. */
 @Composable
-private fun ScreenBar(title: String, subtitle: String, onBack: () -> Unit) {
+internal fun ScreenBar(title: String, subtitle: String, onBack: () -> Unit) {
     val layout = LocalLayoutSpec.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = layout.gutter, vertical = Spacing.Md),
@@ -114,74 +114,12 @@ fun SeeAllScreen(
     }
 }
 
-/** My List: all favourites (filters never apply) as cards with full episode information. */
-@Composable
-fun MyListScreen(
-    state: HomeUiState,
-    actions: HomeActions,
-    onBack: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    val layout = LocalLayoutSpec.current
-    val word = state.kind.plural()
-    Column(modifier.fillMaxSize()) {
-        ScreenBar("My List", "${state.favourites.size} $word · filters not applied", onBack ?: {})
-        if (state.favourites.isEmpty()) {
-            EmptyMessage("Tap the heart on any title to add it here.")
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(layout.listCardMinWidth),
-                contentPadding = PaddingValues(horizontal = layout.gutter, vertical = Spacing.Sm),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Md),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(state.favourites, key = { it.title.id }) { item ->
-                    ListCard(item, actions)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ListCard(item: FavouriteItem, actions: HomeActions) {
-    val title = item.title
-    val layout = LocalLayoutSpec.current
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(AppColors.Surface)
-            .clickable { actions.onTitleClick(title) }
-            .padding(Spacing.Md),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Md)) {
-            PosterImage(
-                title,
-                Modifier.width(if (layout.isExpanded) 110.dp else 84.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium),
-                showScrim = false,
-            )
-            Column(Modifier.weight(1f).padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title.name, style = MaterialTheme.typography.titleMedium)
-                Text(metaLine(title), style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
-                EpisodeInfoFormatter.lines(item.episodeInfo).forEach { EpisodeLineRow(it) }
-            }
-        }
-        FavouriteHeart(
-            title, isFavourite = true,
-            onToggle = { actions.onToggleFavourite(title) },
-            modifier = Modifier.align(Alignment.TopEnd),
-        )
-    }
-}
-
-private fun metaLine(title: Title): String =
+internal fun metaLine(title: Title): String =
     listOfNotNull(title.service?.displayName, title.genres.take(2).joinToString(", ").ifEmpty { null }, title.year?.toString())
         .joinToString(" · ")
 
 @Composable
-private fun EpisodeLineRow(line: EpisodeLine) {
+internal fun EpisodeLineRow(line: EpisodeLine) {
     val color = when (line.kind) {
         EpisodeLineKind.NEW -> AppColors.NewEpisode
         EpisodeLineKind.UPCOMING -> AppColors.AccentSecondary

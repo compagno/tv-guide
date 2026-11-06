@@ -1,87 +1,53 @@
 package com.tvguide.app.ui
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRailItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarData
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tvguide.app.domain.detail.TitleRef
+import com.tvguide.app.domain.model.Title
+import com.tvguide.app.ui.components.AppSnackbar
+import com.tvguide.app.ui.detail.TitleDetailScreen
 import com.tvguide.app.ui.home.HomeActions
 import com.tvguide.app.ui.home.HomeScreen
 import com.tvguide.app.ui.home.HomeViewModel
-import com.tvguide.app.ui.home.MyListScreen
 import com.tvguide.app.ui.home.SeeAllList
 import com.tvguide.app.ui.home.SeeAllScreen
+import com.tvguide.app.ui.mylist.MyListScreen
 import com.tvguide.app.ui.search.SearchActions
 import com.tvguide.app.ui.search.SearchViewModel
-import com.tvguide.app.ui.theme.AppColors
-import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The screens of the app. Navigation is just "which one is showing" because there are only a few. */
-private enum class Screen { HOME, MY_LIST, SEE_ALL_TOP, SEE_ALL_SUGGESTED }
-
-private fun SeeAllList.toScreen(): Screen = when (this) {
-    SeeAllList.FAVOURITES -> Screen.MY_LIST // Favourites "See all" opens My List
-    SeeAllList.SUGGESTED -> Screen.SEE_ALL_SUGGESTED
-    SeeAllList.TOP -> Screen.SEE_ALL_TOP
-}
-
 /**
- * Root composable: navigation (bottom bar or rail), snackbar with Undo, and the current screen.
- * Which navigation style is used comes from the window size class in [LocalLayoutSpec].
+ * Root composable: the navigation stack, the shared snackbar (Undo) and the current screen.
+ * The stack is saved as text so rotation and process death return to the same screen (including the detail title).
  */
 @Composable
 fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: SearchViewModel = hiltViewModel()) {
-    val layout = LocalLayoutSpec.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val search by searchViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHost = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val scrollDistance = com.tvguide.app.ui.home.rememberScrollDistanceState() // survives rotation and other screens
-    val gridState = rememberLazyGridState() // kept here so Home keeps its scroll position after See all / My List
-    var screenName by rememberSaveable { mutableStateOf(Screen.HOME.name) }
-    val screen = Screen.valueOf(screenName)
-    fun open(target: Screen) { screenName = target.name }
+    val gridState = rememberLazyGridState() // kept here so Home keeps its scroll position after other screens
+    var savedStack by rememberSaveable { mutableStateOf(NavigationStack().toSaved()) }
+    var nextOpenId by rememberSaveable { mutableIntStateOf(1) }
+    val stack = NavigationStack.fromSaved(savedStack)
+    fun show(newStack: NavigationStack) { savedStack = newStack.toSaved() }
 
-    BackHandler(enabled = screen != Screen.HOME) { open(Screen.HOME) }
-
-    // Favourite changes show a snackbar with Undo for 3 seconds.
+    // Favourite changes made on Home show a snackbar with Undo for 3 seconds.
     LaunchedEffect(state.lastFavouriteChange) {
         val change = state.lastFavouriteChange ?: return@LaunchedEffect
         val message = (if (change.added) "Added to Favourites: " else "Removed from Favourites: ") + change.title.name
@@ -103,6 +69,11 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         if (snackbarHost.currentSnackbarData == null) snackbarHost.showSnackbar("Up to date")
     }
 
+    /** Every poster, hero, My List card and search result opens the same detail screen. */
+    fun openDetail(title: Title) {
+        show(stack.open(AppDestination.Detail(TitleRef(title.id, title.kind), nextOpenId++)))
+    }
+
     val actions = HomeActions(
         onSelectKind = viewModel::selectKind,
         onSearchChange = searchViewModel::setQuery,
@@ -111,91 +82,41 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         onToggleGenre = viewModel::toggleGenre,
         onClearFilters = viewModel::clearFilters,
         onToggleFavourite = viewModel::toggleFavourite,
-        // No dead controls: the placeholder says which feature will own the details page.
-        onTitleClick = { scope.launch { snackbarHost.showSnackbar("Title details are coming in a later feature") } },
-        onSeeAll = { open(it.toScreen()) },
+        onTitleClick = ::openDetail,
+        onSeeAll = { list ->
+            when (list) {
+                SeeAllList.FAVOURITES -> show(stack.selectTopLevel(AppDestination.MyList)) // Favourites "See all" opens My List
+                SeeAllList.SUGGESTED -> show(stack.open(AppDestination.SeeAllSuggested))
+                SeeAllList.TOP -> show(stack.open(AppDestination.SeeAllTop))
+            }
+        },
     )
     val searchActions = SearchActions(
         onRetry = searchViewModel::retry,
         onSearchWithMobileData = searchViewModel::searchWithMobileData,
         onDeclineMobileData = searchViewModel::declineMobileData,
         onToggleFavourite = viewModel::toggleFavourite,
+        onTitleClick = ::openDetail,
     )
-    val inHomeGroup = screen != Screen.MY_LIST
+    val goBack = { stack.back()?.let(::show); Unit }
 
-    Scaffold(
-        containerColor = AppColors.Background,
+    AppShell(
+        stack = stack,
+        onStackChange = ::show,
         snackbarHost = { SnackbarHost(snackbarHost) { data -> AppSnackbar(data) } },
-        bottomBar = {
-            if (!layout.useNavRail) {
-                NavigationBar(Modifier.heightIn(min = 64.dp), containerColor = AppColors.Surface) {
-                    NavItem(inHomeGroup, "Home", Icons.Filled.Home) { open(Screen.HOME) }
-                    NavItem(!inHomeGroup, "My List", Icons.Filled.Favorite) { open(Screen.MY_LIST) }
-                }
-            }
-        },
-    ) { padding ->
-        Row(Modifier.fillMaxSize().padding(padding)) {
-            if (layout.useNavRail) {
-                NavigationRail(containerColor = AppColors.Surface) {
-                    RailItem(inHomeGroup, "Home", Icons.Filled.Home) { open(Screen.HOME) }
-                    RailItem(!inHomeGroup, "My List", Icons.Filled.Favorite) { open(Screen.MY_LIST) }
-                }
-            }
-            Box(Modifier.weight(1f).fillMaxSize()) {
-                when (screen) {
-                    Screen.HOME -> HomeScreen(state, search, actions, searchActions, gridState, scrollDistance)
-                    Screen.MY_LIST -> MyListScreen(state, actions, onBack = { open(Screen.HOME) })
-                    Screen.SEE_ALL_TOP -> SeeAllScreen(SeeAllList.TOP, state, actions, onBack = { open(Screen.HOME) })
-                    Screen.SEE_ALL_SUGGESTED -> SeeAllScreen(SeeAllList.SUGGESTED, state, actions, onBack = { open(Screen.HOME) })
-                }
-            }
+    ) { destination ->
+        when (destination) {
+            AppDestination.Home -> HomeScreen(state, search, actions, searchActions, gridState, scrollDistance)
+            AppDestination.MyList -> MyListScreen(onOpenTitle = ::openDetail, onBack = goBack)
+            AppDestination.SeeAllTop -> SeeAllScreen(SeeAllList.TOP, state, actions, onBack = goBack)
+            AppDestination.SeeAllSuggested -> SeeAllScreen(SeeAllList.SUGGESTED, state, actions, onBack = goBack)
+            is AppDestination.Detail -> TitleDetailScreen(
+                ref = destination.ref,
+                openId = destination.openId,
+                snackbarHost = snackbarHost,
+                onBack = goBack,
+                onOpenTitle = ::openDetail,
+            )
         }
     }
-}
-
-/** Snackbar in the app's colours: raised surface, rounded, accent "Undo". */
-@Composable
-private fun AppSnackbar(data: SnackbarData) {
-    Snackbar(
-        snackbarData = data,
-        shape = MaterialTheme.shapes.medium,
-        containerColor = AppColors.SurfaceHighest,
-        contentColor = AppColors.OnBackground,
-        actionColor = AppColors.Accent,
-    )
-}
-
-@Composable
-private fun androidx.compose.foundation.layout.RowScope.NavItem(selected: Boolean, label: String, icon: ImageVector, onClick: () -> Unit) {
-    NavigationBarItem(
-        selected = selected,
-        onClick = onClick,
-        icon = { Icon(icon, contentDescription = null) },
-        label = { Text(label) },
-        colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = AppColors.OnBackground,
-            selectedTextColor = AppColors.OnBackground,
-            indicatorColor = AppColors.Accent.copy(alpha = 0.35f),
-            unselectedIconColor = AppColors.OnMuted,
-            unselectedTextColor = AppColors.OnMuted,
-        ),
-    )
-}
-
-@Composable
-private fun RailItem(selected: Boolean, label: String, icon: ImageVector, onClick: () -> Unit) {
-    NavigationRailItem(
-        selected = selected,
-        onClick = onClick,
-        icon = { Icon(icon, contentDescription = null) },
-        label = { Text(label) },
-        colors = NavigationRailItemDefaults.colors(
-            selectedIconColor = AppColors.OnBackground,
-            selectedTextColor = AppColors.OnBackground,
-            indicatorColor = AppColors.Accent.copy(alpha = 0.35f),
-            unselectedIconColor = AppColors.OnMuted,
-            unselectedTextColor = AppColors.OnMuted,
-        ),
-    )
 }

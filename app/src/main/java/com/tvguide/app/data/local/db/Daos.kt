@@ -107,11 +107,21 @@ abstract class AppDatabase : RoomDatabase() {
 
 /**
  * Version 3 -> 4: adds the Watch later list and the saved detail copies. Only new tables are created, so
- * favourites, the title cache and the scan log keep every row. STUB: written test-first (does nothing yet).
+ * favourites, the title cache and the scan log keep every row.
  */
 val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        // Test-first stub: the real CREATE TABLE statements are written in the implementation step.
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `watch_later` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`service` TEXT, `genres` TEXT NOT NULL, `imageUrl` TEXT, `year` INTEGER, `rating` REAL, `popularity` INTEGER, " +
+                "`premiered` TEXT, `isEnded` INTEGER NOT NULL DEFAULT 0, `addedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `title_details` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`service` TEXT, `genres` TEXT NOT NULL, `imageUrl` TEXT, `year` INTEGER, `rating` REAL, `premiered` TEXT, " +
+                "`isEnded` INTEGER NOT NULL DEFAULT 0, `overview` TEXT, `runtimeMinutes` INTEGER, `episodesJson` TEXT NOT NULL, " +
+                "`castJson` TEXT NOT NULL, `trailerUrl` TEXT, `savedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
     }
 }
 

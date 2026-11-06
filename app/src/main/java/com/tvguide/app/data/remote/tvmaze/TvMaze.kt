@@ -19,7 +19,6 @@ import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import kotlinx.serialization.json.JsonObject
 import java.time.LocalDate
-import java.util.concurrent.ConcurrentHashMap
 import java.time.format.DateTimeParseException
 
 /** Raw TVmaze episode call: `GET /shows/{id}/episodes`. */
@@ -92,9 +91,21 @@ object TvMazeParser {
 
     /**
      * `/shows/{id}/cast`: person name, character name and photo (medium, else original). Blank values become null;
-     * entries without a person name are skipped. STUB: written test-first.
+     * entries without a person name are skipped.
      */
-    fun parseCast(json: String): List<CastMember> = TODO("Cast feature")
+    fun parseCast(json: String): List<CastMember> =
+        LenientJson.parseArray(json).mapNotNull { element ->
+            val entry = element as? JsonObject ?: return@mapNotNull null
+            val person = entry["person"].asObject() ?: return@mapNotNull null
+            val name = person["name"].asText()?.trim()?.ifEmpty { null } ?: return@mapNotNull null
+            val image = person["image"].asObject()
+            val photo = (image?.get("medium").asText() ?: image?.get("original").asText())?.toHttps()
+            CastMember(
+                name = name,
+                character = entry["character"].asObject()?.get("name").asText()?.trim()?.ifEmpty { null },
+                photoUrl = photo,
+            )
+        }
 
     /** Episodes without a number (specials) are skipped. */
     fun parseEpisodes(json: String): List<Episode> =
@@ -102,7 +113,7 @@ object TvMazeParser {
             val episode = element as? JsonObject ?: return@mapNotNull null
             val season = episode["season"].asInt() ?: return@mapNotNull null
             val number = episode["number"].asInt() ?: return@mapNotNull null
-            Episode(season, number, parseDate(episode["airdate"].asText()))
+            Episode(season, number, parseDate(episode["airdate"].asText()), episode["name"].asText()?.trim()?.ifEmpty { null })
         }
 
     private fun parseDate(text: String?): LocalDate? = try {
@@ -118,23 +129,14 @@ interface TvMazeShowIdLookup {
 }
 
 /**
- * Episode lists from TVmaze. Titles are identified by IMDb id, so the TVmaze show id is found first;
- * found ids are remembered while the app runs (a concurrent map, because several favourites are looked up at once).
+ * Episode lists from TVmaze. Titles are identified by IMDb id, so the TVmaze show id is found first
+ * (the lookup answer is remembered by `TvMazeRemote`, so asking again costs no request).
  */
 class TvMazeEpisodeSource(private val api: TvMazeApi, private val lookup: TvMazeShowIdLookup) : EpisodeSource {
-    private val showIds = ConcurrentHashMap<String, Long>()
-
     override suspend fun episodes(title: Title): List<Episode> {
         if (title.kind != TitleKind.TV || !title.id.startsWith("tt")) return emptyList()
-        val showId = showIdOf(title.id) ?: return emptyList()
+        val showId = lookup.showIdByImdb(title.id) ?: return emptyList()
         return TvMazeParser.parseEpisodes(api.episodes(showId))
-    }
-
-    private suspend fun showIdOf(imdbId: String): Long? {
-        showIds[imdbId]?.let { return it }
-        val found = lookup.showIdByImdb(imdbId) ?: return null
-        showIds[imdbId] = found
-        return found
     }
 }
 
@@ -143,7 +145,11 @@ interface TvMazeCastApi {
     suspend fun cast(showId: Long): String
 }
 
-/** Cast from TVmaze, found by IMDb id like [TvMazeEpisodeSource]. STUB: written test-first. */
+/** Cast from TVmaze, found by IMDb id like [TvMazeEpisodeSource]. Movies and unknown shows give an empty list. */
 class TvMazeCastSource(private val api: TvMazeCastApi, private val lookup: TvMazeShowIdLookup) : TvCastSource {
-    override suspend fun cast(title: Title): List<CastMember> = TODO("Cast feature")
+    override suspend fun cast(title: Title): List<CastMember> {
+        if (title.kind != TitleKind.TV || !title.id.startsWith("tt")) return emptyList()
+        val showId = lookup.showIdByImdb(title.id) ?: return emptyList()
+        return TvMazeParser.parseCast(api.cast(showId))
+    }
 }

@@ -98,6 +98,23 @@ class CinemetaDetailsParserTest {
     }
 
     @Test
+    fun `only real looking YouTube ids become links`() {
+        fun urlFor(source: String) =
+            CinemetaParser.parseDetails(meta("\"trailers\":[{\"source\":\"$source\",\"type\":\"Trailer\"}]"), TitleKind.MOVIE)!!.trailerUrl
+        assertEquals("https://www.youtube.com/watch?v=a_B-9xYz012", urlFor("a_B-9xYz012"))
+        assertNull("too short", urlFor("abc"))
+        assertNull("too long", urlFor("abcdefghijklmnopqrstuvwxyz"))
+        assertNull("space", urlFor("abc def ghi"))
+        assertNull("link characters", urlFor("a&b=c?d/e#f"))
+    }
+
+    @Test
+    fun `an invalid first trailer is skipped for the next valid one`() {
+        val json = meta("\"trailers\":[{\"source\":\"bad id!\",\"type\":\"Trailer\"},{\"source\":\"goodId_12345\",\"type\":\"Trailer\"}]")
+        assertEquals("https://www.youtube.com/watch?v=goodId_12345", CinemetaParser.parseDetails(json, TitleKind.MOVIE)!!.trailerUrl)
+    }
+
+    @Test
     fun `no trailers key gives no trailer`() {
         assertNull(CinemetaParser.parseDetails(meta(), TitleKind.MOVIE)!!.trailerUrl)
     }
