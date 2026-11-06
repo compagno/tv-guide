@@ -103,10 +103,10 @@ The general manager (the main Claude session) coordinates every hand-off, relays
 2. Tests first (TDD): the developer writes failing tests, guarding against common AI mistakes (see the test checklist in `CLAUDE.md`).
 3. The code reviewer checks the tests before any feature code is written (max 3 reviews).
 4. The developer builds the feature until all tests pass.
-5. The designer signs off that the build matches the design on all screen sizes. If not, the developer fixes it and the designer checks again.
+5. The designer reviews that the build matches the design on all screen sizes. This happens once: the developer fixes the feedback and there is no second designer pass. QA checks the result.
 
 **Phase 3 - Ship**
-1. The code reviewer reviews the code. The developer fixes what is asked and the reviewer rechecks (max 3 rounds).
+1. The code reviewer reviews the code once. The developer fixes what is asked and there is no second review round. QA checks the result.
 2. When approved, the developer commits on the feature branch with a simple message.
 3. QA tests the committed branch (build, tests, live data).
 4. On a pass, the developer pushes the feature branch to GitHub.

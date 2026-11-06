@@ -40,8 +40,8 @@ Main Claude = **general manager**. It orchestrates; agents do not talk to the ow
 2. **Branch**: developer creates `feature/<name>` from `main`. NEVER commit to `main` directly.
 3. **Tests first (TDD)**: developer writes failing tests. code-reviewer reviews the tests BEFORE any feature code (see test checklist below).
 4. **Implement** until tests pass. Follow the approved design.
-5. **Designer sign-off** on the implementation (screen sizes, portrait/landscape, look).
-6. **Code review**: reviewer ⇄ developer, max 3 rounds; ideally reviewer approves before commit. If limits remain after 3 rounds, manager asks the owner.
+5. **Designer review** of the implementation (screen sizes, portrait/landscape, look). Done ONCE: the designer gives feedback, the developer actions it, no second designer pass (owner rule 2026-11-06). QA makes sure it is right.
+6. **Code review**: done ONCE: the reviewer gives feedback, the developer actions it, no further review rounds (owner rule 2026-11-06). QA makes sure it is right. (The review of the tests before implementation, step 3, keeps its max 3 rounds.)
 7. **Commit** on the feature branch.
 8. **QA** tests the committed branch. Any flagged issue is double-checked by the manager with the relevant agent (design issue → designer, code issue → code-reviewer); unconfirmed issues are dismissed. Confirmed issues go back to developer (then designer sign-off again). Max 1 confirmed rejection; then manager asks owner.
 9. **Push & merge**: after QA passes, developer pushes the feature branch to GitHub. Then the developer merges it into `main` and pushes `main`; no pull requests. Never delete feature branches: keep them on GitHub so the owner can see them. The owner tests the APK and gives feedback afterwards. Owner creates and owns the GitHub remote.
