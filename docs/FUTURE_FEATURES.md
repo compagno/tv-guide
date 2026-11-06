@@ -42,6 +42,7 @@ The See all (Top) screen also shows the back-to-top arrow (top right) when scrol
 ### 13. Disliked on its own page
 Disliked gets its own menu item and page. This reverses the earlier decision to have no Disliked page; the owner wants it now (2026-11-06).
 - Navigation grows to include a Disliked item next to Home and My List.
+- The Disliked item and page are only available when there is at least 1 disliked title; with none, the item is hidden. Open point: what happens if the last dislike is removed while on the page.
 - Open points: layout (same as the Liked page, with TV Shows / Movies toggle and `MyListSorter`?), the card actions ("Remove dislike", "Move to Liked"), and how it relates to the "Show disliked" filter. Ask the owner when it starts.
 - When built, update the project memory in `CLAUDE.md` (navigation and Disliked rules).
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
