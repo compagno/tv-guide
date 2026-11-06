@@ -42,12 +42,11 @@ Tapping a cast member on the title detail screen opens a new page listing everyt
 - When built, update the project memory in `CLAUDE.md` (Cast is currently "not tappable").
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
 
-### 11. Hide the Liked and Suggested rows when nothing is liked
-With no liked titles, both the Liked row and the Suggested row would be empty (Suggested is built from likes), so do not show either row.
+### 7. Hide the Liked row when nothing is liked
+With no liked titles the Liked row would be empty, so do not show it (the "Because you liked" rows already hide themselves when they have no titles).
 - Home shows only the rows that have content, such as Top, until the first title is liked.
 - The designer agrees (2026-11-06). Owner decisions on the designer's points:
   - Permanent hint row: **no**.
   - One-time dismissible hint "Like a title to get suggestions" (under the hero or above Top; never returns once dismissed or after a like): **yes**.
-  - After the first like, Liked slides and fades in (about 300 ms), Suggested about 80 ms later, rows below shift down smoothly, no animation at app start: **yes**.
-  - Likes exist but Suggested has no results: **keep the Suggested row and show it empty** (not hidden). Only the no-likes case hides both rows.
+  - After the first like, the Liked row and the first "Because you liked" row slide and fade in (about 300 ms, the second about 80 ms later), rows below shift down smoothly, no animation at app start: **yes**.
 - Use the designer? Yes, for the mockup of the hint and the animation. Not approved for building.
