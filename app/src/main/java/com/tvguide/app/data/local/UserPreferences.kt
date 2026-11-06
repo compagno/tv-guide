@@ -10,7 +10,9 @@ import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.TitleKind
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 
 /**
  * What is remembered between app launches: the current section and the filter selection. An older app version also
@@ -24,6 +26,12 @@ data class UserPreferences(
 /** Persistence of [UserPreferences]. */
 interface UserPreferencesStore {
     val preferences: Flow<UserPreferences>
+
+    /**
+     * The section known right now, available without waiting for [preferences]. Screens use it as their first
+     * value so the TV Shows | Movies toggle does not start on TV and then slide to Movies.
+     */
+    val lastKnownKind: TitleKind
     suspend fun setKind(kind: TitleKind)
     suspend fun setFilters(filters: Filters)
 }
@@ -35,9 +43,17 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
     private val genresKey = stringSetPreferencesKey("filter_genres")
     private val showDislikedKey = booleanPreferencesKey("filter_show_disliked")
 
+    /**
+     * Read once when the store is created (a tiny file, so the wait is short) and then kept up to date, so every
+     * screen can show the saved section in its first frame.
+     */
+    @Volatile
+    override var lastKnownKind: TitleKind = runBlocking { readKind(dataStore.data.first()) }
+        private set
+
     override val preferences: Flow<UserPreferences> = dataStore.data.map { stored ->
         UserPreferences(
-            kind = TitleKind.entries.firstOrNull { it.name == stored[kindKey] } ?: TitleKind.TV,
+            kind = readKind(stored).also { lastKnownKind = it },
             filters = Filters(
                 services = stored[servicesKey].orEmpty().mapNotNull { name -> Service.entries.firstOrNull { it.name == name } }.toSet(),
                 genres = stored[genresKey].orEmpty(),
@@ -46,7 +62,11 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
         )
     }
 
+    private fun readKind(stored: Preferences): TitleKind =
+        TitleKind.entries.firstOrNull { it.name == stored[kindKey] } ?: TitleKind.TV
+
     override suspend fun setKind(kind: TitleKind) {
+        lastKnownKind = kind
         dataStore.edit { it[kindKey] = kind.name }
     }
 

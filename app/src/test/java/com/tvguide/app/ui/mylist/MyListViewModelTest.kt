@@ -205,4 +205,15 @@ class MyListViewModelTest {
         start(TrackingList.WATCH_LATER, FakeUserPreferencesStore(UserPreferences(kind = TitleKind.MOVIE)), source)
         assertTrue(source.asked.isEmpty())
     }
+
+    @Test
+    fun `the first state already shows the saved section so the toggle does not start on TV`() = runTest {
+        val preferences = FakeUserPreferencesStore(UserPreferences(kind = TitleKind.MOVIE))
+        val viewModel = MyListViewModel(
+            TrackingList.FAVOURITES, preferences, taste, watchLater, EpisodeInfoProvider(FakeEpisodeSource(episodes), network, clock), clock,
+        )
+
+        // Read before anything is collected: this is what the very first frame draws.
+        assertEquals(TitleKind.MOVIE, viewModel.uiState.value.kind)
+    }
 }

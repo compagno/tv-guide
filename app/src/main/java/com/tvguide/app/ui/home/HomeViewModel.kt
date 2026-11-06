@@ -150,7 +150,12 @@ class HomeViewModel @Inject constructor(
             // Section just switched: the rows still belong to the old section, so show placeholders until they catch up.
             HomeUiState(kind = prefs.kind, filters = prefs.filters, filtersExpanded = expanded, isScanning = true)
         }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState(filtersExpanded = expandedFlow.value))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        // The saved section from the very first frame, so the TV Shows | Movies toggle does not start on TV.
+        HomeUiState(kind = preferences.lastKnownKind, filtersExpanded = expandedFlow.value),
+    )
 
     init {
         startScanningWhenSectionOrFiltersChange()

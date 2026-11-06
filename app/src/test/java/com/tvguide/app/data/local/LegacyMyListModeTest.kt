@@ -88,4 +88,22 @@ class LegacyMyListModeTest {
         dataStore.edit { it[oldKey] = "SOMETHING_NEW" }
         assertEquals(TitleKind.TV, DataStoreUserPreferencesStore(dataStore).preferences.first().kind)
     }
+
+    @Test
+    fun `the saved section is known at once after reopening, before any flow is read`() = runTest {
+        DataStoreUserPreferencesStore(openDataStore()).setKind(TitleKind.MOVIE)
+
+        val reopened = DataStoreUserPreferencesStore(reopen())
+
+        assertEquals(TitleKind.MOVIE, reopened.lastKnownKind)
+    }
+
+    @Test
+    fun `the last known section follows a change made in the same session`() = runTest {
+        val store = DataStoreUserPreferencesStore(openDataStore())
+
+        store.setKind(TitleKind.MOVIE)
+
+        assertEquals(TitleKind.MOVIE, store.lastKnownKind)
+    }
 }

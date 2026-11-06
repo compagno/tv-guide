@@ -144,7 +144,7 @@ class MyListViewModel @AssistedInject constructor(
     /** Everything the screen draws. */
     val uiState: StateFlow<MyListUiState> = combine(preferences.preferences, saved) { prefs, saved -> prefs to saved }
         .mapLatest { (prefs, saved) -> build(prefs, saved) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, MyListUiState(list = list))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, MyListUiState(list = list, kind = preferences.lastKnownKind))
 
     private suspend fun build(prefs: UserPreferences, saved: Saved): MyListUiState {
         val kind = prefs.kind

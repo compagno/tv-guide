@@ -1107,4 +1107,14 @@ class HomeViewModelTest {
         assertEquals(saved.filters, viewModel.state().filters)
         assertEquals(listOf("Weapons"), names(viewModel.state().top))
     }
+
+    @Test
+    fun `the first state already shows the saved section so the toggle does not start on TV`() = runTest {
+        val preferences = FakeUserPreferencesStore(UserPreferences(kind = TitleKind.MOVIE))
+        val viewModel = HomeViewModel(
+            preferences, tasteRepository, watchLaterRepository, defaultScanner(), provider(FakeEpisodeSource()), clock, SavedStateHandle(),
+        )
+
+        assertEquals(TitleKind.MOVIE, viewModel.state().kind)
+    }
 }

@@ -152,6 +152,7 @@ class FakeUserPreferencesStore(initial: UserPreferences = UserPreferences()) : U
     private val state = MutableStateFlow(initial)
     override val preferences: Flow<UserPreferences> = state
     val current: UserPreferences get() = state.value
+    override val lastKnownKind: TitleKind get() = state.value.kind
     override suspend fun setKind(kind: TitleKind) {
         state.value = state.value.copy(kind = kind)
     }

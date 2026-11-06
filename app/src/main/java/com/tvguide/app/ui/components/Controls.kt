@@ -2,7 +2,7 @@ package com.tvguide.app.ui.components
 
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -88,11 +88,14 @@ fun SegmentedToggle(selected: TitleKind, onSelect: (TitleKind) -> Unit, modifier
     val density = LocalDensity.current
     var totalWidthPx by remember { mutableIntStateOf(0) }
     val optionWidth = with(density) { (totalWidthPx / 2).toDp() }
-    val thumbOffset by animateDpAsState(
-        if (selected == TitleKind.TV) 0.dp else optionWidth,
+    // Animate a 0..1 position, not the width in dp: the width is 0 until the first measure, and animating
+    // that jump made the thumb slide from TV to Movies every time a page opened with Movies selected.
+    val thumbPosition by animateFloatAsState(
+        if (selected == TitleKind.TV) 0f else 1f,
         tween(Motion.STATE_CHANGE),
         label = "toggleThumb",
     )
+    val thumbOffset = optionWidth * thumbPosition
     Box(modifier.clip(PillShape).background(AppColors.SurfaceVariant).padding(3.dp)) {
         Box(Modifier.offset(x = thumbOffset).width(optionWidth).height(34.dp).clip(PillShape).background(AppColors.Accent))
         Row(Modifier.width(IntrinsicSize.Max).onSizeChanged { totalWidthPx = it.width }) {
