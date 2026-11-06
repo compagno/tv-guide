@@ -106,4 +106,19 @@ class LegacyMyListModeTest {
 
         assertEquals(TitleKind.MOVIE, store.lastKnownKind)
     }
+
+    @Test
+    fun `an empty store knows TV as the last section`() = runTest {
+        assertEquals(TitleKind.TV, DataStoreUserPreferencesStore(openDataStore()).lastKnownKind)
+    }
+
+    @Test
+    fun `a store that cannot be read falls back to TV instead of crashing`() = runTest {
+        val broken = object : DataStore<Preferences> {
+            override val data: kotlinx.coroutines.flow.Flow<Preferences> = kotlinx.coroutines.flow.flow { throw java.io.IOException("disk error") }
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences = throw java.io.IOException("disk error")
+        }
+
+        assertEquals(TitleKind.TV, DataStoreUserPreferencesStore(broken).lastKnownKind)
+    }
 }

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.TitleKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -45,10 +46,11 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
 
     /**
      * Read once when the store is created (a tiny file, so the wait is short) and then kept up to date, so every
-     * screen can show the saved section in its first frame.
+     * screen can show the saved section in its first frame. The read runs once, on the thread that first injects
+     * the store. If the file cannot be read, it falls back to TV (the same default as an empty store).
      */
     @Volatile
-    override var lastKnownKind: TitleKind = runBlocking { readKind(dataStore.data.first()) }
+    override var lastKnownKind: TitleKind = readSavedKindOnce(dataStore)
         private set
 
     override val preferences: Flow<UserPreferences> = dataStore.data.map { stored ->
@@ -60,6 +62,14 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
                 showDisliked = stored[showDislikedKey] ?: false,
             ),
         )
+    }
+
+    private fun readSavedKindOnce(dataStore: DataStore<Preferences>): TitleKind = try {
+        runBlocking { readKind(dataStore.data.first()) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (unreadable: Exception) {
+        TitleKind.TV
     }
 
     private fun readKind(stored: Preferences): TitleKind =
