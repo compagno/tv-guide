@@ -30,7 +30,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -252,6 +254,123 @@ class HomeViewModelTest {
         assertFalse(state.isScanning)
         assertFalse(state.showSkeletons)
         assertTrue(state.top.isEmpty())
+    }
+
+    // ---- the filter panel stays responsive while a load runs ----
+
+    @Test
+    fun `while a scan and the episode lookups are stuck a filter tap changes the selection at once`() = runTest {
+        tasteRepository.toggleLike(silo)
+        val stuck = CompletableDeferred<Unit>()
+        val slowEpisodes = object : com.tvguide.app.domain.episodes.EpisodeSource {
+            override suspend fun episodes(title: Title): List<com.tvguide.app.domain.model.Episode> { stuck.await(); return emptyList() }
+        }
+        val scanner = defaultScanner { _, _ -> stuck.await(); fresh(tvCatalog) }
+        val viewModel = HomeViewModel(
+            FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, scanner, provider(slowEpisodes), clock, SavedStateHandle(),
+        )
+        backgroundScope.launch { viewModel.uiState.collect { } }
+        advanceUntilIdle()
+        assertTrue(viewModel.state().isScanning)
+
+        viewModel.toggleService(Service.NETFLIX)
+        advanceUntilIdle()
+
+        assertEquals(setOf(Service.NETFLIX), viewModel.state().filters.services) // nothing was released: still stuck
+    }
+
+    @Test
+    fun `rapid filter changes cancel the running scan and trigger one scan with the last selection`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var first = true
+        val scanner = defaultScanner { kind, _ ->
+            if (first) { first = false; gate.await() } // the opening scan is still running
+            fresh(catalogFor(kind))
+        }
+        val viewModel = start(scanner)
+        assertTrue(viewModel.state().isScanning)
+
+        viewModel.toggleService(Service.NETFLIX)
+        viewModel.toggleService(Service.HULU)
+        viewModel.toggleGenre("Drama")
+        viewModel.toggleService(Service.NETFLIX) // un-select again
+        advanceUntilIdle()
+
+        val last = Filters(services = setOf(Service.HULU), genres = setOf("Drama"))
+        assertEquals(last, viewModel.state().filters)
+        assertEquals(listOf(Filters.NONE, last), scanner.calls.map { it.second })
+        assertFalse("isScanning must not stay stuck after a cancelled scan", viewModel.state().isScanning)
+    }
+
+    @Test
+    fun `a filter-only change does not ask for the episodes of unchanged titles again`() = runTest {
+        tasteRepository.toggleLike(silo)
+        val episodes = FakeEpisodeSource(mapOf("tv3" to listOf(Episode(1, 1, today.minusDays(2)))))
+        val viewModel = start(episodes = episodes)
+        val askedAtStart = episodes.asked.size
+        assertTrue(askedAtStart >= 1)
+
+        viewModel.toggleGenre("Drama")
+        advanceUntilIdle()
+        viewModel.toggleService(Service.NETFLIX)
+        advanceUntilIdle()
+
+        assertEquals(askedAtStart, episodes.asked.size)
+    }
+
+    // ---- the 300 ms filter debounce, with the virtual clock ----
+
+    @Test
+    fun `the first scan and a section switch start without any wait`() = runTest {
+        val scanner = defaultScanner()
+        val viewModel = start(scanner)
+        assertEquals(1, scanner.calls.size) // start() only ran what was due now (advanceUntilIdle would also skip waits)
+    }
+
+    @Test
+    fun `a filter-only change waits 300 ms before it scans, a section switch does not`() = runTest {
+        val scanner = defaultScanner()
+        val viewModel = start(scanner)
+        scanner.calls.clear()
+
+        viewModel.toggleGenre("Drama")
+        runCurrent()
+        advanceTimeBy(299)
+        assertEquals(0, scanner.calls.size)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(1, scanner.calls.size)
+
+        viewModel.selectKind(TitleKind.MOVIE)
+        runCurrent()
+        assertEquals(2, scanner.calls.size) // no wait for a section switch
+    }
+
+    @Test
+    fun `rapid filter changes inside the wait collapse into one scan`() = runTest {
+        val scanner = defaultScanner()
+        val viewModel = start(scanner)
+        scanner.calls.clear()
+
+        viewModel.toggleGenre("Drama")
+        runCurrent()
+        advanceTimeBy(200)
+        viewModel.toggleGenre("Comedy")
+        runCurrent()
+        advanceTimeBy(200) // 400 ms after the first tap, but only 200 after the last: still waiting
+        assertEquals(0, scanner.calls.size)
+        advanceTimeBy(100)
+        runCurrent()
+        assertEquals(listOf(setOf("Drama", "Comedy")), scanner.calls.map { it.second.genres })
+    }
+
+    @Test
+    fun `Show disliked never starts a scan`() = runTest {
+        val scanner = defaultScanner()
+        val viewModel = start(scanner)
+        viewModel.toggleShowDisliked()
+        advanceUntilIdle()
+        assertEquals(1, scanner.calls.size)
     }
 
     @Test
@@ -905,7 +1024,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `episode info is looked up again after a scan`() = runTest {
+    fun `episode info is not looked up again after a filter-only scan, only on a new day`() = runTest {
         like(silo)
         var episodesNow = listOf(Episode(1, 1, today.minusDays(40))) // old: nothing to show
         val source = object : com.tvguide.app.domain.episodes.EpisodeSource {
@@ -917,10 +1036,10 @@ class HomeViewModelTest {
         assertEquals(EpisodeInfo.NONE.copy(latestAiredDate = today.minusDays(40)), viewModel.state().liked.single().episodeInfo)
 
         episodesNow = listOf(Episode(1, 2, today.minusDays(1))) // a new episode appears
-        viewModel.toggleGenre("Drama") // triggers a new scan
+        viewModel.toggleGenre("Drama") // triggers a new scan: the saved lookup of today is kept (no network on every filter tap)
         advanceUntilIdle()
 
-        assertEquals(EpisodeRef(1, 2), viewModel.state().liked.single().episodeInfo.newEpisode)
+        assertEquals(null, viewModel.state().liked.single().episodeInfo.newEpisode)
     }
 
     @Test

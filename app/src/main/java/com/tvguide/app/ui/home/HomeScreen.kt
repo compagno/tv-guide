@@ -180,7 +180,7 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
                     modifier = Modifier.fillMaxSize().nestedScroll(connection),
                 ) {
-                    homeRows(state, likedIds, badges, actions)
+                    homeRows(state, likedIds, badges, actions) { gridState.isScrollInProgress }
                 }
             }
             BackToTopOverlay(
@@ -212,6 +212,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
     likedIds: Set<String>,
     badges: Map<String, CardBadge>,
     actions: HomeActions,
+    isListScrolling: () -> Boolean,
 ) {
     val word = state.kind.plural()
     fullWidth("hero") {
@@ -222,6 +223,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
             isDisliked = { it in state.dislikedIds },
             onToggleDislike = { actions.onToggleDislike(it.title) },
             onClick = { actions.onTitleClick(it.title) },
+            isListScrolling = isListScrolling,
         )
     }
     fullWidth("liked") {

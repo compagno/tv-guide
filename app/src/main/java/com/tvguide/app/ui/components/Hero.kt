@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,25 +44,27 @@ import androidx.compose.ui.semantics.contentDescription
 import com.tvguide.app.domain.hero.HeroPlayback
 import com.tvguide.app.domain.model.Title
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import com.tvguide.app.domain.episodes.EpisodeInfoFormatter
 import com.tvguide.app.domain.hero.HeroItem
 import com.tvguide.app.ui.theme.AppColors
@@ -91,6 +94,8 @@ fun HeroBanner(
     onToggleDislike: (HeroItem) -> Unit = {},
     /** True when animations are off: no auto-advance. A parameter so tests can set it. */
     reducedMotion: Boolean = rememberReducedMotion(),
+    /** True while the page under the hero scrolls: the hero then stands still so scrolling gets all the frame time. */
+    isListScrolling: () -> Boolean = { false },
 ) {
     if (items.isEmpty()) return
     val layout = LocalLayoutSpec.current
@@ -107,6 +112,7 @@ fun HeroBanner(
         if (swipeCount > 0) delay(HeroPlayback.PAUSE_AFTER_SWIPE_MS - Motion.HERO_ADVANCE_MS)
         while (true) {
             delay(Motion.HERO_ADVANCE_MS)
+            snapshotFlow { isListScrolling() }.first { scrolling -> !scrolling } // never animate while the user scrolls
             pagerState.animateScrollToPage(
                 HeroPlayback.nextPage(pagerState.currentPage, items.size),
                 animationSpec = tween(Motion.HERO_CROSS_FADE),
@@ -201,22 +207,28 @@ private fun HeroSlide(
         label = "heroZoom",
     )
     Box(modifier.fillMaxSize().clickable(onClick = onClick)) {
-        // Backdrop: the poster, blurred (blur needs Android 12+; older versions just show it darker).
+        // Backdrop: the poster, soft and zoomed (see the tiny decode below), on a gradient while it loads.
         Box(Modifier.fillMaxSize().background(fallbackGradient(title.name)))
         if (title.imageUrl != null) {
+            // The backdrop is decoded at a tiny size and stretched: that IS the blur. A real blur (RenderEffect) is
+            // recomputed by the GPU every frame while the hero moves, which made scrolling Home jittery.
+            val backdropRequest = ImageRequest.Builder(LocalContext.current)
+                .data(title.imageUrl)
+                .size(BACKDROP_WIDTH_PX, BACKDROP_HEIGHT_PX)
+                .build()
             AsyncImage(
-                model = title.imageUrl,
+                model = backdropRequest,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Low, // smooth upscaling of the tiny picture = the blur
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
                         val scale = 1.1f * zoom.value
                         scaleX = scale
                         scaleY = scale
-                    }
-                    .blur(22.dp)
-                    .alpha(0.9f),
+                        alpha = 0.9f
+                    },
             )
         }
         Box(
@@ -318,6 +330,10 @@ private fun HeroPill(label: String, active: Boolean, activeColor: Color, facesDo
         Text(label, style = MaterialTheme.typography.labelLarge, color = AppColors.OnFilled, maxLines = 1, softWrap = false)
     }
 }
+
+/** Size the blurred backdrop is decoded at: small on purpose (see the backdrop in HeroSlide). */
+private const val BACKDROP_WIDTH_PX = 96
+private const val BACKDROP_HEIGHT_PX = 144
 
 /** "3 Nov" from a full release date; null when the title has no full date. */
 private val RELEASE_DAY_FORMAT = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)

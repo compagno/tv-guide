@@ -212,6 +212,28 @@ abstract class HeroBannerTestBase {
     }
 
     @Test
+    fun `while the page under the hero is scrolling the hero does not advance, afterwards it does`() {
+        val listScrolling = androidx.compose.runtime.mutableStateOf(true)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TvGuideTheme {
+                HeroBanner(
+                    items = listOf(episode, release, trending), isLiked = { false }, onToggleLike = {}, onClick = {},
+                    isListScrolling = { listScrolling.value },
+                )
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.mainClock.advanceTimeBy(20_000)
+        assertSlide(1, 3)
+
+        compose.runOnUiThread { listScrolling.value = false; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
+        compose.mainClock.advanceTimeBy(2_000)
+        assertSlide(2, 3)
+    }
+
+    @Test
     fun `a swipe changes the slide and pauses auto-advance for ten seconds`() {
         show(listOf(episode, release, trending))
 

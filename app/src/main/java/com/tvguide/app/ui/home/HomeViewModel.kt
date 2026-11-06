@@ -29,6 +29,7 @@ import com.tvguide.app.domain.suggest.SuggestionEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -124,8 +125,8 @@ class HomeViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { watchLater.observe(it) }
 
-    /** Everything the screen draws. */
-    val uiState: StateFlow<HomeUiState> = combine(
+    /** The rows of the screen. Slow (episode lookups), so it must never decide what the filter panel shows. */
+    private val builtState: StateFlow<HomeUiState> = combine(
         combine(preferences.preferences, scanState, likedOfSection, watchLaterOfSection, dislikedOfSection, ::Base),
         combine(expandedFlow, lastTasteChange, upToDate, ::Extras),
         ::Inputs,
@@ -137,11 +138,27 @@ class HomeViewModel @Inject constructor(
             HomeUiState(filtersExpanded = expandedFlow.value),
         )
 
+    /**
+     * Everything the screen draws. The section, the selected filters and the panel state are laid over the rows at
+     * once, straight from the preferences: a tap on a chip shows its new selection immediately, even while the
+     * rows are still being rebuilt (episode lookups) or a scan is running.
+     */
+    val uiState: StateFlow<HomeUiState> = combine(builtState, preferences.preferences, expandedFlow) { built, prefs, expanded ->
+        if (built.kind == prefs.kind) {
+            built.copy(filters = prefs.filters, filtersExpanded = expanded)
+        } else {
+            // Section just switched: the rows still belong to the old section, so show placeholders until they catch up.
+            HomeUiState(kind = prefs.kind, filters = prefs.filters, filtersExpanded = expanded, isScanning = true)
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState(filtersExpanded = expandedFlow.value))
+
     init {
         startScanningWhenSectionOrFiltersChange()
     }
 
     // ---- scanning --------------------------------------------------------------------------------
+
+    private var lastScannedKind: TitleKind? = null
 
     private fun startScanningWhenSectionOrFiltersChange() {
         viewModelScope.launch {
@@ -149,7 +166,17 @@ class HomeViewModel @Inject constructor(
                 // "Show disliked" only changes what is displayed, never what is fetched, so it is left out of the scan.
                 .map { it.kind to it.filters.forScan(it.kind) }
                 .distinctUntilChanged()
-                .collectLatest { (kind, filters) -> scan(kind, filters) }
+                .collectLatest { (kind, filters) ->
+                    // Filter changes wait a moment so quick taps collapse into ONE scan: a newer change cancels this
+                    // wait (collectLatest) or the running scan. The first scan and section switches start at once.
+                    val onlyFiltersChanged = lastScannedKind == kind
+                    lastScannedKind = kind
+                    if (onlyFiltersChanged) {
+                        scanState.value = scanState.value.copy(isScanning = true)
+                        delay(FILTER_DEBOUNCE_MS)
+                    }
+                    scan(kind, filters)
+                }
         }
     }
 
@@ -166,7 +193,6 @@ class HomeViewModel @Inject constructor(
         try {
             val outcome = scanner.scan(kind, filters)
             val reason = (outcome.status as? ScanStatus.UsedSavedData)?.reason
-            episodeInfo.clear() // a finished scan is a good moment to look at episodes again
             scanState.value = ScanState(kind, outcome.titles, isScanning = false, reason = reason)
             upToDate.value = outcome.status == ScanStatus.Fresh
         } catch (cancelled: CancellationException) {
@@ -216,7 +242,8 @@ class HomeViewModel @Inject constructor(
             kind = kind,
             filters = inputs.prefs.filters,
             filtersExpanded = inputs.filtersExpanded,
-            isScanning = inputs.scan.isScanning,
+            // Also "scanning" in the instant after a section switch, before the scan state caught up (no empty-rows flicker).
+            isScanning = inputs.scan.isScanning || inputs.scan.kind != kind,
             savedDataReason = inputs.scan.reason,
             hero = HeroSelector.selectSlides(top, liked, watchLater, newEpisodes, filters, today, disliked),
             liked = favouriteItems,
@@ -296,5 +323,8 @@ class HomeViewModel @Inject constructor(
 
     private companion object {
         const val KEY_FILTERS_EXPANDED = "filters_expanded"
+
+        /** Quick filter taps within this time become one scan. */
+        const val FILTER_DEBOUNCE_MS = 300L
     }
 }

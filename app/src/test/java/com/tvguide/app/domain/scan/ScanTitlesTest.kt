@@ -10,6 +10,7 @@ import com.tvguide.app.testutil.InMemoryTitleCache
 import com.tvguide.app.testutil.MutableClock
 import com.tvguide.app.testutil.title
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -279,5 +280,26 @@ class ScanTitlesTest {
         } catch (expected: CancellationException) {
             // expected
         }
+    }
+
+    @Test
+    fun `a cancelled scan saves nothing and is not marked as scanned`() = runTest {
+        val hang = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val twoGenres = Filters(genres = setOf("Drama", "Comedy"))
+        val slowSource = object : CatalogSource {
+            override suspend fun fetch(request: ScanRequest): List<com.tvguide.app.domain.model.Title> {
+                if (request == hbo) hang.await() // the second list never answers: the scan is cancelled while waiting
+                return listOf(stranger)
+            }
+        }
+        val slowScanner = ScanTitles(slowSource, cache, log, network, clock)
+
+        val job = launch { slowScanner.scan(TitleKind.TV, twoGenres) }
+        testScheduler.advanceUntilIdle()
+        job.cancel()
+        testScheduler.advanceUntilIdle()
+
+        assertTrue("nothing saved from a half-done scan", cache.load(TitleKind.TV).isEmpty())
+        assertTrue("not marked as scanned, so the next scan fetches again", log.lastScans(TitleKind.TV).isEmpty())
     }
 }
