@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
+import com.tvguide.app.data.local.DataStoreLastExportStore
 import com.tvguide.app.data.local.DataStoreNotifiedEpisodes
 import com.tvguide.app.data.local.DataStoreUserPreferencesStore
 import com.tvguide.app.data.local.UserPreferencesStore
@@ -12,65 +13,72 @@ import com.tvguide.app.data.local.db.AppDatabase
 import com.tvguide.app.data.local.db.MIGRATION_1_2
 import com.tvguide.app.data.local.db.MIGRATION_2_3
 import com.tvguide.app.data.local.db.MIGRATION_3_4
-import com.tvguide.app.data.local.db.RoomTasteStore
 import com.tvguide.app.data.local.db.MIGRATION_4_5
 import com.tvguide.app.data.local.db.RoomScanLog
 import com.tvguide.app.data.local.db.RoomServiceCache
+import com.tvguide.app.data.local.db.RoomTasteStore
 import com.tvguide.app.data.local.db.RoomTitleCache
 import com.tvguide.app.data.local.db.RoomTitleDetailsStore
 import com.tvguide.app.data.local.db.RoomWatchLaterStore
-import com.tvguide.app.data.remote.RemoteTitleDetails
-import com.tvguide.app.data.remote.tvmaze.TvMazeCastSource
-import com.tvguide.app.domain.detail.TitleDetailsRepository
-import com.tvguide.app.domain.scan.WifiMonitor
-import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.data.remote.CinemetaDetailsSource
 import com.tvguide.app.data.remote.CinemetaRemote
 import com.tvguide.app.data.remote.CinemetaSearchSource
 import com.tvguide.app.data.remote.CinemetaService
+import com.tvguide.app.data.remote.RemoteTitleDetails
 import com.tvguide.app.data.remote.RetryOnRateLimitInterceptor
 import com.tvguide.app.data.remote.TvMazeRemote
 import com.tvguide.app.data.remote.TvMazeSearchSource
 import com.tvguide.app.data.remote.TvMazeService
 import com.tvguide.app.data.remote.UserAgentInterceptor
 import com.tvguide.app.data.remote.cinemeta.CinemetaTopSource
+import com.tvguide.app.data.remote.tvmaze.TvMazeCastSource
 import com.tvguide.app.data.remote.tvmaze.TvMazeEpisodeSource
 import com.tvguide.app.data.remote.wikidata.RetrofitWikidataApi
 import com.tvguide.app.data.remote.wikidata.WikidataLanguageSource
 import com.tvguide.app.data.remote.wikidata.WikidataService
 import com.tvguide.app.data.system.AndroidNetworkStatus
+import com.tvguide.app.data.system.CacheExportFileWriter
+import com.tvguide.app.data.system.ContentResolverFileReader
+import com.tvguide.app.data.system.PickedFileReader
+import com.tvguide.app.domain.detail.TitleDetailsRepository
 import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.domain.episodes.EpisodeSource
-import com.tvguide.app.domain.taste.TasteRepository
+import com.tvguide.app.domain.exchange.ExportFileWriter
+import com.tvguide.app.domain.exchange.LastExportStore
+import com.tvguide.app.domain.exchange.ListsExporter
+import com.tvguide.app.domain.exchange.ListsTransfer
 import com.tvguide.app.domain.notify.NewEpisodeChecker
 import com.tvguide.app.domain.notify.NewEpisodeJob
 import com.tvguide.app.domain.notify.NotifiedEpisodes
 import com.tvguide.app.domain.scan.CatalogSource
 import com.tvguide.app.domain.scan.EnglishOnlyCatalogSource
 import com.tvguide.app.domain.scan.EnglishOnlyPageSource
-import com.tvguide.app.domain.scan.TopPager
 import com.tvguide.app.domain.scan.NetworkStatus
 import com.tvguide.app.domain.scan.ResolverServiceEnricher
-import com.tvguide.app.domain.scan.ServiceEnricher
 import com.tvguide.app.domain.scan.ScanTitles
+import com.tvguide.app.domain.scan.ServiceEnricher
 import com.tvguide.app.domain.scan.TitleCache
 import com.tvguide.app.domain.scan.TitleScanner
+import com.tvguide.app.domain.scan.TopPager
+import com.tvguide.app.domain.scan.WifiMonitor
 import com.tvguide.app.domain.search.MovieLanguageSource
 import com.tvguide.app.domain.search.OnlineSearch
 import com.tvguide.app.domain.search.TitleSearch
 import com.tvguide.app.domain.search.TitleSearcher
 import com.tvguide.app.domain.service.ServiceResolver
+import com.tvguide.app.domain.taste.TasteRepository
+import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import okhttp3.OkHttpClient
-import retrofit2.Retrofit
-import retrofit2.converter.scalars.ScalarsConverterFactory
 import java.time.Clock
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.scalars.ScalarsConverterFactory
 
 private val Context.appDataStore: DataStore<Preferences> by preferencesDataStore(name = "tv_guide_preferences")
 
@@ -112,6 +120,23 @@ object AppModule {
     @Provides @Singleton
     fun watchLater(db: AppDatabase, clock: Clock): WatchLaterRepository =
         WatchLaterRepository(RoomWatchLaterStore(db.watchLaterDao()), clock)
+
+    @Provides @Singleton
+    fun listsTransfer(taste: TasteRepository, watchLater: WatchLaterRepository, clock: Clock): ListsTransfer =
+        ListsTransfer(taste, watchLater, clock)
+
+    @Provides @Singleton
+    fun lastExportStore(dataStore: DataStore<Preferences>): LastExportStore = DataStoreLastExportStore(dataStore)
+
+    @Provides @Singleton
+    fun exportFileWriter(@ApplicationContext context: Context): ExportFileWriter = CacheExportFileWriter(context)
+
+    @Provides @Singleton
+    fun pickedFileReader(@ApplicationContext context: Context): PickedFileReader = ContentResolverFileReader(context)
+
+    @Provides @Singleton
+    fun listsExporter(transfer: ListsTransfer, writer: ExportFileWriter, lastExport: LastExportStore, clock: Clock): ListsExporter =
+        ListsExporter(transfer, writer, lastExport, clock)
 
     @Provides @Singleton
     fun titleCache(db: AppDatabase): TitleCache = RoomTitleCache(db.cachedTitleDao())

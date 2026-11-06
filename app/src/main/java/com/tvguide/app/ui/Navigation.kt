@@ -11,6 +11,9 @@ sealed interface AppDestination {
 
     /** The Watch later page. */
     data object WatchLater : AppDestination
+
+    /** The Export and import lists page, opened from the More item. */
+    data object ExportImport : AppDestination
     data object SeeAllTop : AppDestination
     /** "See all" of one "Because you liked" row; [likedId] is the id of the liked title the row belongs to. */
     data class SeeAllBecause(val likedId: String) : AppDestination
@@ -19,6 +22,22 @@ sealed interface AppDestination {
      * (the "load over mobile data" permission of one opening must not leak into the next). 0 = not set.
      */
     data class Detail(val ref: TitleRef, val openId: Int = 0) : AppDestination
+}
+
+/** The items of the bottom bar / rail. The Export and import page belongs to More. */
+enum class TopLevelItem {
+    HOME, LIKED, WATCH_LATER, MORE;
+
+    companion object {
+        /** The item to highlight for [destination], or null for screens that have no item of their own (detail, See all). */
+        fun of(destination: AppDestination): TopLevelItem? = when (destination) {
+            AppDestination.Home -> HOME
+            AppDestination.Liked -> LIKED
+            AppDestination.WatchLater -> WATCH_LATER
+            AppDestination.ExportImport -> MORE
+            else -> null
+        }
+    }
 }
 
 /**
@@ -71,6 +90,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             AppDestination.Home -> "home"
             AppDestination.Liked -> "liked"
             AppDestination.WatchLater -> "watch_later"
+            AppDestination.ExportImport -> "export_import"
             AppDestination.SeeAllTop -> "see_all_top"
             is AppDestination.SeeAllBecause -> "$BECAUSE_PREFIX$likedId"
             is AppDestination.Detail -> "$DETAIL_PREFIX${ref.kind.name}:${ref.id}" + if (openId != 0) "$OPEN_ID_SEPARATOR$openId" else ""
@@ -80,6 +100,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             this == "home" -> AppDestination.Home
             this == "liked" || this == "my_list" -> AppDestination.Liked // "my_list" was written by older versions
             this == "watch_later" -> AppDestination.WatchLater
+            this == "export_import" -> AppDestination.ExportImport
             this == "see_all_top" -> AppDestination.SeeAllTop
             startsWith(BECAUSE_PREFIX) -> removePrefix(BECAUSE_PREFIX).takeIf { it.isNotEmpty() }?.let { AppDestination.SeeAllBecause(it) }
             startsWith(DETAIL_PREFIX) -> detailOrNull(removePrefix(DETAIL_PREFIX))

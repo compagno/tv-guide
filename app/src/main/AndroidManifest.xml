@@ -23,6 +23,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Lets the share sheet read the export file (see res/xml/file_paths.xml). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.exports"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- We create WorkManager ourselves (in TvGuideApp) so Hilt can inject into workers. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

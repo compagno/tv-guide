@@ -56,6 +56,39 @@ object AppColors {
     /** Dark text on the amber NEW badge. */
     val OnNewEpisode = Color(0xFF2A1B00)
 
+    /** Export and import page (docs/designs/export-import): good / bad / warning tones for chips, notes and big icons. */
+    val Success = Color(0xFF4CD6A0)
+    val SuccessContainer = Color(0xFF143A2E)
+    val Danger = Color(0xFFFF6B6B)
+    val DangerText = Color(0xFFFF9A9A)
+    val DangerContainer = Color(0xFF3A2024)
+    val DangerNoteFill = Color(0xFF2A1D22)
+    val DangerNoteBorder = Color(0xFF5B2F3A)
+    val DangerNoteText = Color(0xFFFFD5D5)
+    val WarningContainer = Color(0xFF3A2D12)
+    val WarningNoteFill = Color(0xFF2C2313)
+    val WarningNoteBorder = Color(0xFF5B4513)
+    val WarningNoteText = Color(0xFFFFE3A8)
+    val InfoNoteFill = Color(0xFF14283A)
+    val InfoNoteBorder = Color(0xFF264A66)
+    val InfoNoteText = Color(0xFFCFE8FF)
+
+    /** Dark text on the amber Replace button. */
+    val OnWarning = Color(0xFF1A1200)
+
+    /** Icon tiles on the page cards: accent tile (Export) and blue tile (Import). */
+    val AccentTile = Color(0xFF2B2660)
+    val OnAccentTile = Color(0xFFCFC8FF)
+    val InfoTile = Color(0xFF12384A)
+
+    /** Switch and checkbox off state, and disabled button text. */
+    val ControlOff = Color(0xFF8A93A8)
+    val CheckboxBorder = Color(0xFF7B8397)
+    val OnDisabled = Color(0xFF7B8397)
+
+    /** Border of an import list card that is switched on. */
+    val ListCardOnBorder = Color(0xFF4B4290)
+
     /** Palette for the deterministic poster fallback gradient. */
     val PosterFallback = listOf(
         Color(0xFF6D3DF0), Color(0xFFE0457B), Color(0xFF1FA2C9), Color(0xFFF08A2E),

@@ -89,3 +89,18 @@ Search itself is unchanged (Home results grid, filter panel, heart). New only: t
 - "Because you liked <Title>" rows: up to 3 (most recent likes); header = fixed prefix + single-line title with ellipsis (prefix never truncates), subtitle "N similar shows", genres as card caption; each title only in its best-matching row; empty rows hidden.
 - User-visible text never names data providers (TVmaze, Cinemeta, Wikidata).
 - Unknown streaming service: heading "Unknown service", no subtext. Detail tiles: Last aired "d MMM yyyy"; Coming soon "EEE d MMM yyyy".
+
+## Export and import additions (docs/designs/export-import/, approved)
+Tokens (all in `AppColors`, `ui/theme/Theme.kt`):
+- **Success** `#4CD6A0` on **SuccessContainer** `#143A2E` (the "added" chip, the big tick of a finished import).
+- **Danger** `#FF6B6B` / **DangerText** `#FF9A9A` on **DangerContainer** `#3A2024` (the "removed" chip, the invalid-file icon).
+- **Note boxes** (fill / border / text): Danger `#2A1D22` / `#5B2F3A` / `#FFD5D5`; Warning `#2C2313` / `#5B4513` / `#FFE3A8`; Info `#14283A` / `#264A66` / `#CFE8FF`. **WarningContainer** `#3A2D12` is the big-icon circle of a newer-version file.
+- **AccentTile** `#2B2660` with **OnAccentTile** `#CFC8FF` (Export card and More menu icon tile); **InfoTile** `#12384A` with AccentSecondary (Import card tile).
+- **OnWarning** `#1A1200` (text on the amber Replace / "Import and remove" button). **ControlOff** `#8A93A8` (switch knob off), **CheckboxBorder** `#7B8397`, **OnDisabled** `#7B8397` (text on a disabled button). **ListCardOnBorder** `#4B4290` (border of an import list card that is switched on).
+
+Components (`ui/exchange/ExchangeWidgets.kt`, `ExportImportScreen.kt`, `ImportSheets.kt`, `ui/MoreMenu.kt`):
+- **Page card**: Surface fill, 1dp Outline border, 20dp corners, 16dp padding, 12dp gaps; Import and Export cards sit side by side on expanded windows and on tall medium windows (tablet portrait), stacked otherwise.
+- **Switch track** 52x32dp pill (Accent on, SurfaceHighest off, knob slides in `Motion.STATE_CHANGE`). **Tick box** 24dp, 6dp corners, 2dp border, Accent fill with a tick when on.
+- **Note box**: 12dp corners, icon + text in the Danger / Warning / Info colours above. **Big state**: 72dp circle with a 36dp icon, title, 14sp muted text (invalid file, empty file, import complete).
+- **Buttons**: pill, 48dp (compact 36dp visual with a 48dp touch target); Primary (Accent), Secondary (SurfaceVariant + border), Warning (amber), Disabled (SurfaceHighest).
+- **Sheet kinds** for the Import sheet: bottom sheet (compact width, 92% tall), centred dialog (rail layouts, up to 660dp wide, 86-88% tall) and full screen (short windows, a phone in landscape). The More menu is a bottom sheet with the bottom bar and a 300dp popup beside the rail.

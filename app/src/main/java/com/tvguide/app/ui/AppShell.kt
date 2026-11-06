@@ -4,12 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -21,18 +22,23 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tvguide.app.ui.components.BookmarkFilled
+import com.tvguide.app.ui.exchange.MoreIcon
 import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 
 /**
- * The app frame: bottom bar (phones) or rail (tablets / landscape) with "Home", "Liked" and "Watch later", hidden while
+ * The app frame: bottom bar (phones) or rail (tablets / landscape) with "Home", "Liked", "Watch later" and "More" (a menu), hidden while
  * [NavigationStack.showsNavigation] is false (detail screen), plus the system Back button.
  * [content] draws the current destination. Selecting a tab or pressing Back reports the new stack through
  * [onStackChange]. Which bar style is used comes from the window size class in `LocalLayoutSpec`.
@@ -47,11 +53,13 @@ fun AppShell(
 ) {
     val layout = LocalLayoutSpec.current
     val showNavigation = stack.showsNavigation
-    val onLiked = stack.current == AppDestination.Liked
-    val onWatchLater = stack.current == AppDestination.WatchLater
+    // Detail and See all screens have no item of their own; Home stays highlighted for them.
+    val selected = TopLevelItem.of(stack.current) ?: TopLevelItem.HOME
+    var showMore by rememberSaveable { mutableStateOf(false) }
     val goHome = { onStackChange(stack.selectTopLevel(AppDestination.Home)) }
     val goLiked = { onStackChange(stack.selectTopLevel(AppDestination.Liked)) }
     val goWatchLater = { onStackChange(stack.selectTopLevel(AppDestination.WatchLater)) }
+    val openMore = { showMore = true }
 
     val saveableStateHolder = rememberSaveableStateHolder()
     // A screen that left the stack for good forgets its saved state (scroll position, expanded text), so it starts
@@ -73,9 +81,10 @@ fun AppShell(
         bottomBar = {
             if (showNavigation && !layout.useNavRail) {
                 NavigationBar(Modifier.heightIn(min = 64.dp), containerColor = AppColors.Surface) {
-                    NavItem(!onLiked && !onWatchLater, "Home", Icons.Filled.Home, goHome)
-                    NavItem(onLiked, "Liked", Icons.Filled.ThumbUp, goLiked)
-                    NavItem(onWatchLater, "Watch later", BookmarkFilled, goWatchLater)
+                    NavItem(selected == TopLevelItem.HOME, "Home", Icons.Filled.Home, goHome)
+                    NavItem(selected == TopLevelItem.LIKED, "Liked", Icons.Filled.ThumbUp, goLiked)
+                    NavItem(selected == TopLevelItem.WATCH_LATER, "Watch later", BookmarkFilled, goWatchLater)
+                    NavItem(selected == TopLevelItem.MORE, "More", MoreIcon, openMore)
                 }
             }
         },
@@ -83,9 +92,11 @@ fun AppShell(
         Row(Modifier.fillMaxSize().padding(padding)) {
             if (showNavigation && layout.useNavRail) {
                 NavigationRail(containerColor = AppColors.Surface) {
-                    RailItem(!onLiked && !onWatchLater, "Home", Icons.Filled.Home, goHome)
-                    RailItem(onLiked, "Liked", Icons.Filled.ThumbUp, goLiked)
-                    RailItem(onWatchLater, "Watch later", BookmarkFilled, goWatchLater)
+                    RailItem(selected == TopLevelItem.HOME, "Home", Icons.Filled.Home, goHome)
+                    RailItem(selected == TopLevelItem.LIKED, "Liked", Icons.Filled.ThumbUp, goLiked)
+                    RailItem(selected == TopLevelItem.WATCH_LATER, "Watch later", BookmarkFilled, goWatchLater)
+                    Spacer(Modifier.weight(1f)) // More sits at the bottom of the rail
+                    RailItem(selected == TopLevelItem.MORE, "More", MoreIcon, openMore)
                 }
             }
             // Each screen keeps its own remembered state (scroll positions) while another screen is on top,
@@ -93,6 +104,16 @@ fun AppShell(
             Box(Modifier.weight(1f).fillMaxSize()) {
                 saveableStateHolder.SaveableStateProvider(key = stack.current.toString()) { content(stack.current) }
             }
+        }
+        if (showMore && showNavigation) {
+            MoreMenu(
+                asPopup = layout.useNavRail,
+                onDismiss = { showMore = false },
+                onOpenExportImport = {
+                    showMore = false
+                    onStackChange(stack.selectTopLevel(AppDestination.ExportImport))
+                },
+            )
         }
     }
 }

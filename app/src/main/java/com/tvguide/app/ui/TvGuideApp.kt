@@ -21,6 +21,7 @@ import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.ui.components.AppSnackbar
 import com.tvguide.app.ui.components.tasteMessage
 import com.tvguide.app.ui.detail.TitleDetailScreen
+import com.tvguide.app.ui.exchange.ExportImportScreen
 import com.tvguide.app.ui.home.HomeActions
 import com.tvguide.app.ui.home.HomeScreen
 import com.tvguide.app.ui.home.HomeViewModel
@@ -115,6 +116,7 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
             AppDestination.Home -> HomeScreen(state, search, actions, searchActions, gridState, scrollDistance)
             AppDestination.Liked -> MyListScreen(TrackingList.FAVOURITES, onOpenTitle = ::openDetail, onBrowse = goHome)
             AppDestination.WatchLater -> MyListScreen(TrackingList.WATCH_LATER, onOpenTitle = ::openDetail, onBrowse = goHome)
+            AppDestination.ExportImport -> ExportImportScreen(snackbarHost)
             AppDestination.SeeAllTop -> SeeAllTopScreen(state, actions, onBack = goBack)
             is AppDestination.SeeAllBecause -> SeeAllScreen(state, destination.likedId, actions, onBack = goBack)
             is AppDestination.Detail -> TitleDetailScreen(
