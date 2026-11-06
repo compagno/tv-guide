@@ -33,3 +33,15 @@ Two small fixes on the title detail screen:
 - **Genre chips:** move the genre chips to the top section of the detail screen, near the title name and the rating/reviews.
 - **Star rating alignment:** the review star rating is not vertically aligned with the elements on its sides. Align it.
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
+
+### 12. Back-to-top arrow on See all
+The See all (Top) screen also shows the back-to-top arrow (top right) when scrolled far down, the same as the Home page.
+- Reuse the Home arrow component and its "scrolled far" rule.
+- Use the designer? Not yet answered (ask when it starts). Not approved for building.
+
+### 13. Disliked on its own page
+Disliked gets its own menu item and page. This reverses the earlier decision to have no Disliked page; the owner wants it now (2026-11-06).
+- Navigation grows to include a Disliked item next to Home and My List.
+- Open points: layout (same as the Liked page, with TV Shows / Movies toggle and `MyListSorter`?), the card actions ("Remove dislike", "Move to Liked"), and how it relates to the "Show disliked" filter. Ask the owner when it starts.
+- When built, update the project memory in `CLAUDE.md` (navigation and Disliked rules).
+- Use the designer? Not yet answered (ask when it starts). Not approved for building.
