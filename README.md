@@ -110,7 +110,7 @@ The general manager (the main Claude session) coordinates every hand-off, relays
 2. When approved, the developer commits on the feature branch with a simple message.
 3. QA tests the committed branch (build, tests, live data).
 4. On a pass, the developer pushes the feature branch to GitHub.
-5. The owner creates the pull request, does a final review, installs and tests the APK, and gives feedback or the next idea.
+5. The developer merges the branch into `main` and pushes it (no pull requests; branches are kept on GitHub). The owner installs and tests the APK and gives feedback or the next idea.
 
 **Phase 3b - QA issues**
 If QA flags a problem, the manager double-checks it first: design issues go to the designer and code issues to the code reviewer. Unconfirmed issues are dismissed. Confirmed issues go to the developer to fix (max 1 rejection), then the designer signs off again. If it is still unresolved, the owner decides, with a suggested answer. Full rules are in `CLAUDE.md`.
