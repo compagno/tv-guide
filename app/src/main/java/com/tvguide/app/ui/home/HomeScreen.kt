@@ -231,7 +231,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
     }
     fullWidth("liked") {
         TitleCarousel(
-            title = "Liked",
+            title = "Your picks",
             subtitle = "Your saved $word",
             onSeeAll = { actions.onSeeAll(SeeAllList.LIKED) },
             isEmpty = state.likedPreview.isEmpty(),

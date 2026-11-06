@@ -56,22 +56,31 @@ abstract class MyListContentTestBase {
     // ---- headers ----
 
     @Test
-    fun `the Liked page says what it lists, which section and how many`() {
+    fun `the Liked page has no subtitle line`() {
         show(MyListUiState(list = likedList, kind = TitleKind.TV, count = 7, entries = listOf(entry(oldShow))))
-        assertTextExists("Titles you liked · TV Shows · 7")
+        assertTextMissing("Titles you liked")
+        assertTextMissing("TV Shows · 7")
     }
 
     @Test
-    fun `the Watch later page has its own subtitle`() {
+    fun `the Watch later page has no subtitle line`() {
         show(MyListUiState(list = laterList, kind = TitleKind.MOVIE, count = 2, entries = listOf(entry(oldShow))))
-        assertTextExists("Titles to watch later · Movies · 2")
+        assertTextMissing("Titles to watch later")
+        assertTextMissing("Movies · 2")
     }
 
     @Test
-    fun `an empty list leaves the count out of the subtitle`() {
+    fun `an empty page has no subtitle line either`() {
         show(MyListUiState(list = likedList, kind = TitleKind.TV, count = 0))
-        assertTextExists("Titles you liked · TV Shows")
-        assertTextMissing("TV Shows · 0")
+        assertTextMissing("Titles you liked")
+    }
+
+    @Test
+    fun `the header keeps the page title and the section toggle`() {
+        show(MyListUiState(list = likedList, kind = TitleKind.TV, count = 1, entries = listOf(entry(oldShow))))
+        compose.onNode(hasText("Liked")).assertExists()
+        compose.onNode(hasClickAction() and hasText("TV Shows")).assertExists()
+        compose.onNode(hasClickAction() and hasText("Movies")).assertExists()
     }
 
     // ---- toggles ----
@@ -115,17 +124,29 @@ abstract class MyListContentTestBase {
     }
 
     @Test
-    fun `on the Liked page the remove button says Liked`() {
-        val removed = mutableListOf<Title>()
-        show(MyListUiState(list = likedList, count = 1, entries = listOf(entry(oldShow))), MyListActions(onRemove = { removed += it }))
-        compose.onNodeWithContentDescription("Remove Old show from Liked").performClick()
-        assertEquals(listOf(oldShow), removed)
+    fun `Liked page cards have no thumbs up button`() {
+        show(MyListUiState(list = likedList, count = 1, entries = listOf(entry(oldShow))))
+        compose.onAllNodesWithContentDescription("Remove Old show from Liked").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Like Old show").assertCountEquals(0)
     }
 
     @Test
-    fun `on the Watch later page the remove button says Watch later`() {
+    fun `Watch later page cards have no bookmark button`() {
         show(MyListUiState(list = laterList, count = 1, entries = listOf(entry(oldShow))))
-        compose.onNodeWithContentDescription("Remove Old show from Watch later").assertExists()
+        compose.onAllNodesWithContentDescription("Remove Old show from Watch later").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Watch later", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `cards on both pages are still tappable and keep their text without the icons`() {
+        val opened = mutableListOf<Title>()
+        show(
+            MyListUiState(list = laterList, count = 1, entries = listOf(entry(oldShow, also = true))),
+            MyListActions(onOpenTitle = { opened += it }),
+        )
+        assertTextExists("Also Liked")
+        compose.onAllNodesWithText("Old show").onFirst().performClick()
+        assertEquals(listOf(oldShow), opened)
     }
 
     // ---- hints ----
@@ -241,58 +262,6 @@ abstract class MyListContentTestBase {
     fun `a section with titles never shows the switch offer`() {
         show(MyListUiState(count = 1, otherSectionCount = 3, entries = listOf(entry(oldShow))))
         assertTextMissing("You have")
-    }
-
-    // ---- removal snackbar ----
-
-    private val removedLater = TrackingChange(TrackingList.WATCH_LATER, oldShow, added = false)
-
-    @Test
-    fun `a Watch later removal shows a message with Undo`() {
-        show(MyListUiState(list = laterList, lastChange = removedLater))
-        assertTextExists("Removed Old show from Watch later")
-        assertTextExists("Undo")
-    }
-
-    @Test
-    fun `a Liked removal names Liked`() {
-        show(MyListUiState(lastChange = TrackingChange(TrackingList.FAVOURITES, oldShow, added = false)))
-        assertTextExists("Removed Old show from Liked")
-    }
-
-    @Test
-    fun `tapping Undo asks to undo and does not also dismiss`() {
-        var undone = 0
-        var dismissed = 0
-        show(
-            MyListUiState(list = laterList, lastChange = removedLater),
-            MyListActions(onUndo = { undone++ }, onDismissChange = { dismissed++ }),
-        )
-
-        compose.onNodeWithText("Undo").performClick()
-        compose.mainClock.advanceTimeBy(5_000)
-
-        assertEquals(1, undone)
-        assertEquals(0, dismissed)
-    }
-
-    @Test
-    fun `the message goes away by itself after three seconds`() {
-        var dismissed = 0
-        show(MyListUiState(list = laterList, lastChange = removedLater), MyListActions(onDismissChange = { dismissed++ }))
-
-        compose.mainClock.advanceTimeBy(2_000)
-        assertEquals("still showing after 2s", 0, dismissed)
-        compose.mainClock.advanceTimeBy(1_500)
-
-        assertEquals(1, dismissed)
-    }
-
-    @Test
-    fun `no change means no message`() {
-        show(MyListUiState(count = 1, entries = listOf(entry(oldShow))))
-        assertTextMissing("Undo")
-        compose.onAllNodesWithContentDescription("Undo").assertCountEquals(0)
     }
 }
 

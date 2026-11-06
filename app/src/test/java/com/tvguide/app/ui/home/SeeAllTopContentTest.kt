@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -47,6 +48,12 @@ abstract class SeeAllTopContentTestBase {
     }
 
     private fun tagCount(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size
+
+    @Test
+    fun `Top See all cards keep their Like thumb`() {
+        show(SeeAllTopUiState(titles = few, hasMore = false))
+        compose.onNodeWithContentDescription("Like Severance").assertExists()
+    }
 
     @Test
     fun `the titles are shown as posters`() {

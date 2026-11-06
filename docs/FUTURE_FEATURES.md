@@ -6,6 +6,7 @@ Ideas the owner may want later. **Nothing here is approved.** A feature is only 
 
 ### 1. Export and import lists
 Share lists with someone else who has the same app. It covers **Liked** and **Watch later**, and one file covers both TV and movies. The file format must be easy to extend with new lists.
+- **Note (shared with idea 5):** the navigation gets a "More" (options) item, so the main menu stays uncluttered. Export/Import and the Disliked page live inside it. Whichever of idea 1 or idea 5 is built first creates the "More" item and its sub menu; the other one just adds its entry.
 - **Export**: one button creates an export file and opens the phone's share sheet (for example to send it over Telegram). The file holds every list.
 - **Import**: the user picks what to import, without having to untick titles one by one.
   - First, choose which lists to import (for example Liked yes, Watch later no). A list can be switched off as a whole with one tap.
@@ -28,8 +29,8 @@ The See all (Top) screen also shows the back-to-top arrow (top right) when scrol
 
 ### 5. Disliked on its own page
 Disliked gets its own menu item and page. This reverses the earlier decision to have no Disliked page; the owner wants it now (2026-11-06).
-- Navigation grows to include a Disliked item next to Home, Liked and Watch later.
-- The Disliked item and page are only available when there is at least 1 disliked title; with none, the item is hidden. Open point: what happens if the last dislike is removed while on the page.
+- Disliked lives in the "More" menu (see the note under idea 1), not as its own bottom bar/rail item.
+- The Disliked entry and page are only available when there is at least 1 disliked title; with none, the entry is hidden. Open point: what happens if the last dislike is removed while on the page.
 - Open points: layout (same as the Liked page, with TV Shows / Movies toggle and `MyListSorter`?), the card actions, and how it relates to the "Show disliked" filter. Ask the owner when it starts.
 - When built, update the project memory in `CLAUDE.md` (navigation and Disliked rules).
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.

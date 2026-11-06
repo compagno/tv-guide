@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.Button
@@ -27,18 +26,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -53,15 +46,12 @@ import com.tvguide.app.domain.favourites.MyListSorter
 import com.tvguide.app.domain.model.EpisodeInfo
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
-import com.tvguide.app.domain.tracking.TrackingChange
 import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
-import com.tvguide.app.ui.components.AppSnackbar
 import com.tvguide.app.ui.components.BookmarkFilled
 import com.tvguide.app.ui.components.EpisodeBadge
 import com.tvguide.app.ui.components.PosterImage
 import com.tvguide.app.ui.components.SegmentedToggle
-import com.tvguide.app.ui.components.TrackingChangeSnackbar
 import com.tvguide.app.ui.home.EpisodeLineRow
 import com.tvguide.app.ui.home.metaLine
 import com.tvguide.app.ui.theme.AppColors
@@ -77,7 +67,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -102,20 +91,15 @@ data class MyListUiState(
     val entries: List<MyListEntry> = emptyList(),
     val count: Int = 0,
     val otherSectionCount: Int = 0,
-    val lastChange: TrackingChange? = null,
 )
 
 /** What a list page can do. */
 data class MyListActions(
     val onSelectKind: (TitleKind) -> Unit = {},
     val onOpenTitle: (Title) -> Unit = {},
-    val onRemove: (Title) -> Unit = {},
     /** The "Browse ..." button of the empty state: goes to Home. */
     val onBrowse: () -> Unit = {},
-    /** "Undo" on the snackbar that follows a removal. */
-    val onUndo: () -> Unit = {},
-    /** The snackbar went away without Undo (after 3 seconds). */
-    val onDismissChange: () -> Unit = {},
+
 )
 
 /**
@@ -153,22 +137,17 @@ class MyListViewModel @AssistedInject constructor(
         }
     }
 
-    private val lastChange = MutableStateFlow<TrackingChange?>(null)
-    private var pendingUndo: (suspend () -> Unit)? = null
-
     private val saved = combine(
         taste.observe(TitleKind.TV, Taste.LIKED), taste.observe(TitleKind.MOVIE, Taste.LIKED),
         watchLater.observe(TitleKind.TV), watchLater.observe(TitleKind.MOVIE),
     ) { favShows, favMovies, laterShows, laterMovies -> Saved(favShows, favMovies, laterShows, laterMovies) }
 
     /** Everything the screen draws. */
-    val uiState: StateFlow<MyListUiState> = combine(preferences.preferences, saved, lastChange) { prefs, saved, change ->
-        Triple(prefs, saved, change)
-    }
-        .mapLatest { (prefs, saved, change) -> build(prefs, saved, change) }
+    val uiState: StateFlow<MyListUiState> = combine(preferences.preferences, saved) { prefs, saved -> prefs to saved }
+        .mapLatest { (prefs, saved) -> build(prefs, saved) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, MyListUiState(list = list))
 
-    private suspend fun build(prefs: UserPreferences, saved: Saved, change: TrackingChange?): MyListUiState {
+    private suspend fun build(prefs: UserPreferences, saved: Saved): MyListUiState {
         val kind = prefs.kind
         val otherList = if (list == TrackingList.FAVOURITES) TrackingList.WATCH_LATER else TrackingList.FAVOURITES
         val otherIds = saved.of(otherList, kind).map { it.id }.toSet()
@@ -183,7 +162,6 @@ class MyListViewModel @AssistedInject constructor(
             entries = items.map { MyListEntry(it, alsoInOtherList = it.title.id in otherIds) },
             count = saved.of(list, kind).size,
             otherSectionCount = saved.of(list, if (kind == TitleKind.TV) TitleKind.MOVIE else TitleKind.TV).size,
-            lastChange = change,
         )
     }
 
@@ -198,57 +176,22 @@ class MyListViewModel @AssistedInject constructor(
     fun selectKind(kind: TitleKind) {
         viewModelScope.launch { preferences.setKind(kind) }
     }
-
-    /** Removes [title] from the list on screen (thumbs up or bookmark on the card). */
-    fun remove(title: Title) {
-        viewModelScope.launch {
-            if (list == TrackingList.FAVOURITES) {
-                val result = taste.toggleLike(title)
-                pendingUndo = { taste.undo(result) }
-                lastChange.value = TrackingChange(list, result.title, added = result.now == Taste.LIKED)
-            } else {
-                val result = watchLater.toggle(title)
-                pendingUndo = { watchLater.undo(result) }
-                lastChange.value = TrackingChange(list, result.title, result.added)
-            }
-        }
-    }
-
-    /** Puts back what the last removal took away. */
-    fun undoLastChange() {
-        val undo = pendingUndo ?: return
-        pendingUndo = null
-        lastChange.value = null
-        viewModelScope.launch { undo() }
-    }
-
-    /** Forgets the last removal (its message is gone, so Undo is no longer possible). */
-    fun dismissChange() {
-        pendingUndo = null
-        lastChange.value = null
-    }
 }
 
 // ---- screen -------------------------------------------------------------------------------------------------
 
 private fun TrackingList.label() = if (this == TrackingList.FAVOURITES) "Liked" else "Watch later"
 
-private fun TrackingList.subtitleText() = if (this == TrackingList.FAVOURITES) "Titles you liked" else "Titles to watch later"
-
-private fun TitleKind.sectionName() = if (this == TitleKind.TV) "TV Shows" else "Movies"
-
 /** "TV shows" / "movies" (lower case, plural) used inside sentences. */
 private fun TitleKind.words() = if (this == TitleKind.TV) "TV shows" else "movies"
 
 /**
  * Body of the Liked page and the Watch later page (no ViewModel), so it can be tested on its own. Header with the
- * section toggle, then the cards or an empty state; removal messages with Undo appear at the bottom.
+ * section toggle, then the cards or an empty state. Cards have no thumbs up or bookmark: titles are removed from Home or the detail screen.
  */
 @Composable
 fun MyListContent(state: MyListUiState, actions: MyListActions, modifier: Modifier = Modifier) {
     val layout = LocalLayoutSpec.current
-    val snackbarHost = remember { SnackbarHostState() }
-    TrackingChangeSnackbar(state.lastChange, snackbarHost, actions.onUndo, actions.onDismissChange)
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(state, actions)
@@ -266,25 +209,19 @@ fun MyListContent(state: MyListUiState, actions: MyListActions, modifier: Modifi
                 }
             }
         }
-        SnackbarHost(snackbarHost, Modifier.align(Alignment.BottomCenter).padding(Spacing.Md)) { AppSnackbar(it) }
     }
 }
 
-/** Page title and subtitle on the left, the TV Shows | Movies toggle on the right. */
+/** Page title on the left, the TV Shows | Movies toggle on the right. */
 @Composable
 private fun ScreenHeader(state: MyListUiState, actions: MyListActions) {
     val layout = LocalLayoutSpec.current
-    val subtitle = listOfNotNull(state.list.subtitleText(), state.kind.sectionName(), state.count.takeIf { it > 0 }?.toString())
-        .joinToString(" · ")
     Row(
         Modifier.fillMaxWidth().padding(horizontal = layout.gutter).padding(top = Spacing.Md),
         horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(state.list.label(), style = MaterialTheme.typography.titleLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        Text(state.list.label(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         SegmentedToggle(state.kind, actions.onSelectKind)
     }
 }
@@ -360,7 +297,7 @@ private fun MyListCard(entry: MyListEntry, list: TrackingList, actions: MyListAc
                     EpisodeBadge(it, Modifier.align(Alignment.TopStart).padding(4.dp))
                 }
             }
-            Column(Modifier.weight(1f).padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(title.name, style = MaterialTheme.typography.titleMedium)
                 Text(metaLine(title), style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
                 EpisodeInfoFormatter.lines(entry.item.episodeInfo).forEach { EpisodeLineRow(it) }
@@ -371,24 +308,6 @@ private fun MyListCard(entry: MyListEntry, list: TrackingList, actions: MyListAc
                     )
                 }
             }
-        }
-        // Thumbs up on Liked, accent bookmark on Watch later: both remove the title from the list on screen.
-        val removeDescription = "Remove ${title.name} from ${list.label()}"
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .size(48.dp)
-                .clip(CircleShape)
-                .clickable(onClickLabel = removeDescription) { actions.onRemove(title) }
-                .semantics { contentDescription = removeDescription },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                if (isFavourites) Icons.Filled.ThumbUp else BookmarkFilled,
-                contentDescription = null,
-                tint = if (isFavourites) AppColors.Liked else AppColors.Accent,
-                modifier = Modifier.size(22.dp),
-            )
         }
     }
 }

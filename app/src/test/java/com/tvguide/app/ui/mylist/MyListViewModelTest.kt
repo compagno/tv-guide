@@ -176,63 +176,6 @@ class MyListViewModelTest {
     }
 
     @Test
-    fun `removing from Watch later leaves Liked alone and can be undone`() = runTest {
-        add(oldShow, freshShow, to = TrackingList.FAVOURITES)
-        add(oldShow, freshShow, to = TrackingList.WATCH_LATER)
-        val later = start(TrackingList.WATCH_LATER)
-
-        later.remove(oldShow)
-        advanceUntilIdle()
-
-        assertEquals(listOf("Fresh show"), later.names())
-        assertEquals(TrackingList.WATCH_LATER, later.uiState.value.lastChange?.list)
-        assertEquals(false, later.uiState.value.lastChange?.added)
-        assertEquals("Liked untouched", listOf("Fresh show", "Old show"), start(TrackingList.FAVOURITES).names())
-
-        later.undoLastChange()
-        advanceUntilIdle()
-        assertEquals(listOf("Fresh show", "Old show"), later.names())
-        assertNull(later.uiState.value.lastChange)
-    }
-
-    @Test
-    fun `removing a liked title is reported as a Liked change, can be undone and dismissing clears it`() = runTest {
-        add(oldShow, to = TrackingList.FAVOURITES)
-        val liked = start()
-
-        liked.remove(oldShow)
-        advanceUntilIdle()
-        assertEquals(TrackingList.FAVOURITES, liked.uiState.value.lastChange?.list)
-        assertTrue(liked.uiState.value.entries.isEmpty())
-
-        liked.undoLastChange()
-        advanceUntilIdle()
-        assertEquals(listOf("Old show"), liked.names())
-
-        liked.remove(oldShow)
-        advanceUntilIdle()
-        liked.dismissChange()
-        advanceUntilIdle()
-        assertNull(liked.uiState.value.lastChange)
-        assertTrue("after dismissing, Undo is no longer possible", liked.uiState.value.entries.isEmpty())
-        liked.undoLastChange()
-        advanceUntilIdle()
-        assertTrue(liked.uiState.value.entries.isEmpty())
-    }
-
-    @Test
-    fun `removing from the Liked page does not touch Watch later`() = runTest {
-        add(oldShow, to = TrackingList.FAVOURITES)
-        add(oldShow, to = TrackingList.WATCH_LATER)
-        val liked = start()
-
-        liked.remove(oldShow)
-        advanceUntilIdle()
-
-        assertEquals(listOf("Old show"), start(TrackingList.WATCH_LATER).names())
-    }
-
-    @Test
     fun `a failing episode lookup only affects that title`() = runTest {
         val zed = title("tt4", "Zed")
         val withZedNew = episodes + ("tt4" to listOf(Episode(1, 1, LocalDate.of(2026, 11, 4))))

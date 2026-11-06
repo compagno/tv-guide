@@ -29,10 +29,7 @@ fun MyListScreen(
         actions = MyListActions(
             onSelectKind = viewModel::selectKind,
             onOpenTitle = onOpenTitle,
-            onRemove = viewModel::remove,
             onBrowse = onBrowse,
-            onUndo = viewModel::undoLastChange,
-            onDismissChange = viewModel::dismissChange,
         ),
         modifier = modifier,
     )
