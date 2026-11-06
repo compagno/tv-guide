@@ -1,14 +1,15 @@
 package com.tvguide.app.ui.mylist
 
 import com.tvguide.app.data.local.UserPreferences
-import com.tvguide.app.domain.taste.TasteRepository
+import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Service
+import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
-import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.testutil.FakeEpisodeSource
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeUserPreferencesStore
@@ -32,8 +33,9 @@ import java.time.Instant
 import java.time.LocalDate
 
 /**
- * My List: Favourites | Watch later per section. Real repositories and sorter, fakes at the edges
- * (preferences, episode source). "Today" is 2026-11-05.
+ * The Liked page and the Watch later page. One ViewModel class, created once per page with the list it shows
+ * (`MyListViewModel(list, ...)`). Real repositories and sorter, fakes at the edges (preferences, episode source).
+ * "Today" is 2026-11-05.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MyListViewModelTest {
@@ -57,7 +59,7 @@ class MyListViewModelTest {
         "tt3" to listOf(Episode(1, 1, LocalDate.of(2019, 1, 1))),
     )
 
-    private suspend fun add(vararg titles: com.tvguide.app.domain.model.Title, to: TrackingList) {
+    private suspend fun add(vararg titles: Title, to: TrackingList) {
         titles.forEach {
             if (to == TrackingList.FAVOURITES) taste.toggleLike(it) else watchLater.toggle(it)
             clock.advance(Duration.ofSeconds(1))
@@ -65,10 +67,11 @@ class MyListViewModelTest {
     }
 
     private fun TestScope.start(
+        list: TrackingList = TrackingList.FAVOURITES,
         preferences: FakeUserPreferencesStore = FakeUserPreferencesStore(),
         episodeSource: FakeEpisodeSource = FakeEpisodeSource(episodes),
     ): MyListViewModel {
-        val viewModel = MyListViewModel(preferences, taste, watchLater, EpisodeInfoProvider(episodeSource, network, clock), clock)
+        val viewModel = MyListViewModel(list, preferences, taste, watchLater, EpisodeInfoProvider(episodeSource, network, clock), clock)
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -77,144 +80,156 @@ class MyListViewModelTest {
     private fun MyListViewModel.names() = uiState.value.entries.map { it.item.title.name }
 
     @Test
-    fun `starts on TV shows and Favourites, both empty`() = runTest {
-        val viewModel = start()
-        val state = viewModel.uiState.value
-        assertEquals(TitleKind.TV, state.kind)
-        assertEquals(TrackingList.FAVOURITES, state.mode)
-        assertTrue(state.entries.isEmpty())
-        assertEquals(0, state.likedCount)
-        assertEquals(0, state.watchLaterCount)
+    fun `starts on TV shows, empty, and knows which page it is`() = runTest {
+        val liked = start(TrackingList.FAVOURITES).uiState.value
+        assertEquals(TitleKind.TV, liked.kind)
+        assertEquals(TrackingList.FAVOURITES, liked.list)
+        assertTrue(liked.entries.isEmpty())
+        assertEquals(0, liked.count)
+
+        assertEquals(TrackingList.WATCH_LATER, start(TrackingList.WATCH_LATER).uiState.value.list)
     }
 
     @Test
-    fun `favourites are sorted with a new episode first`() = runTest {
+    fun `the Liked page is sorted with a new episode first`() = runTest {
         add(oldShow, freshShow, thirdShow, to = TrackingList.FAVOURITES)
-        val viewModel = start()
-        assertEquals(listOf("Fresh show", "Old show", "Third show"), viewModel.names())
+        assertEquals(listOf("Fresh show", "Old show", "Third show"), start().names())
     }
 
     @Test
-    fun `watch later uses the same sort`() = runTest {
+    fun `the Watch later page uses the same sort`() = runTest {
         add(oldShow, freshShow, thirdShow, to = TrackingList.WATCH_LATER)
-        val viewModel = start(FakeUserPreferencesStore(UserPreferences(myListMode = TrackingList.WATCH_LATER)))
-        assertEquals(listOf("Fresh show", "Old show", "Third show"), viewModel.names())
+        assertEquals(listOf("Fresh show", "Old show", "Third show"), start(TrackingList.WATCH_LATER).names())
     }
 
     @Test
-    fun `each list shows only its own titles`() = runTest {
+    fun `each page shows only its own titles`() = runTest {
         add(oldShow, to = TrackingList.FAVOURITES)
         add(freshShow, to = TrackingList.WATCH_LATER)
-        val viewModel = start()
-        assertEquals(listOf("Old show"), viewModel.names())
 
-        viewModel.selectMode(TrackingList.WATCH_LATER)
-        advanceUntilIdle()
-
-        assertEquals(listOf("Fresh show"), viewModel.names())
-        assertEquals(TrackingList.WATCH_LATER, viewModel.uiState.value.mode)
+        assertEquals(listOf("Old show"), start(TrackingList.FAVOURITES).names())
+        assertEquals(listOf("Fresh show"), start(TrackingList.WATCH_LATER).names())
     }
 
     @Test
-    fun `the chosen list is saved in the preferences and used by the next start`() = runTest {
-        val preferences = FakeUserPreferencesStore()
-        val viewModel = start(preferences)
-
-        viewModel.selectMode(TrackingList.WATCH_LATER)
-        advanceUntilIdle()
-
-        assertEquals(TrackingList.WATCH_LATER, preferences.current.myListMode)
-        assertEquals(TrackingList.WATCH_LATER, start(preferences).uiState.value.mode)
-    }
-
-    @Test
-    fun `counts are for the selected section and cover both lists`() = runTest {
+    fun `the count is the number of titles of this page in the selected section`() = runTest {
         add(oldShow, freshShow, movie, to = TrackingList.FAVOURITES)
         add(thirdShow, to = TrackingList.WATCH_LATER)
-        val viewModel = start()
 
-        assertEquals(2, viewModel.uiState.value.likedCount)
-        assertEquals(1, viewModel.uiState.value.watchLaterCount)
+        val liked = start(TrackingList.FAVOURITES)
+        assertEquals(2, liked.uiState.value.count)
+        liked.selectKind(TitleKind.MOVIE)
+        advanceUntilIdle()
+        assertEquals(1, liked.uiState.value.count)
+        assertEquals(listOf("Coraline"), liked.names())
+
+        assertEquals(1, start(TrackingList.WATCH_LATER).uiState.value.count)
+    }
+
+    @Test
+    fun `other section count is the same pages titles in the other section`() = runTest {
+        add(oldShow, freshShow, to = TrackingList.FAVOURITES)
+        add(movie, to = TrackingList.WATCH_LATER)
+        val prefs = FakeUserPreferencesStore(UserPreferences(kind = TitleKind.MOVIE))
+
+        // Liked + Movies is empty, but two TV shows are liked.
+        val liked = start(TrackingList.FAVOURITES, prefs).uiState.value
+        assertTrue(liked.entries.isEmpty())
+        assertEquals(2, liked.otherSectionCount)
+
+        // Watch later + Movies has the movie; the other section (TV) of Watch later is empty.
+        val later = start(TrackingList.WATCH_LATER, prefs).uiState.value
+        assertEquals(0, later.otherSectionCount)
+    }
+
+    @Test
+    fun `selecting a section is saved in the preferences and shared with Home`() = runTest {
+        val preferences = FakeUserPreferencesStore()
+        val viewModel = start(preferences = preferences)
 
         viewModel.selectKind(TitleKind.MOVIE)
         advanceUntilIdle()
 
-        assertEquals(1, viewModel.uiState.value.likedCount)
-        assertEquals(0, viewModel.uiState.value.watchLaterCount)
-        assertEquals(listOf("Coraline"), viewModel.names())
+        assertEquals(TitleKind.MOVIE, preferences.current.kind)
+        assertEquals(TitleKind.MOVIE, viewModel.uiState.value.kind)
     }
 
     @Test
-    fun `other section count tells how many titles of the same list wait in the other section`() = runTest {
-        add(oldShow, freshShow, to = TrackingList.FAVOURITES)
-        add(movie, to = TrackingList.WATCH_LATER)
-        val viewModel = start(FakeUserPreferencesStore(UserPreferences(kind = TitleKind.MOVIE)))
-
-        // Favourites + Movies is empty, but two TV shows are in Favourites.
-        assertTrue(viewModel.uiState.value.entries.isEmpty())
-        assertEquals(2, viewModel.uiState.value.otherSectionCount)
-    }
-
-    @Test
-    fun `a title on both lists carries the hint in both views`() = runTest {
+    fun `a title on both lists carries the hint on both pages`() = runTest {
         add(oldShow, freshShow, to = TrackingList.FAVOURITES)
         add(oldShow, to = TrackingList.WATCH_LATER)
-        val viewModel = start()
 
-        val favouritesView = viewModel.uiState.value.entries.associate { it.item.title.name to it.alsoInOtherList }
-        assertEquals(mapOf("Fresh show" to false, "Old show" to true), favouritesView)
+        val likedView = start(TrackingList.FAVOURITES).uiState.value.entries.associate { it.item.title.name to it.alsoInOtherList }
+        assertEquals(mapOf("Fresh show" to false, "Old show" to true), likedView)
 
-        viewModel.selectMode(TrackingList.WATCH_LATER)
-        advanceUntilIdle()
-        assertEquals(listOf(true), viewModel.uiState.value.entries.map { it.alsoInOtherList })
+        val laterView = start(TrackingList.WATCH_LATER).uiState.value.entries
+        assertEquals(listOf(true), laterView.map { it.alsoInOtherList })
     }
 
     @Test
-    fun `filters never hide My List items`() = runTest {
+    fun `filters never hide titles on either page`() = runTest {
         add(oldShow, freshShow, to = TrackingList.WATCH_LATER)
         val preferences = FakeUserPreferencesStore(
-            UserPreferences(filters = Filters(services = setOf(Service.NETFLIX), genres = setOf("Horror")), myListMode = TrackingList.WATCH_LATER),
+            UserPreferences(filters = Filters(services = setOf(Service.NETFLIX), genres = setOf("Horror"))),
         )
-        val viewModel = start(preferences)
-        assertEquals(2, viewModel.uiState.value.entries.size)
+        assertEquals(2, start(TrackingList.WATCH_LATER, preferences).uiState.value.entries.size)
     }
 
     @Test
-    fun `removing from watch later leaves favourites alone and can be undone`() = runTest {
+    fun `removing from Watch later leaves Liked alone and can be undone`() = runTest {
         add(oldShow, freshShow, to = TrackingList.FAVOURITES)
         add(oldShow, freshShow, to = TrackingList.WATCH_LATER)
-        val viewModel = start(FakeUserPreferencesStore(UserPreferences(myListMode = TrackingList.WATCH_LATER)))
+        val later = start(TrackingList.WATCH_LATER)
 
-        viewModel.remove(oldShow)
+        later.remove(oldShow)
         advanceUntilIdle()
 
-        assertEquals(listOf("Fresh show"), viewModel.names())
-        assertEquals(TrackingList.WATCH_LATER, viewModel.uiState.value.lastChange?.list)
-        assertEquals(false, viewModel.uiState.value.lastChange?.added)
-        viewModel.selectMode(TrackingList.FAVOURITES)
-        advanceUntilIdle()
-        assertEquals("favourites untouched", listOf("Fresh show", "Old show"), viewModel.names())
+        assertEquals(listOf("Fresh show"), later.names())
+        assertEquals(TrackingList.WATCH_LATER, later.uiState.value.lastChange?.list)
+        assertEquals(false, later.uiState.value.lastChange?.added)
+        assertEquals("Liked untouched", listOf("Fresh show", "Old show"), start(TrackingList.FAVOURITES).names())
 
-        viewModel.undoLastChange()
+        later.undoLastChange()
         advanceUntilIdle()
-        viewModel.selectMode(TrackingList.WATCH_LATER)
-        advanceUntilIdle()
-        assertEquals(listOf("Fresh show", "Old show"), viewModel.names())
+        assertEquals(listOf("Fresh show", "Old show"), later.names())
+        assertNull(later.uiState.value.lastChange)
     }
 
     @Test
-    fun `removing a favourite is reported as a favourites change and dismissing clears it`() = runTest {
+    fun `removing a liked title is reported as a Liked change, can be undone and dismissing clears it`() = runTest {
         add(oldShow, to = TrackingList.FAVOURITES)
-        val viewModel = start()
+        val liked = start()
 
-        viewModel.remove(oldShow)
+        liked.remove(oldShow)
         advanceUntilIdle()
-        assertEquals(TrackingList.FAVOURITES, viewModel.uiState.value.lastChange?.list)
-        assertTrue(viewModel.uiState.value.entries.isEmpty())
+        assertEquals(TrackingList.FAVOURITES, liked.uiState.value.lastChange?.list)
+        assertTrue(liked.uiState.value.entries.isEmpty())
 
-        viewModel.dismissChange()
+        liked.undoLastChange()
         advanceUntilIdle()
-        assertNull(viewModel.uiState.value.lastChange)
+        assertEquals(listOf("Old show"), liked.names())
+
+        liked.remove(oldShow)
+        advanceUntilIdle()
+        liked.dismissChange()
+        advanceUntilIdle()
+        assertNull(liked.uiState.value.lastChange)
+        assertTrue("after dismissing, Undo is no longer possible", liked.uiState.value.entries.isEmpty())
+        liked.undoLastChange()
+        advanceUntilIdle()
+        assertTrue(liked.uiState.value.entries.isEmpty())
+    }
+
+    @Test
+    fun `removing from the Liked page does not touch Watch later`() = runTest {
+        add(oldShow, to = TrackingList.FAVOURITES)
+        add(oldShow, to = TrackingList.WATCH_LATER)
+        val liked = start()
+
+        liked.remove(oldShow)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Old show"), start(TrackingList.WATCH_LATER).names())
     }
 
     @Test
@@ -245,7 +260,7 @@ class MyListViewModelTest {
     fun `movies are never looked up for episodes`() = runTest {
         add(movie, to = TrackingList.WATCH_LATER)
         val source = FakeEpisodeSource()
-        start(FakeUserPreferencesStore(UserPreferences(kind = TitleKind.MOVIE, myListMode = TrackingList.WATCH_LATER)), source)
+        start(TrackingList.WATCH_LATER, FakeUserPreferencesStore(UserPreferences(kind = TitleKind.MOVIE)), source)
         assertTrue(source.asked.isEmpty())
     }
 }

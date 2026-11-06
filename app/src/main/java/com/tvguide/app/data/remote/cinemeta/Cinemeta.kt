@@ -102,7 +102,7 @@ object CinemetaParser {
             imageUrl = meta["poster"].asText(),
             year = releaseInfo.leadingYear(),
             rating = meta["imdbRating"].asText()?.toDoubleOrNull() ?: meta["imdbRating"].asDouble(),
-            // Movies keep it too: My List ranks recent releases by it.
+            // Movies keep it too: the list pages rank recent releases by it.
             premiered = released,
             isEnded = kind == TitleKind.TV && meta["status"].asText().equals("Ended", ignoreCase = true),
             country = meta["country"].asText(),

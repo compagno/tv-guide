@@ -25,7 +25,7 @@ Detail tiles are an excerpt (Where to watch + tiles); the rest of the detail scr
 - Liked (replaces My List): title "Liked", subtitle "Titles you liked - TV Shows - 7". The Liked | Watch later toggle is gone; only the TV Shows | Movies toggle remains (top right, same position as before). Same list cards and `MyListSorter`. Card button = pink thumb up (tap removes, Undo snackbar).
 - Watch later: identical layout, title "Watch later", accent bookmark button on cards. Per section.
 - Empty states (per section, per page): icon circle (thumb up pink / bookmark accent), heading, one sentence, primary "Browse TV shows / movies" button to Home.
-- Motion: removing a card slides it 24dp right and fades (280ms) then the grid reflows; nav selection pill 220ms; page content fades in 450ms. Switching pages keeps each page's scroll position (existing AppShell behaviour).
+- Motion: nav selection pill 220ms; page content fades in 450ms; removing a card lets the grid reflow with a short animation. The 280ms slide-out-and-fade of a removed card is a deliberate scope cut (not built). Switching pages keeps each page's scroll position (existing AppShell behaviour).
 
 ## Part 4 - "Because you liked <Title>"
 - Replaces the single "Suggested for you" row with up to 3 rows, one per most recent liked title. Header: fixed prefix "Because you liked " plus the title, single line. Only the TITLE truncates with an ellipsis; the prefix never does, and "See all" keeps its place at the right. Subtitle: "N similar shows". Card caption: the shared genres (accent-blue, as the old reason text).
@@ -45,5 +45,5 @@ Other notes were checked and are already neutral: "Offline - showing saved data"
 
 ## Part 9 - date with year
 - Last aired tile: "Dead Man's Hand - 12 Mar 2026" (format `d MMM yyyy`, no weekday; the date is bold and never wraps mid-date).
-- Coming soon tile (owner decision): "Ghost Town - Fri 14 Nov 2026" (`EEE d MMM yyyy`; weekday kept because it helps for upcoming dates). The movie Release tile already shows the full date.
+- Coming soon tile (owner decision): "Ghost Town - Sat 14 Nov 2026" (`EEE d MMM yyyy`; weekday kept because it helps for upcoming dates). The movie Release tile already shows the full date.
 - NEW state (amber border, pulsing tag) and RECENT tag unchanged.

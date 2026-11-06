@@ -16,7 +16,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The one place that works out new / recent / upcoming episodes of a show, shared by Home and My List so a show
+ * The one place that works out new / recent / upcoming episodes of a show, shared by Home and the Liked and Watch later pages so a show
  * is requested at most once per day. Wi-Fi only: off Wi-Fi nothing is requested and only what was found earlier
  * today is used (otherwise [EpisodeInfo.NONE]). Safe to call from several coroutines at once.
  */
@@ -94,7 +94,7 @@ data class EpisodeLine(val kind: EpisodeLineKind, val text: String)
 /** Badge drawn on a poster card or hero: amber NEW or grey RECENT, with the short episode label. */
 data class CardBadge(val kind: EpisodeLineKind, val label: String)
 
-/** Turns [EpisodeInfo] into the text shown on the My List screen and badges. */
+/** Turns [EpisodeInfo] into the text shown on the Liked and Watch later pages and badges. */
 object EpisodeInfoFormatter {
     private val DAY_FORMAT = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 
@@ -108,7 +108,7 @@ object EpisodeInfoFormatter {
         else -> null
     }
 
-    /** Lines for the My List card. Never empty: falls back to a single NONE line. */
+    /** Lines for a Liked or Watch later card. Never empty: falls back to a single NONE line. */
     fun lines(info: EpisodeInfo): List<EpisodeLine> {
         val lines = buildList {
             info.newEpisode?.let { add(EpisodeLine(EpisodeLineKind.NEW, "New episode: ${spelledOut(it)}")) }

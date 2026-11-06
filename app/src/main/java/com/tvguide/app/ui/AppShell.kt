@@ -25,12 +25,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.tvguide.app.ui.components.BookmarkFilled
 import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 
 /**
- * The app frame: bottom bar (phones) or rail (tablets / landscape) with "Home" and "Liked", hidden while
+ * The app frame: bottom bar (phones) or rail (tablets / landscape) with "Home", "Liked" and "Watch later", hidden while
  * [NavigationStack.showsNavigation] is false (detail screen), plus the system Back button.
  * [content] draws the current destination. Selecting a tab or pressing Back reports the new stack through
  * [onStackChange]. Which bar style is used comes from the window size class in `LocalLayoutSpec`.
@@ -45,9 +47,11 @@ fun AppShell(
 ) {
     val layout = LocalLayoutSpec.current
     val showNavigation = stack.showsNavigation
-    val onMyList = stack.current == AppDestination.MyList
+    val onLiked = stack.current == AppDestination.Liked
+    val onWatchLater = stack.current == AppDestination.WatchLater
     val goHome = { onStackChange(stack.selectTopLevel(AppDestination.Home)) }
-    val goMyList = { onStackChange(stack.selectTopLevel(AppDestination.MyList)) }
+    val goLiked = { onStackChange(stack.selectTopLevel(AppDestination.Liked)) }
+    val goWatchLater = { onStackChange(stack.selectTopLevel(AppDestination.WatchLater)) }
 
     val saveableStateHolder = rememberSaveableStateHolder()
     // A screen that left the stack for good forgets its saved state (scroll position, expanded text), so it starts
@@ -69,8 +73,9 @@ fun AppShell(
         bottomBar = {
             if (showNavigation && !layout.useNavRail) {
                 NavigationBar(Modifier.heightIn(min = 64.dp), containerColor = AppColors.Surface) {
-                    NavItem(!onMyList, "Home", Icons.Filled.Home, goHome)
-                    NavItem(onMyList, "Liked", Icons.Filled.ThumbUp, goMyList)
+                    NavItem(!onLiked && !onWatchLater, "Home", Icons.Filled.Home, goHome)
+                    NavItem(onLiked, "Liked", Icons.Filled.ThumbUp, goLiked)
+                    NavItem(onWatchLater, "Watch later", BookmarkFilled, goWatchLater)
                 }
             }
         },
@@ -78,8 +83,9 @@ fun AppShell(
         Row(Modifier.fillMaxSize().padding(padding)) {
             if (showNavigation && layout.useNavRail) {
                 NavigationRail(containerColor = AppColors.Surface) {
-                    RailItem(!onMyList, "Home", Icons.Filled.Home, goHome)
-                    RailItem(onMyList, "Liked", Icons.Filled.ThumbUp, goMyList)
+                    RailItem(!onLiked && !onWatchLater, "Home", Icons.Filled.Home, goHome)
+                    RailItem(onLiked, "Liked", Icons.Filled.ThumbUp, goLiked)
+                    RailItem(onWatchLater, "Watch later", BookmarkFilled, goWatchLater)
                 }
             }
             // Each screen keeps its own remembered state (scroll positions) while another screen is on top,
@@ -97,7 +103,7 @@ private fun RowScope.NavItem(selected: Boolean, label: String, icon: ImageVector
         selected = selected,
         onClick = onClick,
         icon = { Icon(icon, contentDescription = null) },
-        label = { Text(label) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         colors = NavigationBarItemDefaults.colors(
             selectedIconColor = AppColors.OnBackground,
             selectedTextColor = AppColors.OnBackground,
@@ -114,7 +120,7 @@ private fun RailItem(selected: Boolean, label: String, icon: ImageVector, onClic
         selected = selected,
         onClick = onClick,
         icon = { Icon(icon, contentDescription = null) },
-        label = { Text(label) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         colors = NavigationRailItemDefaults.colors(
             selectedIconColor = AppColors.OnBackground,
             selectedTextColor = AppColors.OnBackground,

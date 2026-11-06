@@ -12,7 +12,7 @@ import java.time.temporal.ChronoUnit
 data class FavouriteItem(val title: Title, val episodeInfo: EpisodeInfo)
 
 /**
- * Puts My List in "most current first" order (one section at a time):
+ * Puts the Liked and Watch later pages in "most current first" order (one section at a time):
  * 1. a new episode (see [EpisodeInfo.newEpisode]) or a movie released in the last 30 days, newest first;
  * 2. an upcoming episode of a show that has not ended, soonest first;
  * 3. everything else, most recent release first.
@@ -24,7 +24,7 @@ object MyListSorter {
 
     private enum class Group { NEW, UPCOMING, OTHER }
 
-    /** Returns [items] in My List order. [today] is passed in so tests do not depend on the real clock. */
+    /** Returns [items] in list-page order. [today] is passed in so tests do not depend on the real clock. */
     fun sort(items: List<FavouriteItem>, today: LocalDate): List<FavouriteItem> {
         return items.sortedWith(
             compareBy<FavouriteItem> { groupOf(it, today).ordinal }

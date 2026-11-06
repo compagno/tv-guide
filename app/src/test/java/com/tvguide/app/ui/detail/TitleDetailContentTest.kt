@@ -124,6 +124,36 @@ abstract class TitleDetailContentTestBase {
         assertTextExists("Where to watch")
     }
 
+    // ---- neutral wording and dates with year (lists-and-polish parts 8 and 9) ----
+
+    @Test
+    fun `a known service is named with a neutral Streaming service note and no data provider`() {
+        show(stateOf())
+        assertTextExists("Apple TV+")
+        assertTextExists("Streaming service")
+        assertTextMissing("TVmaze")
+        assertTextMissing("Cinemeta")
+    }
+
+    @Test
+    fun `a last aired date from an earlier year shows the year`() {
+        val tiles = EpisodeTiles(
+            AiredEpisodeTile(EpisodeRef(5, 3), "Dead Man's Hand", LocalDate.of(2026, 3, 12), EpisodeFreshness.OLD), null,
+        )
+        show(stateOf(tiles = tiles))
+        assertTextExists("Dead Man's Hand · 12 Mar 2026")
+    }
+
+    @Test
+    fun `the coming soon tile has the weekday and the year`() {
+        val tiles = EpisodeTiles(
+            AiredEpisodeTile(EpisodeRef(5, 3), null, LocalDate.of(2026, 3, 12), EpisodeFreshness.OLD),
+            UpcomingEpisodeTile(EpisodeRef(5, 4), "Ghost Town", LocalDate.of(2026, 11, 14)),
+        )
+        show(stateOf(tiles = tiles))
+        assertTextExists("Ghost Town · Sat 14 Nov 2026")
+    }
+
     @Test
     fun `an ended show says Ended`() {
         show(stateOf(details = detailsOf(silo.copy(isEnded = true))))
@@ -136,11 +166,12 @@ abstract class TitleDetailContentTestBase {
         assertTextExists("Last aired")
         assertTextExists("Season 3, Episode 4")
         assertTextExists("Cold Open")
-        assertTextExists("Mon 2 Nov")
+        assertTextExists("2 Nov 2026")
+        assertTextMissing("Mon 2 Nov")
         assertTextExists("Coming soon")
         assertTextExists("Season 3, Episode 5")
         assertTextExists("Fault Lines")
-        assertTextExists("Thu 12 Nov")
+        assertTextExists("Thu 12 Nov 2026")
         assertTextExists("NEW EPISODE")
     }
 
@@ -172,7 +203,11 @@ abstract class TitleDetailContentTestBase {
         show(stateOf(details = detailsOf(bare, overview = null, runtime = null)))
         assertTextExists("Bare show")
         assertTextExists("No description available yet.")
-        assertTextExists("Streaming service unknown")
+        assertTextExists("Unknown service")
+        assertTextMissing("Streaming service")
+        assertTextMissing("TVmaze")
+        assertTextMissing("does not list")
+        assertTextMissing("no streaming-service information")
         assertTextExists("No episode information yet")
         assertTextMissing("N/A")
         assertTextMissing(" min")
@@ -191,7 +226,11 @@ abstract class TitleDetailContentTestBase {
         assertTextExists("Movie")
         assertTextExists("NEW RELEASE")
         assertTextExists("Release")
-        assertTextExists("Streaming service unknown")
+        assertTextExists("Unknown service")
+        assertTextMissing("Streaming service")
+        assertTextMissing("TVmaze")
+        assertTextMissing("does not list")
+        assertTextMissing("no streaming-service information")
         assertTextMissing("Last aired")
     }
 

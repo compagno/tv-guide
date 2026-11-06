@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.tvguide.app.domain.detail.EpisodeDateText
 import com.tvguide.app.domain.detail.AiredEpisodeTile
 import com.tvguide.app.domain.detail.CastMember
 import com.tvguide.app.domain.detail.DetailsState
@@ -92,7 +93,6 @@ import com.tvguide.app.ui.theme.Spacing
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // The detail screen follows docs/designs/title-detail: one scrolling column in portrait, two panes in landscape.
@@ -104,8 +104,6 @@ private const val OVERVIEW_COLLAPSED_LINES = 4
 /** Scroll distance after which the top bar turns solid and shows the title (design: about 230dp). */
 private val SOLID_BAR_AFTER = Sizes.DetailBarSolidAfter
 
-private val DAY_FORMAT = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-private val FULL_DATE_FORMAT = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
 /**
  * The detail screen body (no ViewModel), so it can be tested on its own.
@@ -556,13 +554,9 @@ private fun WhereToWatchSection(state: TitleDetailUiState, title: Title) {
             Column {
                 if (service != null) {
                     Text(service.displayName, style = MaterialTheme.typography.labelLarge)
-                    Text("Streaming service (from TVmaze)", style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
+                    Text("Streaming service", style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
                 } else {
-                    Text("Streaming service unknown", style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        if (title.kind == TitleKind.TV) "TVmaze does not list a service for this show." else "Movie data has no streaming-service information.",
-                        style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted,
-                    )
+                    Text("Unknown service", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -595,14 +589,14 @@ private fun LastAiredTile(tile: AiredEpisodeTile) {
     InfoTile(
         kicker = "Last aired" + tag?.let { " · $it" }.orEmpty(),
         heading = spelledOut(tile.ref),
-        detail = listOfNotNull(tile.name, DAY_FORMAT.format(tile.date)).joinToString(" · "),
+        detail = listOfNotNull(tile.name, EpisodeDateText.lastAired(tile.date)).joinToString(" · "),
         highlight = tile.freshness == EpisodeFreshness.NEW,
     )
 }
 
 @Composable
 private fun UpcomingTile(tile: UpcomingEpisodeTile) {
-    InfoTile("Coming soon", spelledOut(tile.ref), listOfNotNull(tile.name, DAY_FORMAT.format(tile.date)).joinToString(" · "), false)
+    InfoTile("Coming soon", spelledOut(tile.ref), listOfNotNull(tile.name, EpisodeDateText.comingSoon(tile.date)).joinToString(" · "), false)
 }
 
 private fun spelledOut(ref: EpisodeRef) = "Season ${ref.season}, Episode ${ref.number}"
@@ -613,7 +607,7 @@ private fun ReleaseTile(title: Title, isNew: Boolean) {
     val fullDate = title.premiered?.let(::parseFullDate)
     val year = title.year ?: title.premiered?.take(4)?.toIntOrNull()
     val text = when {
-        fullDate != null -> "Released ${FULL_DATE_FORMAT.format(fullDate)}"
+        fullDate != null -> "Released ${EpisodeDateText.lastAired(fullDate)}"
         year != null -> "Released $year"
         else -> return
     }

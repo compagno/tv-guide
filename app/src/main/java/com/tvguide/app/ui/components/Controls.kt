@@ -289,7 +289,7 @@ fun FilterPanel(
     }
 }
 
-/** The "Show disliked" option (off by default): when on, disliked titles are no longer hidden from Top, Suggested and the hero. */
+/** The "Show disliked" option (off by default): when on, disliked titles are no longer hidden from Top, the Because rows and the hero. */
 @Composable
 private fun ShowDislikedChip(filters: Filters, onToggle: () -> Unit) {
     FilterChip("Show disliked", filters.showDisliked, onToggle)

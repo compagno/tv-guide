@@ -53,7 +53,7 @@ data class EpisodeTiles(val lastAired: AiredEpisodeTile?, val next: UpcomingEpis
     }
 }
 
-/** Release rule for movies on the detail, hero and My List screens. */
+/** Release rule for movies on the detail, hero and list pages. */
 object MovieRelease {
     /** True when [premiered] is a full date 0 to 30 days before [today]. A year alone never counts. */
     fun isNew(premiered: String?, today: LocalDate): Boolean {

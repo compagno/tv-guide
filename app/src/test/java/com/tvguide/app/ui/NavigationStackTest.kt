@@ -4,6 +4,7 @@ import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.model.TitleKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,8 +33,8 @@ class NavigationStackTest {
         val fromHome = NavigationStack().open(silo).back()!!
         assertEquals(AppDestination.Home, fromHome.current)
 
-        val fromMyList = NavigationStack().selectTopLevel(AppDestination.MyList).open(silo).back()!!
-        assertEquals(AppDestination.MyList, fromMyList.current)
+        val fromLiked = NavigationStack().selectTopLevel(AppDestination.Liked).open(silo).back()!!
+        assertEquals(AppDestination.Liked, fromLiked.current)
 
         val fromSeeAll = NavigationStack().open(AppDestination.SeeAllTop).open(silo).back()!!
         assertEquals(AppDestination.SeeAllTop, fromSeeAll.current)
@@ -54,10 +55,10 @@ class NavigationStackTest {
     }
 
     @Test
-    fun `a similar title opened from My List goes back to My List`() {
-        val stack = NavigationStack().selectTopLevel(AppDestination.MyList).open(silo).open(coraline)
+    fun `a similar title opened from Liked goes back to Liked`() {
+        val stack = NavigationStack().selectTopLevel(AppDestination.Liked).open(silo).open(coraline)
         assertEquals(coraline, stack.current)
-        assertEquals(AppDestination.MyList, stack.back()!!.current)
+        assertEquals(AppDestination.Liked, stack.back()!!.current)
     }
 
     @Test
@@ -95,14 +96,14 @@ class NavigationStackTest {
 
     @Test
     fun `a title seen only on another tab is pushed normally`() {
-        val stack = NavigationStack().selectTopLevel(AppDestination.MyList).open(silo)
-        assertEquals(listOf<AppDestination>(AppDestination.Home, AppDestination.MyList, silo), stack.entries)
+        val stack = NavigationStack().selectTopLevel(AppDestination.Liked).open(silo)
+        assertEquals(listOf<AppDestination>(AppDestination.Home, AppDestination.Liked, silo), stack.entries)
     }
 
     @Test
-    fun `My List tab keeps Home underneath so back goes to Home`() {
-        val stack = NavigationStack().selectTopLevel(AppDestination.MyList)
-        assertEquals(AppDestination.MyList, stack.current)
+    fun `Liked tab keeps Home underneath so back goes to Home`() {
+        val stack = NavigationStack().selectTopLevel(AppDestination.Liked)
+        assertEquals(AppDestination.Liked, stack.current)
         assertEquals(AppDestination.Home, stack.back()!!.current)
     }
 
@@ -119,13 +120,13 @@ class NavigationStackTest {
 
     @Test
     fun `saving and restoring gives the same stack`() {
-        val stack = NavigationStack().selectTopLevel(AppDestination.MyList).open(silo).open(coraline)
+        val stack = NavigationStack().selectTopLevel(AppDestination.Liked).open(silo).open(coraline)
         assertEquals(stack, NavigationStack.fromSaved(stack.toSaved()))
     }
 
     @Test
     fun `every kind of screen survives saving`() {
-        val stack = NavigationStack().open(AppDestination.SeeAllSuggested).open(AppDestination.SeeAllTop).open(silo)
+        val stack = NavigationStack().open(AppDestination.SeeAllBecause("tt5")).open(AppDestination.SeeAllTop).open(silo)
         assertEquals(stack, NavigationStack.fromSaved(stack.toSaved()))
     }
 
@@ -143,5 +144,72 @@ class NavigationStackTest {
         val restored = NavigationStack.fromSaved(listOf("detail:TV:tt1"))
         assertEquals(AppDestination.Home, restored.entries.first())
         assertEquals(silo, restored.current)
+    }
+
+    // ---- Liked and Watch later pages (feature lists-and-polish) ----
+
+    @Test
+    fun `Watch later tab keeps Home underneath so back goes to Home`() {
+        val stack = NavigationStack().selectTopLevel(AppDestination.WatchLater)
+        assertEquals(AppDestination.WatchLater, stack.current)
+        assertEquals(AppDestination.Home, stack.back()!!.current)
+        assertTrue(stack.showsNavigation)
+    }
+
+    @Test
+    fun `switching from Liked to Watch later replaces the page instead of stacking it`() {
+        val stack = NavigationStack().selectTopLevel(AppDestination.Liked).selectTopLevel(AppDestination.WatchLater)
+        assertEquals(listOf<AppDestination>(AppDestination.Home, AppDestination.WatchLater), stack.entries)
+    }
+
+    @Test
+    fun `a detail opened from Watch later goes back to Watch later`() {
+        val stack = NavigationStack().selectTopLevel(AppDestination.WatchLater).open(silo)
+        assertEquals(AppDestination.WatchLater, stack.back()!!.current)
+    }
+
+    @Test
+    fun `Liked and Watch later survive saving as different screens`() {
+        val liked = NavigationStack().selectTopLevel(AppDestination.Liked)
+        val later = NavigationStack().selectTopLevel(AppDestination.WatchLater)
+        assertEquals(liked, NavigationStack.fromSaved(liked.toSaved()))
+        assertEquals(later, NavigationStack.fromSaved(later.toSaved()))
+        assertNotEquals(liked.toSaved(), later.toSaved())
+    }
+
+    @Test
+    fun `a stack saved by the old app with my_list restores as Liked`() {
+        // Old versions saved the Liked page as "my_list"; a restored stack must not lose it.
+        val restored = NavigationStack.fromSaved(listOf("home", "my_list"))
+        assertEquals(listOf<AppDestination>(AppDestination.Home, AppDestination.Liked), restored.entries)
+    }
+
+    @Test
+    fun `the see all page of a Because you liked row remembers which liked title it belongs to`() {
+        val stack = NavigationStack().open(AppDestination.SeeAllBecause("tt77")).open(silo)
+        val restored = NavigationStack.fromSaved(stack.toSaved())
+        assertEquals(stack, restored)
+        assertEquals(AppDestination.SeeAllBecause("tt77"), restored.back()!!.current)
+    }
+
+    @Test
+    fun `see all pages of two different liked titles are different screens`() {
+        val stack = NavigationStack().open(AppDestination.SeeAllBecause("tt1")).open(AppDestination.SeeAllBecause("tt2"))
+        assertEquals(3, stack.entries.size)
+    }
+
+    @Test
+    fun `a saved see all because entry without an id is dropped and the rest is kept`() {
+        val restored = NavigationStack.fromSaved(listOf("home", "see_all_because:", "see_all_because", "detail:TV:tt1"))
+        assertEquals(listOf(AppDestination.Home, silo), restored.entries)
+    }
+
+    @Test
+    fun `liked title ids containing a colon or a slash survive saving`() {
+        val colon = AppDestination.SeeAllBecause("tv:123")
+        val slash = AppDestination.SeeAllBecause("movie/a:b/c")
+        val stack = NavigationStack().open(colon).open(slash)
+        val restored = NavigationStack.fromSaved(stack.toSaved())
+        assertEquals(listOf<AppDestination>(AppDestination.Home, colon, slash), restored.entries)
     }
 }

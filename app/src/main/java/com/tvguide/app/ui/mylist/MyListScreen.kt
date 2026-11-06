@@ -6,24 +6,31 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tvguide.app.domain.model.Title
+import com.tvguide.app.domain.tracking.TrackingList
 
-/** My List with its ViewModel. */
+/**
+ * The Liked page ([TrackingList.FAVOURITES]) or the Watch later page ([TrackingList.WATCH_LATER]) with its ViewModel.
+ * Each page gets its own ViewModel (the key is the list name) so they never share state.
+ */
 @Composable
 fun MyListScreen(
+    list: TrackingList,
     onOpenTitle: (Title) -> Unit,
-    onBack: () -> Unit,
+    onBrowse: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: MyListViewModel = hiltViewModel(),
+    viewModel: MyListViewModel = hiltViewModel<MyListViewModel, MyListViewModel.Factory>(
+        key = list.name,
+        creationCallback = { factory -> factory.create(list) },
+    ),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     MyListContent(
         state = state,
         actions = MyListActions(
-            onSelectMode = viewModel::selectMode,
             onSelectKind = viewModel::selectKind,
             onOpenTitle = onOpenTitle,
             onRemove = viewModel::remove,
-            onBack = onBack,
+            onBrowse = onBrowse,
             onUndo = viewModel::undoLastChange,
             onDismissChange = viewModel::dismissChange,
         ),

@@ -38,10 +38,11 @@ abstract class AppShellTestBase {
     }
 
     @Test
-    fun `Home and My List navigation is shown on Home`() {
+    fun `Home, Liked and Watch later navigation is shown on Home`() {
         show(NavigationStack())
         compose.onAllNodesWithText("Home").onFirst().assertExists()
         compose.onAllNodesWithText("Liked").onFirst().assertExists()
+        compose.onAllNodesWithText("Watch later").onFirst().assertExists()
         compose.onAllNodesWithText("showing Home").onFirst().assertExists()
     }
 
@@ -51,11 +52,12 @@ abstract class AppShellTestBase {
         compose.onAllNodesWithText("showing Detail").onFirst().assertExists()
         compose.onAllNodesWithText("Home").assertCountEquals(0)
         compose.onAllNodesWithText("Liked").assertCountEquals(0)
+        compose.onAllNodesWithText("Watch later").assertCountEquals(0)
     }
 
     @Test
-    fun `detail opened from My List also hides the navigation`() {
-        show(NavigationStack().selectTopLevel(AppDestination.MyList).open(detail))
+    fun `detail opened from Liked also hides the navigation`() {
+        show(NavigationStack().selectTopLevel(AppDestination.Liked).open(detail))
         compose.onAllNodesWithText("Liked").assertCountEquals(0)
     }
 
@@ -77,13 +79,29 @@ abstract class AppShellTestBase {
     }
 
     @Test
-    fun `tapping My List reports the new stack`() {
+    fun `tapping Liked reports the new stack`() {
         val changes = mutableListOf<NavigationStack>()
         show(NavigationStack()) { changes += it }
 
         compose.onAllNodesWithText("Liked").onFirst().performClick()
 
-        assertEquals(AppDestination.MyList, changes.single().current)
+        assertEquals(AppDestination.Liked, changes.single().current)
+    }
+
+    @Test
+    fun `tapping Watch later reports the Watch later page`() {
+        val changes = mutableListOf<NavigationStack>()
+        show(NavigationStack()) { changes += it }
+
+        compose.onAllNodesWithText("Watch later").onFirst().performClick()
+
+        assertEquals(AppDestination.WatchLater, changes.single().current)
+    }
+
+    @Test
+    fun `the old My List label is gone`() {
+        show(NavigationStack())
+        compose.onAllNodesWithText("My List").assertCountEquals(0)
     }
 
     /** A counter that lives in `rememberSaveable`, like a scroll position, so we can see whether a screen kept its state. */

@@ -148,7 +148,7 @@ object AppModule {
     @Provides @Singleton
     fun episodeSource(tvMaze: TvMazeRemote): EpisodeSource = TvMazeEpisodeSource(tvMaze, tvMaze)
 
-    /** One shared "what is new / upcoming" worker for Home and My List: one request per show and day, Wi-Fi only. */
+    /** One shared "what is new / upcoming" worker for Home and the Liked and Watch later pages: one request per show and day, Wi-Fi only. */
     @Provides @Singleton
     fun episodeInfoProvider(episodes: EpisodeSource, network: NetworkStatus, clock: Clock) =
         EpisodeInfoProvider(episodes, network, clock)

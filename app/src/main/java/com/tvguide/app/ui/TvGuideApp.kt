@@ -17,6 +17,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.model.Title
+import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.ui.components.AppSnackbar
 import com.tvguide.app.ui.components.tasteMessage
 import com.tvguide.app.ui.detail.TitleDetailScreen
@@ -71,7 +72,7 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         if (snackbarHost.currentSnackbarData == null) snackbarHost.showSnackbar("Up to date")
     }
 
-    /** Every poster, hero, My List card and search result opens the same detail screen. */
+    /** Every poster, hero, list-page card and search result opens the same detail screen. */
     fun openDetail(title: Title) {
         show(stack.open(AppDestination.Detail(TitleRef(title.id, title.kind), nextOpenId++)))
     }
@@ -87,10 +88,10 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         onToggleDislike = viewModel::toggleDislike,
         onToggleShowDisliked = viewModel::toggleShowDisliked,
         onTitleClick = ::openDetail,
+        onSeeAllBecause = { liked -> show(stack.open(AppDestination.SeeAllBecause(liked.id))) },
         onSeeAll = { list ->
             when (list) {
-                SeeAllList.LIKED -> show(stack.selectTopLevel(AppDestination.MyList)) // the Liked "See all" opens My List
-                SeeAllList.SUGGESTED -> show(stack.open(AppDestination.SeeAllSuggested))
+                SeeAllList.LIKED -> show(stack.selectTopLevel(AppDestination.Liked)) // the Liked "See all" opens the Liked page
                 SeeAllList.TOP -> show(stack.open(AppDestination.SeeAllTop))
             }
         },
@@ -103,6 +104,7 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         onTitleClick = ::openDetail,
     )
     val goBack = { stack.back()?.let(::show); Unit }
+    val goHome = { show(stack.selectTopLevel(AppDestination.Home)) }
 
     AppShell(
         stack = stack,
@@ -111,9 +113,10 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
     ) { destination ->
         when (destination) {
             AppDestination.Home -> HomeScreen(state, search, actions, searchActions, gridState, scrollDistance)
-            AppDestination.MyList -> MyListScreen(onOpenTitle = ::openDetail, onBack = goBack)
+            AppDestination.Liked -> MyListScreen(TrackingList.FAVOURITES, onOpenTitle = ::openDetail, onBrowse = goHome)
+            AppDestination.WatchLater -> MyListScreen(TrackingList.WATCH_LATER, onOpenTitle = ::openDetail, onBrowse = goHome)
             AppDestination.SeeAllTop -> SeeAllTopScreen(state, actions, onBack = goBack)
-            AppDestination.SeeAllSuggested -> SeeAllScreen(state, actions, onBack = goBack)
+            is AppDestination.SeeAllBecause -> SeeAllScreen(state, destination.likedId, actions, onBack = goBack)
             is AppDestination.Detail -> TitleDetailScreen(
                 ref = destination.ref,
                 openId = destination.openId,

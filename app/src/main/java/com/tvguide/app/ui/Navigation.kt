@@ -6,9 +6,14 @@ import com.tvguide.app.domain.model.TitleKind
 /** Every place the user can be. [Detail] carries the title it shows. */
 sealed interface AppDestination {
     data object Home : AppDestination
-    data object MyList : AppDestination
+    /** The Liked page. */
+    data object Liked : AppDestination
+
+    /** The Watch later page. */
+    data object WatchLater : AppDestination
     data object SeeAllTop : AppDestination
-    data object SeeAllSuggested : AppDestination
+    /** "See all" of one "Because you liked" row; [likedId] is the id of the liked title the row belongs to. */
+    data class SeeAllBecause(val likedId: String) : AppDestination
     /**
      * [openId] tells two openings of the same title apart, so each opening gets its own fresh screen state
      * (the "load over mobile data" permission of one opening must not leak into the next). 0 = not set.
@@ -41,7 +46,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
         return if (destination == top) this else NavigationStack(entries + destination)
     }
 
-    /** Bottom bar / rail tap: Home gives [Home]; My List gives [Home, MyList] so Back returns to Home. */
+    /** Bottom bar / rail tap: Home gives [Home]; Liked gives [Home, Liked] (likewise Watch later) so Back returns to Home. */
     fun selectTopLevel(destination: AppDestination): NavigationStack =
         if (destination == AppDestination.Home) NavigationStack() else NavigationStack(listOf(AppDestination.Home, destination))
 
@@ -53,6 +58,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
 
     companion object {
         private const val DETAIL_PREFIX = "detail:"
+        private const val BECAUSE_PREFIX = "see_all_because:"
         private const val OPEN_ID_SEPARATOR = "#"
 
         /** Reads [toSaved] output. Unreadable entries are dropped; if nothing is left the stack is just Home. */
@@ -63,17 +69,19 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
 
         private fun AppDestination.toSavedText(): String = when (this) {
             AppDestination.Home -> "home"
-            AppDestination.MyList -> "my_list"
+            AppDestination.Liked -> "liked"
+            AppDestination.WatchLater -> "watch_later"
             AppDestination.SeeAllTop -> "see_all_top"
-            AppDestination.SeeAllSuggested -> "see_all_suggested"
+            is AppDestination.SeeAllBecause -> "$BECAUSE_PREFIX$likedId"
             is AppDestination.Detail -> "$DETAIL_PREFIX${ref.kind.name}:${ref.id}" + if (openId != 0) "$OPEN_ID_SEPARATOR$openId" else ""
         }
 
         private fun String.toDestinationOrNull(): AppDestination? = when {
             this == "home" -> AppDestination.Home
-            this == "my_list" -> AppDestination.MyList
+            this == "liked" || this == "my_list" -> AppDestination.Liked // "my_list" was written by older versions
+            this == "watch_later" -> AppDestination.WatchLater
             this == "see_all_top" -> AppDestination.SeeAllTop
-            this == "see_all_suggested" -> AppDestination.SeeAllSuggested
+            startsWith(BECAUSE_PREFIX) -> removePrefix(BECAUSE_PREFIX).takeIf { it.isNotEmpty() }?.let { AppDestination.SeeAllBecause(it) }
             startsWith(DETAIL_PREFIX) -> detailOrNull(removePrefix(DETAIL_PREFIX))
             else -> null
         }

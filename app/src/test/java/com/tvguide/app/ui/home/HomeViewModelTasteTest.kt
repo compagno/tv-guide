@@ -118,7 +118,7 @@ class HomeViewModelTasteTest {
         dislike(severance)
         val state = start().state()
         // Silo is related (3 shared genres); Stranger Things shares only 2 and The Bear only 1, so they stay.
-        assertEquals(listOf("Stranger Things", "The Bear"), names(state.suggested.map { it.title }))
+        assertEquals(listOf("Stranger Things", "The Bear"), names(state.becauseRows.flatMap { it.titles }))
         assertTrue("Silo" in names(state.top))
     }
 
@@ -128,7 +128,7 @@ class HomeViewModelTasteTest {
         dislike(severance)
         watchLaterRepository.toggle(silo)
         val state = start().state()
-        assertEquals(listOf("Stranger Things", "Silo", "The Bear"), names(state.suggested.map { it.title }))
+        assertEquals(listOf("Stranger Things", "Silo", "The Bear"), names(state.becauseRows.flatMap { it.titles }))
     }
 
     @Test
@@ -136,7 +136,7 @@ class HomeViewModelTasteTest {
         like(got)
         dislike(severance)
         val state = start(FakeUserPreferencesStore(UserPreferences(filters = Filters(showDisliked = true)))).state()
-        assertEquals(listOf("Stranger Things", "Silo", "Severance", "The Bear"), names(state.suggested.map { it.title }))
+        assertEquals(listOf("Stranger Things", "Silo", "Severance", "The Bear"), names(state.becauseRows.flatMap { it.titles }))
     }
 
     // ---- hero ----
