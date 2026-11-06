@@ -24,7 +24,11 @@ android {
 
     buildTypes {
         release {
+            // Personal app, the owner sideloads it and there is no store: signing with the debug keystore
+            // is enough to make the release APK installable (an unsigned release APK cannot be installed).
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
+            isDebuggable = false
         }
     }
     compileOptions {
@@ -71,6 +75,13 @@ val copyDebugApk = tasks.register<Copy>("copyDebugApk") {
     into(rootProject.layout.projectDirectory.dir("release"))
 }
 tasks.matching { it.name == "assembleDebug" }.configureEach { finalizedBy(copyDebugApk) }
+
+// Release APK copy for installing on a phone. Own sub folder so it can never overwrite the debug copy.
+val copyReleaseApk = tasks.register<Copy>("copyReleaseApk") {
+    from(layout.buildDirectory.dir("outputs/apk/release")) { include(apkFileName) }
+    into(rootProject.layout.projectDirectory.dir("release/release-build"))
+}
+tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(copyReleaseApk) }
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
