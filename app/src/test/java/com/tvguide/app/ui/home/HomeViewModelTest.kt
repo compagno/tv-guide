@@ -210,6 +210,26 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `while the saved titles of the new section are being read no state claims the scan is done`() = runTest {
+        val readGate = CompletableDeferred<Unit>()
+        val scanner = FakeTitleScanner(saved = { kind -> if (kind == TitleKind.MOVIE) readGate.await(); catalogFor(kind) }) { kind, _ ->
+            fresh(catalogFor(kind))
+        }
+        val viewModel = start(scanner) // TV is read at once and its scan has finished
+        val states = mutableListOf<HomeUiState>()
+        backgroundScope.launch { viewModel.uiState.collect { states += it } }
+        advanceUntilIdle()
+
+        viewModel.selectKind(TitleKind.MOVIE) // the movie read is blocked: the switch is half done
+        advanceUntilIdle()
+
+        val halfDone = states.filter { it.kind == TitleKind.MOVIE && !it.isScanning && it.top.isEmpty() }
+        assertTrue("movie state that says 'done' with no titles: $halfDone", halfDone.isEmpty())
+        assertTrue(viewModel.state().isScanning)
+        assertTrue(viewModel.state().top.isEmpty())
+    }
+
+    @Test
     fun `on a cold start the saved titles show while the first scan runs`() = runTest {
         val gate = CompletableDeferred<Unit>()
         val viewModel = start(FakeTitleScanner(saved = { catalogFor(it) }) { kind, _ -> gate.await(); fresh(catalogFor(kind)) })

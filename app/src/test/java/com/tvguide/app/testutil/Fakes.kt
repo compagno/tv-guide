@@ -168,7 +168,7 @@ class FakeUserPreferencesStore(initial: UserPreferences = UserPreferences()) : U
 
 /** Scanner whose answer is scripted by the test; records every call. */
 class FakeTitleScanner(
-    private val saved: (TitleKind) -> List<Title> = { emptyList() },
+    private val saved: suspend (TitleKind) -> List<Title> = { emptyList() },
     private val onScan: suspend (TitleKind, Filters) -> ScanOutcome,
 ) : TitleScanner {
     val calls = mutableListOf<Pair<TitleKind, Filters>>()

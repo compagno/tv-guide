@@ -158,6 +158,9 @@ class HomeViewModel @Inject constructor(
         // new section at once (never the old section's): the scan then refreshes them.
         upToDate.value = false
         val previous = scanState.value
+        // Say "scanning, nothing yet" for the new section BEFORE the suspending cache read below. Otherwise the screen
+        // briefly sees the new section with the old (finished) scan state: empty rows and no skeletons.
+        if (previous.kind != kind) scanState.value = ScanState(kind, emptyList(), isScanning = true)
         val shown = if (previous.kind == kind && previous.titles.isNotEmpty()) previous.titles else savedTitlesOrEmpty(kind)
         scanState.value = ScanState(kind, shown, isScanning = true)
         try {
