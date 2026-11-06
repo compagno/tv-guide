@@ -218,7 +218,7 @@ abstract class MyListContentTestBase {
             MyListActions(onSelectKind = { kinds += it }),
         )
         assertTextExists("No liked movies yet")
-        assertTextExists("You have 2 TV shows here. Switch the section to see them.")
+        assertTextExists("You have 2 TV shows in Liked.")
         compose.onNodeWithText("Show TV shows").performClick()
         assertEquals(listOf(TitleKind.TV), kinds)
     }
@@ -226,7 +226,7 @@ abstract class MyListContentTestBase {
     @Test
     fun `the other section hint uses the singular`() {
         show(MyListUiState(list = laterList, kind = TitleKind.TV, otherSectionCount = 1))
-        assertTextExists("You have 1 movie here. Switch the section to see it.")
+        assertTextExists("You have 1 movie in Watch later.")
         compose.onNodeWithText("Show movies").assertExists()
     }
 

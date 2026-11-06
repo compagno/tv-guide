@@ -93,7 +93,6 @@ import com.tvguide.app.ui.theme.Spacing
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // The detail screen follows docs/designs/title-detail: one scrolling column in portrait, two panes in landscape.
@@ -105,7 +104,6 @@ private const val OVERVIEW_COLLAPSED_LINES = 4
 /** Scroll distance after which the top bar turns solid and shows the title (design: about 230dp). */
 private val SOLID_BAR_AFTER = Sizes.DetailBarSolidAfter
 
-private val FULL_DATE_FORMAT = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
 /**
  * The detail screen body (no ViewModel), so it can be tested on its own.
@@ -609,7 +607,7 @@ private fun ReleaseTile(title: Title, isNew: Boolean) {
     val fullDate = title.premiered?.let(::parseFullDate)
     val year = title.year ?: title.premiered?.take(4)?.toIntOrNull()
     val text = when {
-        fullDate != null -> "Released ${FULL_DATE_FORMAT.format(fullDate)}"
+        fullDate != null -> "Released ${EpisodeDateText.lastAired(fullDate)}"
         year != null -> "Released $year"
         else -> return
     }

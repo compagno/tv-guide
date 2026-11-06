@@ -41,6 +41,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tvguide.app.domain.episodes.CardBadge
 import com.tvguide.app.domain.episodes.EpisodeInfoFormatter
@@ -243,20 +244,11 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
     }
     if (state.showSkeletons) {
         fullWidth("because-skeleton") { CarouselSkeleton() }
-    } else if (state.becauseRows.isEmpty()) {
-        fullWidth("because-empty") {
-            TitleCarousel(
-                title = "Suggested for you",
-                subtitle = "Based on what you liked",
-                onSeeAll = null,
-                isEmpty = true,
-                emptyText = if (state.liked.isEmpty()) "Like some titles to get suggestions." else "No $word match your filters.",
-            ) {}
-        }
     } else {
         state.becauseRowsPreview.forEach { row ->
             fullWidth("because-${row.becauseOf.id}") {
                 // The reason lives in the row header, so the cards only show the genres they share with the liked title.
+                // The subtitle counts ALL titles of the row; the preview row is capped for the carousel.
                 val fullRow = state.becauseRow(row.becauseOf.id) ?: row
                 TitleCarousel(
                     titleContent = { BecauseTitle(row.becauseOf.name) },
@@ -317,15 +309,18 @@ private fun BecauseTitle(likedName: String) {
         Text("Because you liked ", style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
         Text(
             likedName, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
         )
     }
 }
 
-/** The genres [title] shares with [liked] (at most 2), shown as the card caption in a Because row. */
+/** How many shared genres a Because card caption names. */
+private const val MAX_SHARED_GENRES = 2
+
+/** The genres [title] shares with [liked] (at most [MAX_SHARED_GENRES]), shown as the card caption in a Because row. */
 internal fun sharedGenres(title: Title, liked: Title): String {
     val likedGenres = liked.genres.map { it.lowercase() }.toSet()
-    return title.genres.filter { it.lowercase() in likedGenres }.take(2).joinToString(", ")
+    return title.genres.filter { it.lowercase() in likedGenres }.take(MAX_SHARED_GENRES).joinToString(", ")
 }
 
 /** Row title, subtitle, "See all" and a horizontally scrolling list of posters. */

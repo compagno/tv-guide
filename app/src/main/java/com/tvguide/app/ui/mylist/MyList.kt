@@ -26,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -260,7 +262,7 @@ fun MyListContent(state: MyListUiState, actions: MyListActions, modifier: Modifi
                     verticalArrangement = Arrangement.spacedBy(Spacing.Md),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    items(state.entries, key = { it.item.title.id }) { entry -> MyListCard(entry, state.list, actions) }
+                    items(state.entries, key = { it.item.title.id }) { entry -> MyListCard(entry, state.list, actions, Modifier.animateItem()) }
                 }
             }
         }
@@ -281,7 +283,7 @@ private fun ScreenHeader(state: MyListUiState, actions: MyListActions) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(state.list.label(), style = MaterialTheme.typography.titleLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         SegmentedToggle(state.kind, actions.onSelectKind)
     }
@@ -317,30 +319,34 @@ private fun EmptyState(state: MyListUiState, actions: MyListActions) {
         if (other > 0) {
             val noun = if (otherKind == TitleKind.TV) (if (other == 1) "TV show" else "TV shows") else (if (other == 1) "movie" else "movies")
             Text(
-                "You have $other $noun here. Switch the section to see ${if (other == 1) "it" else "them"}.",
+                "You have $other $noun in ${state.list.label()}.",
                 style = MaterialTheme.typography.bodyMedium, color = AppColors.OnBackground, textAlign = TextAlign.Center,
             )
-            EmptyStateButton("Show ${otherKind.words()}") { actions.onSelectKind(otherKind) }
+            EmptyStateButton("Show ${otherKind.words()}", primary = true) { actions.onSelectKind(otherKind) }
         }
-        EmptyStateButton("Browse ${state.kind.words()}", actions.onBrowse)
+        EmptyStateButton("Browse ${state.kind.words()}", primary = other == 0, onClick = actions.onBrowse)
     }
 }
 
 @Composable
-private fun EmptyStateButton(label: String, onClick: () -> Unit) {
-    Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = AppColors.Accent, contentColor = AppColors.OnAccent)) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+private fun EmptyStateButton(label: String, primary: Boolean, onClick: () -> Unit) {
+    if (primary) {
+        Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = AppColors.Accent, contentColor = AppColors.OnAccent)) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
+    } else {
+        OutlinedButton(onClick = onClick) { Text(label, style = MaterialTheme.typography.labelLarge, color = AppColors.OnBackground) }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MyListCard(entry: MyListEntry, list: TrackingList, actions: MyListActions) {
+private fun MyListCard(entry: MyListEntry, list: TrackingList, actions: MyListActions, modifier: Modifier = Modifier) {
     val title = entry.item.title
     val layout = LocalLayoutSpec.current
     val isFavourites = list == TrackingList.FAVOURITES
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
             .background(AppColors.Surface)

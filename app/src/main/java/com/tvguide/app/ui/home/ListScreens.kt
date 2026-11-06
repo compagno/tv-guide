@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tvguide.app.domain.favourites.FavouriteItem
 import com.tvguide.app.domain.episodes.EpisodeInfoFormatter
@@ -54,7 +55,7 @@ internal fun ScreenBar(title: String, subtitle: String, onBack: () -> Unit) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
         }
     }
@@ -73,7 +74,7 @@ fun SeeAllScreen(
     val row = state.becauseRow(likedId)
     val title = "Because you liked ${row?.becauseOf?.name ?: ""}".trim()
     val titles = row?.titles.orEmpty()
-    val captions = titles.associate { it.id to sharedGenres(it, row!!.becauseOf) }
+    val captions = row?.let { r -> titles.associate { it.id to sharedGenres(it, r.becauseOf) } }.orEmpty()
     val likedIds = state.liked.map { it.title.id }.toSet()
     val filters = state.filters.forKind(state.kind)
     val filterNames = filters.services.map { it.displayName } + filters.genres

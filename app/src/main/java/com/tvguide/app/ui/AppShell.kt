@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tvguide.app.ui.components.BookmarkFilled
 import com.tvguide.app.ui.theme.AppColors
@@ -102,7 +103,7 @@ private fun RowScope.NavItem(selected: Boolean, label: String, icon: ImageVector
         selected = selected,
         onClick = onClick,
         icon = { Icon(icon, contentDescription = null) },
-        label = { Text(label) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         colors = NavigationBarItemDefaults.colors(
             selectedIconColor = AppColors.OnBackground,
             selectedTextColor = AppColors.OnBackground,
@@ -119,7 +120,7 @@ private fun RailItem(selected: Boolean, label: String, icon: ImageVector, onClic
         selected = selected,
         onClick = onClick,
         icon = { Icon(icon, contentDescription = null) },
-        label = { Text(label) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         colors = NavigationRailItemDefaults.colors(
             selectedIconColor = AppColors.OnBackground,
             selectedTextColor = AppColors.OnBackground,
