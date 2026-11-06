@@ -271,7 +271,7 @@ fun FilterPanel(
                 }
                 }
                 // Outside the scrolling chips, so it is always reachable (the genre list can be long).
-                ShowDislikedChip(filters, onToggleShowDisliked)
+                FilterGroup("Disliked titles") { ShowDislikedChip(filters, onToggleShowDisliked) }
                 Box(
                     Modifier
                         .fillMaxWidth()

@@ -95,7 +95,6 @@ fun SeeAllScreen(
                         item, item.id in likedIds, item.id in state.dislikedIds, null, captions[item.id] ?: item.caption(), item.id in captions,
                         onClick = { actions.onTitleClick(item) },
                         onToggleLike = { actions.onToggleLike(item) },
-                        onToggleDislike = { actions.onToggleDislike(item) },
                     )
                 }
             }

@@ -41,7 +41,6 @@ data class SeeAllTopActions(
     val onRetry: () -> Unit = {},
     val onTitleClick: (Title) -> Unit = {},
     val onToggleLike: (Title) -> Unit = {},
-    val onToggleDislike: (Title) -> Unit = {},
 )
 
 /** How many skeleton cards the loading row shows. */
@@ -69,7 +68,7 @@ fun SeeAllTopScreen(
         FilterSummary(filterNames)
         SeeAllTopContent(
             state, likedIds,
-            SeeAllTopActions(viewModel::onNearBottom, viewModel::retry, actions.onTitleClick, actions.onToggleLike, actions.onToggleDislike),
+            SeeAllTopActions(viewModel::onNearBottom, viewModel::retry, actions.onTitleClick, actions.onToggleLike),
         )
     }
 }
@@ -89,7 +88,10 @@ fun SeeAllTopContent(
     }
 
     val gridState = rememberLazyGridState()
-    LaunchedEffect(state.titles.size, state.isLoading, state.hasMore, state.failed, state.offWifi) {
+    LaunchedEffect(state.titles.size, state.isLoading, state.hasMore, state.failed, state.offWifi, state.savedTitlesLoaded) {
+        // While the saved titles are still being read the list is empty only because it has not arrived yet:
+        // that is not "the end of the list", so asking now would load pages the user never scrolled to.
+        if (!state.savedTitlesLoaded) return@LaunchedEffect
         if (!state.hasMore || state.isLoading || state.failed || state.offWifi) return@LaunchedEffect
         snapshotFlow {
             val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
@@ -106,15 +108,17 @@ fun SeeAllTopContent(
         verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
         modifier = modifier.fillMaxSize(),
     ) {
-        items(state.titles, key = { it.id }) { item ->
+        items(state.titles, key = { it.id }, contentType = { "poster" }) { item ->
             PosterCard(
                 item, item.id in likedIds, item.id in state.dislikedIds, null, item.caption(), false,
                 onClick = { actions.onTitleClick(item) },
                 onToggleLike = { actions.onToggleLike(item) },
-                onToggleDislike = { actions.onToggleDislike(item) },
             )
         }
-        item(span = { GridItemSpan(maxLineSpan) }, key = "footer") { Footer(state, actions.onRetry) }
+        // The key changes with the list size on purpose. A lazy grid keeps whatever item was first on screen in place
+        // when items are added before it. With a fixed key, a list that was empty (only the footer on screen) and then
+        // got its titles would keep the footer in view and jump to the bottom, which triggered loading everything.
+        item(span = { GridItemSpan(maxLineSpan) }, key = "footer-${state.titles.size}") { Footer(state, actions.onRetry) }
     }
 }
 

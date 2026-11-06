@@ -154,10 +154,12 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun scan(kind: TitleKind, filters: Filters) {
-        // Keep showing the old rows when only filters change; clear them when the section changes.
+        // Keep showing the old rows when only filters change. When the section changes, show the SAVED titles of the
+        // new section at once (never the old section's): the scan then refreshes them.
         upToDate.value = false
         val previous = scanState.value
-        scanState.value = ScanState(kind, if (previous.kind == kind) previous.titles else emptyList(), isScanning = true)
+        val shown = if (previous.kind == kind && previous.titles.isNotEmpty()) previous.titles else savedTitlesOrEmpty(kind)
+        scanState.value = ScanState(kind, shown, isScanning = true)
         try {
             val outcome = scanner.scan(kind, filters)
             val reason = (outcome.status as? ScanStatus.UsedSavedData)?.reason
@@ -171,24 +173,38 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** Saved titles for instant display; a cache problem must never stop the scan itself. */
+    private suspend fun savedTitlesOrEmpty(kind: TitleKind): List<Title> = try {
+        scanner.savedTitles(kind)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (problem: Exception) {
+        emptyList()
+    }
+
     // ---- building the screen state -----------------------------------------------------------------
 
     private suspend fun build(inputs: Inputs): HomeUiState {
         val kind = inputs.prefs.kind
         val filters = inputs.prefs.filters.forKind(kind)
+        // The liked / disliked / Watch later flows switch to the new section a moment after the preferences do, so
+        // for a short time they can still hold the old section's titles: never show those.
+        val liked = inputs.liked.filter { it.kind == kind }
+        val watchLater = inputs.watchLater.filter { it.kind == kind }
+        val disliked = inputs.disliked.filter { it.kind == kind }
         val catalog = if (inputs.scan.kind == kind) inputs.scan.titles.filter { it.kind == kind } else emptyList()
 
         // Top, Hero and Suggested only show what is relevant now (TV: aired and not ended). The same rule is
         // applied in the TV source too, but the saved cache may hold older data, so we check again here.
         val today = LocalDate.now(clock)
         val relevant = if (kind == TitleKind.TV) catalog.filter { TitleRelevance.isRelevant(it, today) } else catalog
-        val dislikedIds = inputs.disliked.map { it.id }.toSet()
+        val dislikedIds = disliked.map { it.id }.toSet()
         val top = DislikeRules.hideDisliked(relevant.filter { filters.matches(it) }, dislikedIds, filters) // Cinemeta's popularity order is kept
         val favouriteItems = MyListSorter.sort(
-            episodeInfoFor(inputs.liked).map { (title, info) -> FavouriteItem(title, info) },
+            episodeInfoFor(liked).map { (title, info) -> FavouriteItem(title, info) },
             today,
         )
-        val watchLaterItems = episodeInfoFor(inputs.watchLater)
+        val watchLaterItems = episodeInfoFor(watchLater)
         val newEpisodes: Map<String, NewEpisode> = (favouriteItems.map { it.title to it.episodeInfo } + watchLaterItems)
             .mapNotNull { (title, info) -> newEpisodeOf(info)?.let { title.id to it } }
             .toMap()
@@ -199,10 +215,10 @@ class HomeViewModel @Inject constructor(
             filtersExpanded = inputs.filtersExpanded,
             isScanning = inputs.scan.isScanning,
             savedDataReason = inputs.scan.reason,
-            hero = HeroSelector.selectSlides(top, inputs.liked, inputs.watchLater, newEpisodes, filters, today, inputs.disliked),
+            hero = HeroSelector.selectSlides(top, liked, watchLater, newEpisodes, filters, today, disliked),
             liked = favouriteItems,
             dislikedIds = dislikedIds,
-            suggested = SuggestionEngine.suggest(relevant, inputs.liked, filters, inputs.disliked, inputs.watchLater.map { it.id }.toSet()),
+            suggested = SuggestionEngine.suggest(relevant, liked, filters, disliked, watchLater.map { it.id }.toSet()),
             top = top,
             showUpToDate = inputs.upToDate,
             lastTasteChange = inputs.lastChange,

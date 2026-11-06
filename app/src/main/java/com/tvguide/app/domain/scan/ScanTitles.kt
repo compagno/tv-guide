@@ -19,6 +19,8 @@ class ScanTitles(
     /** Looks up the streaming service of TV titles; used only while a service filter is active. */
     private val serviceEnricher: ServiceEnricher? = null,
 ) : TitleScanner {
+    override suspend fun savedTitles(kind: TitleKind): List<Title> = cache.load(kind)
+
     override suspend fun scan(kind: TitleKind, filters: Filters): ScanOutcome {
         val plan = ScanPlanner.plan(kind, filters)
         val now = clock.instant()

@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,28 +99,19 @@ fun PosterImage(title: Title, modifier: Modifier = Modifier, showScrim: Boolean 
     }
 }
 
-/** Accessible names of the two buttons, shared by cards, hero and detail so tests and screen readers agree. */
+/** Accessible name of the Like thumb on cards, shared with tests and screen readers. */
 object TasteLabels {
-    /** Label of the thumbs-up button: a disliked title says "Move ... to Liked" because liking clears the dislike. */
-    fun like(name: String, isLiked: Boolean, isDisliked: Boolean) = when {
-        isLiked -> "Remove $name from Liked"
-        isDisliked -> "Move $name to Liked"
-        else -> "Like $name"
-    }
-
-    fun dislike(name: String, isDisliked: Boolean) = if (isDisliked) "Remove dislike from $name" else "Dislike $name"
+    fun like(name: String, isLiked: Boolean) = if (isLiked) "Remove $name from Liked" else "Like $name"
 }
 
 /**
- * One round thumb button: 36dp circle with a 48dp touch target, 300ms pop when it becomes active.
- * Filled icon and [activeColor] when [active], outlined on a dark scrim otherwise. The app only ships the core Material
- * icon set, which has Thumb up but no Thumb down, so the thumb is drawn upside down ([facesDown]) for Dislike.
+ * One round Like thumb button: 36dp circle with a 48dp touch target, 300ms pop when it becomes active.
+ * Filled icon and [activeColor] when [active], outlined on a dark scrim otherwise.
  */
 @Composable
 private fun ThumbButton(
     active: Boolean,
     activeColor: Color,
-    facesDown: Boolean,
     description: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -156,7 +148,7 @@ private fun ThumbButton(
                 if (active) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
                 contentDescription = null,
                 tint = AppColors.OnFilled,
-                modifier = Modifier.size(18.dp).graphicsLayer { scaleY = if (facesDown) -1f else 1f },
+                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -167,30 +159,12 @@ private fun ThumbButton(
 fun LikeButton(
     title: Title,
     isLiked: Boolean,
-    isDisliked: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) = ThumbButton(
     active = isLiked,
     activeColor = AppColors.Liked,
-    facesDown = false,
-    description = TasteLabels.like(title.name, isLiked, isDisliked),
-    onClick = onToggle,
-    modifier = modifier,
-)
-
-/** Thumbs-down button (Dislike). Slate when the title is disliked; tapping it again removes the dislike. */
-@Composable
-fun DislikeButton(
-    title: Title,
-    isDisliked: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-) = ThumbButton(
-    active = isDisliked,
-    activeColor = AppColors.Disliked,
-    facesDown = true,
-    description = TasteLabels.dislike(title.name, isDisliked),
+    description = TasteLabels.like(title.name, isLiked),
     onClick = onToggle,
     modifier = modifier,
 )
@@ -216,16 +190,16 @@ fun DislikedMarker(modifier: Modifier = Modifier) {
 @Composable
 fun EpisodeBadge(badge: CardBadge, modifier: Modifier = Modifier) {
     val isNew = badge.kind == EpisodeLineKind.NEW
-    val pulse = if (isNew && !rememberReducedMotion()) {
-        val transition = rememberInfiniteTransition(label = "badgePulse")
-        val value by transition.animateFloat(
+    // The pulse is a State that is only read while drawing (drawBehind), never in composition: otherwise every NEW
+    // badge on screen recomposed 60 times a second, all the time, which made scrolling jittery.
+    val pulse: State<Float> = if (isNew && !rememberReducedMotion()) {
+        rememberInfiniteTransition(label = "badgePulse").animateFloat(
             initialValue = 0f, targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(2_400), RepeatMode.Restart),
             label = "badgePulseValue",
         )
-        value
     } else {
-        0f
+        remember { mutableStateOf(0f) }
     }
     val shape = MaterialTheme.shapes.small
     Text(
@@ -234,11 +208,12 @@ fun EpisodeBadge(badge: CardBadge, modifier: Modifier = Modifier) {
         color = if (isNew) AppColors.OnNewEpisode else AppColors.OnMuted,
         modifier = modifier
             .drawBehind {
-                if (pulse > 0f) {
+                val progress = pulse.value
+                if (progress > 0f) {
                     // A halo that grows up to 6dp and fades out: the "pulse" of the design.
-                    val grow = 6.dp.toPx() * pulse
+                    val grow = 6.dp.toPx() * progress
                     drawRoundRect(
-                        color = AppColors.NewEpisode.copy(alpha = 0.53f * (1f - pulse)),
+                        color = AppColors.NewEpisode.copy(alpha = 0.53f * (1f - progress)),
                         topLeft = Offset(-grow, -grow),
                         size = Size(size.width + 2 * grow, size.height + 2 * grow),
                         cornerRadius = CornerRadius(8.dp.toPx() + grow),
@@ -252,7 +227,7 @@ fun EpisodeBadge(badge: CardBadge, modifier: Modifier = Modifier) {
 }
 
 /**
- * A poster with thumbs up / down, optional badge and a two-line caption.
+ * A poster with a Like thumb, optional badge and a two-line caption.
  * [caption] is the second line (service and genre, or "Because you like ...").
  */
 @Composable
@@ -265,7 +240,6 @@ fun PosterCard(
     captionIsReason: Boolean,
     onClick: () -> Unit,
     onToggleLike: () -> Unit,
-    onToggleDislike: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.clickable(onClick = onClick)) {
@@ -274,10 +248,8 @@ fun PosterCard(
             PosterImage(title, Modifier.fillMaxSize().alpha(if (isDisliked) DISLIKED_POSTER_ALPHA else 1f))
             if (isDisliked) DislikedMarker(Modifier.align(Alignment.TopStart).padding(Spacing.Sm))
             else if (badge != null) EpisodeBadge(badge, Modifier.align(Alignment.TopStart).padding(Spacing.Sm))
-            Row(Modifier.align(Alignment.BottomEnd)) {
-                DislikeButton(title, isDisliked, onToggleDislike)
-                LikeButton(title, isLiked, isDisliked, onToggleLike)
-            }
+            // Cards only have Like (also on a disliked card: liking clears the dislike). Dislike is on hero and detail.
+            LikeButton(title, isLiked, onToggleLike, Modifier.align(Alignment.BottomEnd))
         }
         Text(
             title.name,

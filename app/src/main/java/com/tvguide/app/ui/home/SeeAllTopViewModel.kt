@@ -44,6 +44,11 @@ data class SeeAllTopUiState(
     val offWifi: Boolean = false,
     /** Ids of disliked titles, so cards can be marked when "Show disliked" is on. */
     val dislikedIds: Set<String> = emptySet(),
+    /**
+     * The titles saved by the scan have been read. Until then an empty list does NOT mean "nothing here", so the
+     * screen must not ask for more (that made the list load everything the moment it opened).
+     */
+    val savedTitlesLoaded: Boolean = true, // true by default so plain states in tests and previews can load; the ViewModel starts it false
 )
 
 /**
@@ -71,6 +76,8 @@ class SeeAllTopViewModel @Inject constructor(
         val isLoading: Boolean = false,
         val failed: Boolean = false,
         val endReached: Boolean = false,
+        /** The saved scan titles were read from the cache for this section and these filters. */
+        val savedTitlesLoaded: Boolean = false,
     )
 
     private val session = MutableStateFlow(Session())
@@ -95,8 +102,9 @@ class SeeAllTopViewModel @Inject constructor(
             hasMore = hasMore(state),
             failed = state.failed,
             offWifi = !onWifi && hasMore(state),
+            savedTitlesLoaded = state.savedTitlesLoaded,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, SeeAllTopUiState())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SeeAllTopUiState(savedTitlesLoaded = false))
 
     init {
         viewModelScope.launch {
@@ -142,7 +150,7 @@ class SeeAllTopViewModel @Inject constructor(
         val keepLoading = isFirst && loadJob?.isActive == true
         session.value = Session(kind, filters, isLoading = keepLoading)
         val saved = visibleSavedTitles(kind, filters)
-        session.value = session.value.copy(scanTitles = saved)
+        session.value = session.value.copy(scanTitles = saved, savedTitlesLoaded = true)
     }
 
     /** The titles the scan saved, with the same rules as the Top row. */

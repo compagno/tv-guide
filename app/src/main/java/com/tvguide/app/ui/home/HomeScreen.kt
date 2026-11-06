@@ -52,7 +52,8 @@ import com.tvguide.app.ui.components.EmptyMessage
 import com.tvguide.app.ui.components.FilterButton
 import com.tvguide.app.ui.components.FilterPanel
 import com.tvguide.app.ui.components.HeroBanner
-import com.tvguide.app.ui.components.HomeSkeleton
+import com.tvguide.app.ui.components.CarouselSkeleton
+import com.tvguide.app.ui.components.HeroSkeleton
 import com.tvguide.app.ui.components.OfflineIndicator
 import com.tvguide.app.ui.components.PosterCard
 import com.tvguide.app.ui.components.ScanStatusPill
@@ -82,6 +83,9 @@ data class HomeActions(
     val onTitleClick: (Title) -> Unit,
     val onSeeAll: (SeeAllList) -> Unit,
 )
+
+/** Lets a carousel reuse the layout of a scrolled-away poster card for the next one. */
+private const val POSTER_CONTENT_TYPE = "poster"
 
 /** Which list a "See all" screen shows. */
 enum class SeeAllList { LIKED, SUGGESTED, TOP }
@@ -176,11 +180,7 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
                     modifier = Modifier.fillMaxSize().nestedScroll(connection),
                 ) {
-                    when {
-                        state.isScanning && state.top.isEmpty() && state.liked.isEmpty() ->
-                            fullWidth("skeleton") { HomeSkeleton() }
-                        else -> homeRows(state, likedIds, badges, actions)
-                    }
+                    homeRows(state, likedIds, badges, actions)
                 }
             }
             BackToTopOverlay(
@@ -204,7 +204,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.fullWidth(
     key: String,
     content: @Composable () -> Unit,
 ) {
-    item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = key) { content() }
 }
 
 private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
@@ -215,7 +215,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
 ) {
     val word = state.kind.plural()
     fullWidth("hero") {
-        HeroBanner(
+        if (state.showSkeletons) HeroSkeleton() else HeroBanner(
             items = state.hero,
             isLiked = { it in likedIds },
             onToggleLike = { actions.onToggleLike(it.title) },
@@ -232,33 +232,33 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
             isEmpty = state.likedPreview.isEmpty(),
             emptyText = "Tap the thumbs up on any title to add it here.",
         ) {
-            items(state.likedPreview, key = { it.title.id }) { item ->
+            items(state.likedPreview, key = { it.title.id }, contentType = { POSTER_CONTENT_TYPE }) { item ->
                 CarouselCard(item.title, likedIds, state.dislikedIds, badges, item.title.caption(), false, actions)
             }
         }
     }
     fullWidth("suggested") {
-        TitleCarousel(
+        if (state.showSkeletons) CarouselSkeleton() else TitleCarousel(
             title = "Suggested for you",
             subtitle = "Based on what you liked",
             onSeeAll = { actions.onSeeAll(SeeAllList.SUGGESTED) },
             isEmpty = state.suggestedPreview.isEmpty(),
             emptyText = if (state.liked.isEmpty()) "Like some titles to get suggestions." else "No $word match your filters.",
         ) {
-            items(state.suggestedPreview, key = { it.title.id }) { suggestion ->
+            items(state.suggestedPreview, key = { it.title.id }, contentType = { POSTER_CONTENT_TYPE }) { suggestion ->
                 CarouselCard(suggestion.title, likedIds, state.dislikedIds, badges, "Because you like ${suggestion.becauseOf.name}", true, actions)
             }
         }
     }
     fullWidth("top") {
-        TitleCarousel(
+        if (state.showSkeletons) CarouselSkeleton() else TitleCarousel(
             title = "Top $word",
             subtitle = "Most popular right now",
             onSeeAll = { actions.onSeeAll(SeeAllList.TOP) },
             isEmpty = state.topPreview.isEmpty(),
             emptyText = "No $word match your filters.",
         ) {
-            items(state.topPreview, key = { it.id }) { title ->
+            items(state.topPreview, key = { it.id }, contentType = { POSTER_CONTENT_TYPE }) { title ->
                 CarouselCard(title, likedIds, state.dislikedIds, badges, title.caption(), false, actions)
             }
         }
@@ -284,7 +284,6 @@ private fun CarouselCard(
         captionIsReason = captionIsReason,
         onClick = { actions.onTitleClick(title) },
         onToggleLike = { actions.onToggleLike(title) },
-        onToggleDislike = { actions.onToggleDislike(title) },
         modifier = Modifier.width(LocalLayoutSpec.current.posterWidth),
     )
 }
