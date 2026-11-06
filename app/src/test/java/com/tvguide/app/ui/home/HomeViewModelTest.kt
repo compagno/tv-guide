@@ -2,7 +2,8 @@ package com.tvguide.app.ui.home
 
 import androidx.lifecycle.SavedStateHandle
 import com.tvguide.app.data.local.UserPreferences
-import com.tvguide.app.domain.favourites.FavouritesRepository
+import com.tvguide.app.domain.taste.Taste
+import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.testutil.InMemoryWatchLaterStore
 import com.tvguide.app.domain.model.Episode
@@ -21,7 +22,7 @@ import com.tvguide.app.testutil.FakeEpisodeSource
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeTitleScanner
 import com.tvguide.app.testutil.FakeUserPreferencesStore
-import com.tvguide.app.testutil.InMemoryFavouritesStore
+import com.tvguide.app.testutil.InMemoryTasteStore
 import com.tvguide.app.testutil.MainDispatcherRule
 import com.tvguide.app.testutil.MutableClock
 import com.tvguide.app.testutil.title
@@ -48,7 +49,7 @@ import java.time.LocalDate
  * SavedStateHandle. The movie section has no service filter, so services are never applied to movies.
  * Carousel caps (12) live in HomeUiState (`...Preview`); "See all" uses the full lists.
  *
- * ViewModel tests use the real favourites repository, filters and selectors with fakes at the edges
+ * ViewModel tests use the real taste repository, filters and selectors with fakes at the edges
  * (scanner, preference storage, episode source). The scanner returns all saved titles of a section,
  * like the real one, so the ViewModel must do the filtering itself.
  */
@@ -75,7 +76,7 @@ class HomeViewModelTest {
 
     private fun catalogFor(kind: TitleKind) = if (kind == TitleKind.TV) tvCatalog else movieCatalog
 
-    private val favouritesRepository = FavouritesRepository(InMemoryFavouritesStore(), clock)
+    private val tasteRepository = TasteRepository(InMemoryTasteStore(), clock)
     private val watchLaterRepository = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
 
     private fun provider(episodes: com.tvguide.app.domain.episodes.EpisodeSource, network: FakeNetwork = FakeNetwork()) = EpisodeInfoProvider(episodes, network, clock)
@@ -91,7 +92,7 @@ class HomeViewModelTest {
         episodes: FakeEpisodeSource = FakeEpisodeSource(),
         savedState: SavedStateHandle = SavedStateHandle(),
     ): HomeViewModel {
-        val viewModel = HomeViewModel(preferences, favouritesRepository, watchLaterRepository, scanner, provider(episodes), clock, savedState)
+        val viewModel = HomeViewModel(preferences, tasteRepository, watchLaterRepository, scanner, provider(episodes), clock, savedState)
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -100,9 +101,9 @@ class HomeViewModelTest {
     private fun HomeViewModel.state() = uiState.value
 
     /** Marks titles as favourites one second apart, so the last one is the newest. */
-    private suspend fun favourite(vararg titles: Title) {
+    private suspend fun like(vararg titles: Title) {
         titles.forEach {
-            favouritesRepository.toggle(it)
+            tasteRepository.toggleLike(it)
             clock.advance(java.time.Duration.ofSeconds(1))
         }
     }
@@ -204,8 +205,8 @@ class HomeViewModelTest {
         val viewModel = start(scanner)
 
         viewModel.toggleFiltersPanel()
-        viewModel.toggleFavourite(silo)
-        viewModel.undoLastFavouriteChange()
+        viewModel.toggleLike(silo)
+        viewModel.undoLastTasteChange()
         advanceUntilIdle()
 
         assertEquals(1, scanner.calls.size)
@@ -257,7 +258,7 @@ class HomeViewModelTest {
 
     @Test
     fun `shows that have not premiered yet are left out of top hero and suggested`() = runTest {
-        favourite(severance)
+        like(severance)
         val future = title("u1", "Soon", genres = listOf("Drama"), popularity = 100, premiered = "2027-01-22")
         val undated = title("u2", "Undated", genres = listOf("Drama"), popularity = 99, premiered = null)
         val aired = title("u3", "Aired", genres = listOf("Drama"), popularity = 1)
@@ -270,7 +271,7 @@ class HomeViewModelTest {
 
     @Test
     fun `ended and unaired shows are hidden from top hero and suggested`() = runTest {
-        favourite(severance)
+        like(severance)
         val ended = title("s1", "Found Ended", genres = listOf("Drama"), popularity = 100, isEnded = true)
         val soon = title("s2", "Found Soon", genres = listOf("Drama"), popularity = 99, premiered = "2027-01-22")
         val undated = title("s3", "Found Undated", genres = listOf("Drama"), premiered = null)
@@ -285,7 +286,7 @@ class HomeViewModelTest {
 
     @Test
     fun `ended shows are not suggested either`() = runTest {
-        favourite(severance)
+        like(severance)
         val ended = title("p3", "Over", genres = listOf("Drama"), isEnded = true)
         val running = title("p4", "Going", genres = listOf("Drama"))
         val viewModel = start(defaultScanner { _, _ -> fresh(listOf(ended, running, severance)) })
@@ -349,7 +350,7 @@ class HomeViewModelTest {
 
     @Test
     fun `filters limit hero suggested and top`() = runTest {
-        favouritesRepository.toggle(severance)
+        tasteRepository.toggleLike(severance)
         val viewModel = start()
 
         viewModel.toggleService(Service.HULU)
@@ -365,13 +366,13 @@ class HomeViewModelTest {
 
     @Test
     fun `favourites ignore the filters`() = runTest {
-        favouritesRepository.toggle(severance) // Apple TV+
+        tasteRepository.toggleLike(severance) // Apple TV+
         val viewModel = start()
 
         viewModel.toggleService(Service.HULU)
         advanceUntilIdle()
 
-        assertEquals(listOf("Severance"), names(viewModel.state().favourites.map { it.title }))
+        assertEquals(listOf("Severance"), names(viewModel.state().liked.map { it.title }))
     }
 
     @Test
@@ -400,7 +401,7 @@ class HomeViewModelTest {
 
     @Test
     fun `suggested row is capped at 12 in displayed order while see all keeps everything`() = runTest {
-        favourite(seed)
+        like(seed)
         val viewModel = start(defaultScanner { _, _ -> fresh(manyShows + seed) })
         val state = viewModel.state()
         assertEquals(15, state.suggested.size)
@@ -409,18 +410,18 @@ class HomeViewModelTest {
 
     @Test
     fun `favourites row is capped at 12 while my list keeps everything`() = runTest {
-        favourite(*manyShows.toTypedArray())
+        like(*manyShows.toTypedArray())
         val state = start().state()
-        assertEquals(15, state.favourites.size)
+        assertEquals(15, state.liked.size)
         // No dates differ, so the alphabetical tie-break decides the order.
-        assertEquals((1..12).map { "t%02d".format(it) }, names(state.favouritesPreview.map { it.title }))
+        assertEquals((1..12).map { "t%02d".format(it) }, names(state.likedPreview.map { it.title }))
     }
 
     @Test
     fun `movies with a recent or future release date are not hidden from top and suggested`() = runTest {
         val recent = title("tt8", "Recent", kind = TitleKind.MOVIE, genres = listOf("Drama"), premiered = today.minusDays(3).toString())
         val future = title("tt9", "Future", kind = TitleKind.MOVIE, genres = listOf("Drama"), premiered = today.plusDays(30).toString())
-        favourite(pastLives)
+        like(pastLives)
         val viewModel = start(defaultScanner { _, _ -> fresh(listOf(recent, future, pastLives, coraline)) })
         viewModel.selectKind(TitleKind.MOVIE)
         advanceUntilIdle()
@@ -430,7 +431,7 @@ class HomeViewModelTest {
 
     @Test
     fun `my list shows the most current favourites first`() = runTest {
-        favourite(silo, severance, bear, abbott) // added in this order
+        like(silo, severance, bear, abbott) // added in this order
         val episodes = FakeEpisodeSource(
             mapOf(
                 "tv4" to listOf(Episode(3, 4, today.minusDays(1))), // Severance: new
@@ -439,25 +440,25 @@ class HomeViewModelTest {
             ),
         )
         val state = start(episodes = episodes).state()
-        assertEquals(listOf("Severance", "The Bear", "Silo", "Abbott Elementary"), names(state.favourites.map { it.title }))
+        assertEquals(listOf("Severance", "The Bear", "Silo", "Abbott Elementary"), names(state.liked.map { it.title }))
     }
 
     @Test
     fun `my list sorts each section on its own`() = runTest {
-        favourite(silo, severance, coraline, pastLives)
+        like(silo, severance, coraline, pastLives)
         val episodes = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(1)))))
         val viewModel = start(episodes = episodes)
-        assertEquals(listOf("Severance", "Silo"), names(viewModel.state().favourites.map { it.title }))
+        assertEquals(listOf("Severance", "Silo"), names(viewModel.state().liked.map { it.title }))
         viewModel.selectKind(TitleKind.MOVIE)
         advanceUntilIdle()
-        assertEquals(listOf("Coraline", "Past Lives"), names(viewModel.state().favourites.map { it.title }))
+        assertEquals(listOf("Coraline", "Past Lives"), names(viewModel.state().liked.map { it.title }))
     }
 
     // ---- movies have no service filter -----------------------------------------------------------
 
     @Test
     fun `a saved tv service filter does not empty the movie rows`() = runTest {
-        favourite(coraline)
+        like(coraline)
         val saved = UserPreferences(TitleKind.MOVIE, Filters(services = setOf(Service.NETFLIX)))
         val scanner = defaultScanner()
         val viewModel = start(scanner, FakeUserPreferencesStore(saved))
@@ -492,13 +493,13 @@ class HomeViewModelTest {
 
     @Test
     fun `favourites with episode info still show when the scan failed with an empty list`() = runTest {
-        favourite(silo)
+        like(silo)
         val episodes = FakeEpisodeSource(mapOf("tv3" to listOf(Episode(3, 7, today.plusDays(9)))))
         val viewModel = start(
             defaultScanner { _, _ -> ScanOutcome(emptyList(), ScanStatus.UsedSavedData(SavedDataReason.SCAN_FAILED)) },
             episodes = episodes,
         )
-        val item = viewModel.state().favourites.single()
+        val item = viewModel.state().liked.single()
         assertEquals("Silo", item.title.name)
         assertEquals(EpisodeRef(3, 7), item.episodeInfo.upcoming?.ref)
         assertTrue(viewModel.state().top.isEmpty())
@@ -506,19 +507,19 @@ class HomeViewModelTest {
 
     @Test
     fun `favourites with episode info still show when offline with an empty list`() = runTest {
-        favourite(severance)
+        like(severance)
         val episodes = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(1)))))
         val viewModel = start(
             defaultScanner { _, _ -> ScanOutcome(emptyList(), ScanStatus.UsedSavedData(SavedDataReason.NOT_ON_WIFI)) },
             episodes = episodes,
         )
         assertTrue(viewModel.state().isOffline)
-        assertEquals(EpisodeRef(3, 4), viewModel.state().favourites.single().episodeInfo.newEpisode)
+        assertEquals(EpisodeRef(3, 4), viewModel.state().liked.single().episodeInfo.newEpisode)
     }
 
     @Test
     fun `favourites still show when the filters match nothing`() = runTest {
-        favourite(silo)
+        like(silo)
         val viewModel = start()
 
         viewModel.toggleService(Service.HULU)
@@ -526,14 +527,14 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.state().top.isEmpty())
-        assertEquals(listOf("Silo"), names(viewModel.state().favourites.map { it.title }))
+        assertEquals(listOf("Silo"), names(viewModel.state().liked.map { it.title }))
     }
 
     // ---- suggestions & hero ---------------------------------------------------------------------
 
     @Test
     fun `suggestions come from the favourites and explain why`() = runTest {
-        favouritesRepository.toggle(severance)
+        tasteRepository.toggleLike(severance)
         val viewModel = start()
 
         val suggested = viewModel.state().suggested
@@ -553,7 +554,7 @@ class HomeViewModelTest {
 
     @Test
     fun `hero starts with a favourite that has a new episode`() = runTest {
-        favouritesRepository.toggle(severance)
+        tasteRepository.toggleLike(severance)
         val episodes = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(1)))))
         val viewModel = start(episodes = episodes)
 
@@ -567,7 +568,7 @@ class HomeViewModelTest {
 
     @Test
     fun `several favourites with new episodes lead the hero newest aired first`() = runTest {
-        favourite(severance, silo) // list is Silo, Severance
+        like(severance, silo) // list is Silo, Severance
         val episodes = FakeEpisodeSource(
             mapOf(
                 "tv4" to listOf(Episode(3, 4, today.minusDays(1))),
@@ -583,7 +584,7 @@ class HomeViewModelTest {
 
     @Test
     fun `four new favourites lead the hero by name when they aired the same day, then suggestions follow`() = runTest {
-        favourite(severance, silo, bear, stranger) // list is Stranger, Bear, Silo, Severance
+        like(severance, silo, bear, stranger) // list is Stranger, Bear, Silo, Severance
         val newEp = listOf(Episode(1, 1, today.minusDays(1)))
         val episodes = FakeEpisodeSource(mapOf("tv4" to newEp, "tv3" to newEp, "tv5" to newEp, "tv2" to newEp))
         val hero = start(episodes = episodes).state().hero
@@ -593,7 +594,7 @@ class HomeViewModelTest {
 
     @Test
     fun `a favourite whose episode lookup failed is not promoted to the hero`() = runTest {
-        favourite(severance, silo)
+        like(severance, silo)
         val episodes = FakeEpisodeSource(
             episodesById = mapOf("tv3" to listOf(Episode(1, 1, today.minusDays(1)))),
             failingIds = setOf("tv4"),
@@ -606,7 +607,7 @@ class HomeViewModelTest {
 
     @Test
     fun `a recent but not new favourite episode does not promote the hero`() = runTest {
-        favourite(severance)
+        like(severance)
         val episodes = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(10)))))
         val hero = start(episodes = episodes).state().hero
         assertEquals(listOf("Silo", "Stranger Things", "Game of Thrones", "The Bear"), names(hero.map { it.title }))
@@ -614,11 +615,11 @@ class HomeViewModelTest {
 
     @Test
     fun `movie favourites never produce new episode slides`() = runTest {
-        favourite(coraline)
+        like(coraline)
         val episodes = FakeEpisodeSource(mapOf("tt1" to listOf(Episode(1, 1, today))))
         val viewModel = start(episodes = episodes, preferences = FakeUserPreferencesStore(UserPreferences(kind = TitleKind.MOVIE)))
         assertTrue(viewModel.state().hero.all { it.newEpisode == null })
-        assertEquals(EpisodeInfo.NONE, viewModel.state().favourites.single().episodeInfo)
+        assertEquals(EpisodeInfo.NONE, viewModel.state().liked.single().episodeInfo)
     }
 
     @Test
@@ -633,82 +634,82 @@ class HomeViewModelTest {
     fun `toggling a title adds it to favourites and offers undo`() = runTest {
         val viewModel = start()
 
-        viewModel.toggleFavourite(silo)
+        viewModel.toggleLike(silo)
         advanceUntilIdle()
 
-        assertEquals(listOf("Silo"), names(viewModel.state().favourites.map { it.title }))
-        val change = viewModel.state().lastFavouriteChange
+        assertEquals(listOf("Silo"), names(viewModel.state().liked.map { it.title }))
+        val change = viewModel.state().lastTasteChange
         assertEquals(silo, change?.title)
-        assertEquals(true, change?.added)
+        assertEquals(Taste.LIKED, change?.now)
     }
 
     @Test
     fun `undo reverses an addition and clears the message`() = runTest {
         val viewModel = start()
-        viewModel.toggleFavourite(silo)
+        viewModel.toggleLike(silo)
         advanceUntilIdle()
 
-        viewModel.undoLastFavouriteChange()
+        viewModel.undoLastTasteChange()
         advanceUntilIdle()
 
-        assertTrue(viewModel.state().favourites.isEmpty())
-        assertNull(viewModel.state().lastFavouriteChange)
+        assertTrue(viewModel.state().liked.isEmpty())
+        assertNull(viewModel.state().lastTasteChange)
     }
 
     @Test
     fun `removing a favourite can be undone`() = runTest {
-        favouritesRepository.toggle(silo)
+        tasteRepository.toggleLike(silo)
         val viewModel = start()
 
-        viewModel.toggleFavourite(silo)
+        viewModel.toggleLike(silo)
         advanceUntilIdle()
-        assertTrue(viewModel.state().favourites.isEmpty())
-        assertEquals(false, viewModel.state().lastFavouriteChange?.added)
+        assertTrue(viewModel.state().liked.isEmpty())
+        assertNull(viewModel.state().lastTasteChange?.now)
 
-        viewModel.undoLastFavouriteChange()
+        viewModel.undoLastTasteChange()
         advanceUntilIdle()
-        assertEquals(listOf("Silo"), names(viewModel.state().favourites.map { it.title }))
+        assertEquals(listOf("Silo"), names(viewModel.state().liked.map { it.title }))
     }
 
     @Test
     fun `dismissing the message keeps the change`() = runTest {
         val viewModel = start()
-        viewModel.toggleFavourite(silo)
+        viewModel.toggleLike(silo)
         advanceUntilIdle()
 
-        viewModel.dismissFavouriteMessage()
+        viewModel.dismissTasteMessage()
         advanceUntilIdle()
 
-        assertNull(viewModel.state().lastFavouriteChange)
-        assertEquals(1, viewModel.state().favourites.size)
+        assertNull(viewModel.state().lastTasteChange)
+        assertEquals(1, viewModel.state().liked.size)
     }
 
     @Test
     fun `undo with nothing to undo does nothing`() = runTest {
-        favouritesRepository.toggle(silo)
+        tasteRepository.toggleLike(silo)
         val viewModel = start()
-        viewModel.undoLastFavouriteChange()
+        viewModel.undoLastTasteChange()
         advanceUntilIdle()
-        assertEquals(1, viewModel.state().favourites.size)
+        assertEquals(1, viewModel.state().liked.size)
     }
 
     @Test
     fun `each section shows only its own favourites`() = runTest {
-        favouritesRepository.toggle(silo)
-        favouritesRepository.toggle(coraline)
+        tasteRepository.toggleLike(silo)
+        tasteRepository.toggleLike(coraline)
         val viewModel = start()
-        assertEquals(listOf("Silo"), names(viewModel.state().favourites.map { it.title }))
+        assertEquals(listOf("Silo"), names(viewModel.state().liked.map { it.title }))
 
         viewModel.selectKind(TitleKind.MOVIE)
         advanceUntilIdle()
 
-        assertEquals(listOf("Coraline"), names(viewModel.state().favourites.map { it.title }))
+        assertEquals(listOf("Coraline"), names(viewModel.state().liked.map { it.title }))
     }
 
     @Test
     fun `favourites carry their new and upcoming episode info`() = runTest {
-        favouritesRepository.toggle(severance)
-        favouritesRepository.toggle(silo)
+        tasteRepository.toggleLike(severance)
+        tasteRepository.toggleLike(silo)
         val episodes = FakeEpisodeSource(
             mapOf(
                 "tv4" to listOf(Episode(3, 4, today.minusDays(2))),
@@ -717,7 +718,7 @@ class HomeViewModelTest {
         )
         val viewModel = start(episodes = episodes)
 
-        val byName = viewModel.state().favourites.associate { it.title.name to it.episodeInfo }
+        val byName = viewModel.state().liked.associate { it.title.name to it.episodeInfo }
 
         assertEquals(EpisodeInfo(EpisodeRef(3, 4), null, latestAiredDate = today.minusDays(2)), byName["Severance"])
         assertEquals(EpisodeInfo(null, UpcomingEpisode(EpisodeRef(3, 7), today.plusDays(9))), byName["Silo"])
@@ -725,15 +726,15 @@ class HomeViewModelTest {
 
     @Test
     fun `an episode lookup failure only affects that favourite`() = runTest {
-        favouritesRepository.toggle(severance)
-        favouritesRepository.toggle(silo)
+        tasteRepository.toggleLike(severance)
+        tasteRepository.toggleLike(silo)
         val episodes = FakeEpisodeSource(
             episodesById = mapOf("tv3" to listOf(Episode(3, 7, today.plusDays(9)))),
             failingIds = setOf("tv4"),
         )
         val viewModel = start(episodes = episodes)
 
-        val byName = viewModel.state().favourites.associate { it.title.name to it.episodeInfo }
+        val byName = viewModel.state().liked.associate { it.title.name to it.episodeInfo }
 
         assertEquals(EpisodeInfo.NONE, byName["Severance"])
         assertEquals(EpisodeRef(3, 7), byName["Silo"]?.upcoming?.ref)
@@ -741,9 +742,9 @@ class HomeViewModelTest {
 
     @Test
     fun `movie favourites have no episode info`() = runTest {
-        favouritesRepository.toggle(coraline)
+        tasteRepository.toggleLike(coraline)
         val viewModel = start(preferences = FakeUserPreferencesStore(UserPreferences(kind = TitleKind.MOVIE)))
-        assertEquals(EpisodeInfo.NONE, viewModel.state().favourites.single().episodeInfo)
+        assertEquals(EpisodeInfo.NONE, viewModel.state().liked.single().episodeInfo)
     }
 
     // ---- "Up to date" message and episode refresh ---------------------------------------------------
@@ -788,10 +789,10 @@ class HomeViewModelTest {
 
     @Test
     fun `off Wi-Fi no episode request is made and nothing is promoted to the hero`() = runTest {
-        favourite(severance)
+        like(severance)
         val source = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(1)))))
         val viewModel = HomeViewModel(
-            FakeUserPreferencesStore(), favouritesRepository, watchLaterRepository, defaultScanner(),
+            FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(),
             provider(source, FakeNetwork(onWifi = false)), clock, SavedStateHandle(),
         )
         backgroundScope.launch { viewModel.uiState.collect { } }
@@ -803,14 +804,14 @@ class HomeViewModelTest {
 
     @Test
     fun `Home and My List share one episode lookup per show`() = runTest {
-        favourite(severance)
+        like(severance)
         val source = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(1)))))
         val shared = provider(source)
         val home = HomeViewModel(
-            FakeUserPreferencesStore(), favouritesRepository, watchLaterRepository, defaultScanner(), shared, clock, SavedStateHandle(),
+            FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(), shared, clock, SavedStateHandle(),
         )
         val myList = com.tvguide.app.ui.mylist.MyListViewModel(
-            FakeUserPreferencesStore(), favouritesRepository, watchLaterRepository, shared, clock,
+            FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, shared, clock,
         )
         backgroundScope.launch { home.uiState.collect { } }
         backgroundScope.launch { myList.uiState.collect { } }
@@ -821,40 +822,40 @@ class HomeViewModelTest {
 
     @Test
     fun `episode info is looked up again after a scan`() = runTest {
-        favourite(silo)
+        like(silo)
         var episodesNow = listOf(Episode(1, 1, today.minusDays(40))) // old: nothing to show
         val source = object : com.tvguide.app.domain.episodes.EpisodeSource {
             override suspend fun episodes(title: Title) = episodesNow
         }
-        val viewModel = HomeViewModel(FakeUserPreferencesStore(), favouritesRepository, watchLaterRepository, defaultScanner(), provider(source), clock, SavedStateHandle())
+        val viewModel = HomeViewModel(FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(), provider(source), clock, SavedStateHandle())
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
-        assertEquals(EpisodeInfo.NONE.copy(latestAiredDate = today.minusDays(40)), viewModel.state().favourites.single().episodeInfo)
+        assertEquals(EpisodeInfo.NONE.copy(latestAiredDate = today.minusDays(40)), viewModel.state().liked.single().episodeInfo)
 
         episodesNow = listOf(Episode(1, 2, today.minusDays(1))) // a new episode appears
         viewModel.toggleGenre("Drama") // triggers a new scan
         advanceUntilIdle()
 
-        assertEquals(EpisodeRef(1, 2), viewModel.state().favourites.single().episodeInfo.newEpisode)
+        assertEquals(EpisodeRef(1, 2), viewModel.state().liked.single().episodeInfo.newEpisode)
     }
 
     @Test
     fun `episode info is looked up again on a new day`() = runTest {
-        favourite(silo)
+        like(silo)
         val episodes = listOf(Episode(2, 5, today.plusDays(1))) // tomorrow: upcoming
         val source = object : com.tvguide.app.domain.episodes.EpisodeSource {
             override suspend fun episodes(title: Title) = episodes
         }
-        val viewModel = HomeViewModel(FakeUserPreferencesStore(), favouritesRepository, watchLaterRepository, defaultScanner(), provider(source), clock, SavedStateHandle())
+        val viewModel = HomeViewModel(FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(), provider(source), clock, SavedStateHandle())
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
-        assertNull(viewModel.state().favourites.single().episodeInfo.newEpisode)
+        assertNull(viewModel.state().liked.single().episodeInfo.newEpisode)
 
         clock.advance(java.time.Duration.ofDays(1)) // the episode airs today now
         viewModel.toggleFiltersPanel() // any change that rebuilds the screen
         advanceUntilIdle()
 
-        assertEquals(EpisodeRef(2, 5), viewModel.state().favourites.single().episodeInfo.newEpisode)
+        assertEquals(EpisodeRef(2, 5), viewModel.state().liked.single().episodeInfo.newEpisode)
     }
 
     // ---- panel and state restore ----------------------------------------------------------------

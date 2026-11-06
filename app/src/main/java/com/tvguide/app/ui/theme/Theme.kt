@@ -25,7 +25,10 @@ object AppColors {
     val Accent = Color(0xFF8B7BFF)
     val AccentSecondary = Color(0xFF5EC8FF)
     val OnAccent = Color(0xFF0B0D12)
-    val Favourite = Color(0xFFFF4D79)
+    val Liked = Color(0xFFFF4D79)
+
+    /** Fill of the thumbs-down button and the "Disliked" marker: a calm slate, so it never looks like an error. */
+    val Disliked = Color(0xFF5A6478)
     val NewEpisode = Color(0xFFFFB020)
 
     /** Translucent black behind round buttons on top of a poster backdrop. */
@@ -38,7 +41,7 @@ object AppColors {
     /** Muted white for small facts (year, rating) on a hero. */
     val OnHeroMuted = Color(0xFFC9D0DE)
 
-    /** Text and icons on an accent or favourite coloured fill. */
+    /** Text and icons on an accent, liked or disliked coloured fill. */
     val OnFilled = Color.White
 
     /** Hero and detail backdrops fade to the page colour through these steps. */
@@ -115,7 +118,7 @@ private val DarkColors = darkColorScheme(
     surfaceVariant = AppColors.SurfaceVariant,
     onSurfaceVariant = AppColors.OnMuted,
     outline = AppColors.Outline,
-    error = AppColors.Favourite,
+    error = AppColors.Liked,
 )
 
 private val AppTypography = Typography(

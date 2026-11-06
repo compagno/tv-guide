@@ -2,6 +2,7 @@ package com.tvguide.app.data.local
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -16,7 +17,7 @@ import kotlinx.coroutines.flow.map
 data class UserPreferences(
     val kind: TitleKind = TitleKind.TV,
     val filters: Filters = Filters.NONE,
-    /** Which list My List shows (Favourites or Watch later). One value for both sections. */
+    /** Which list My List shows (Liked or Watch later; the Liked list is stored as FAVOURITES). One value for both sections. */
     val myListMode: TrackingList = TrackingList.FAVOURITES,
 )
 
@@ -33,6 +34,7 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
     private val kindKey = stringPreferencesKey("section_kind")
     private val servicesKey = stringSetPreferencesKey("filter_services")
     private val genresKey = stringSetPreferencesKey("filter_genres")
+    private val showDislikedKey = booleanPreferencesKey("filter_show_disliked")
     private val myListModeKey = stringPreferencesKey("my_list_mode")
 
     override val preferences: Flow<UserPreferences> = dataStore.data.map { stored ->
@@ -41,6 +43,7 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
             filters = Filters(
                 services = stored[servicesKey].orEmpty().mapNotNull { name -> Service.entries.firstOrNull { it.name == name } }.toSet(),
                 genres = stored[genresKey].orEmpty(),
+                showDisliked = stored[showDislikedKey] ?: false,
             ),
             myListMode = TrackingList.entries.firstOrNull { it.name == stored[myListModeKey] } ?: TrackingList.FAVOURITES,
         )
@@ -58,6 +61,7 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
         dataStore.edit {
             it[servicesKey] = filters.services.map { service -> service.name }.toSet()
             it[genresKey] = filters.genres
+            it[showDislikedKey] = filters.showDisliked
         }
     }
 }

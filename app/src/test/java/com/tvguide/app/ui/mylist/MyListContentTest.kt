@@ -27,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * My List states of the approved design (docs/designs/title-detail, "My List" views): the Favourites | Watch later
+ * My List states of the approved design (docs/designs/title-detail, "My List" views): the Liked | Watch later
  * toggle with counts, empty states, hints and the removal snackbar. Texts are copied from the mockup.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -53,8 +53,8 @@ abstract class MyListContentTestBase {
 
     @Test
     fun `the list toggle shows both lists with their counts`() {
-        show(MyListUiState(favouritesCount = 3, watchLaterCount = 1, entries = listOf(entry(oldShow))))
-        compose.onNode(hasClickAction() and hasText("Favourites") and hasText("3")).assertExists()
+        show(MyListUiState(likedCount = 3, watchLaterCount = 1, entries = listOf(entry(oldShow))))
+        compose.onNode(hasClickAction() and hasText("Liked") and hasText("3")).assertExists()
         compose.onNode(hasClickAction() and hasText("Watch later") and hasText("1")).assertExists()
     }
 
@@ -62,7 +62,7 @@ abstract class MyListContentTestBase {
     fun `tapping a list asks to select it`() {
         val selected = mutableListOf<TrackingList>()
         show(
-            MyListUiState(favouritesCount = 1, watchLaterCount = 1, entries = listOf(entry(oldShow))),
+            MyListUiState(likedCount = 1, watchLaterCount = 1, entries = listOf(entry(oldShow))),
             MyListActions(onSelectMode = { selected += it }),
         )
 
@@ -84,7 +84,7 @@ abstract class MyListContentTestBase {
     @Test
     fun `the header says how many titles are in the selected list`() {
         show(MyListUiState(mode = TrackingList.WATCH_LATER, watchLaterCount = 2, entries = listOf(entry(oldShow), entry(freshShow))))
-        assertTextExists("My List")
+        assertTextExists("Liked")
         assertTextExists("2 in Watch later")
     }
 
@@ -94,7 +94,7 @@ abstract class MyListContentTestBase {
     fun `cards show the title and the episode line and open the title when tapped`() {
         val opened = mutableListOf<Title>()
         val info = EpisodeInfo(newEpisode = EpisodeRef(3, 4), upcoming = null)
-        show(MyListUiState(favouritesCount = 1, entries = listOf(entry(oldShow, info = info))), MyListActions(onOpenTitle = { opened += it }))
+        show(MyListUiState(likedCount = 1, entries = listOf(entry(oldShow, info = info))), MyListActions(onOpenTitle = { opened += it }))
 
         assertTextExists("New episode: Season 3, Episode 4")
         compose.onAllNodesWithText("Old show").onFirst().performClick()
@@ -105,8 +105,8 @@ abstract class MyListContentTestBase {
     @Test
     fun `the remove button matches the list`() {
         val removed = mutableListOf<Title>()
-        show(MyListUiState(favouritesCount = 1, entries = listOf(entry(oldShow))), MyListActions(onRemove = { removed += it }))
-        compose.onNodeWithContentDescription("Remove Old show from Favourites").performClick()
+        show(MyListUiState(likedCount = 1, entries = listOf(entry(oldShow))), MyListActions(onRemove = { removed += it }))
+        compose.onNodeWithContentDescription("Remove Old show from Liked").performClick()
         assertEquals(listOf(oldShow), removed)
     }
 
@@ -120,15 +120,15 @@ abstract class MyListContentTestBase {
 
     @Test
     fun `on Favourites a title also on Watch later carries the hint, others do not`() {
-        show(MyListUiState(favouritesCount = 2, entries = listOf(entry(oldShow, also = true), entry(freshShow))))
+        show(MyListUiState(likedCount = 2, entries = listOf(entry(oldShow, also = true), entry(freshShow))))
         compose.onAllNodesWithText("Also in Watch later").assertCountEquals(1)
-        assertTextMissing("Also a Favourite")
+        assertTextMissing("Also Liked")
     }
 
     @Test
     fun `on Watch later a title also a favourite carries the hint`() {
         show(MyListUiState(mode = TrackingList.WATCH_LATER, watchLaterCount = 2, entries = listOf(entry(oldShow, also = true), entry(freshShow))))
-        compose.onAllNodesWithText("Also a Favourite").assertCountEquals(1)
+        compose.onAllNodesWithText("Also Liked").assertCountEquals(1)
         assertTextMissing("Also in Watch later")
     }
 
@@ -138,8 +138,8 @@ abstract class MyListContentTestBase {
     fun `empty Favourites explains how to add one and offers to find something`() {
         var back = 0
         show(MyListUiState(), MyListActions(onBack = { back++ }))
-        assertTextExists("No favourites yet")
-        assertTextExists("Tap the heart on any show or movie to follow it. Favourites get new-episode alerts.")
+        assertTextExists("Nothing liked yet")
+        assertTextExists("Tap the thumbs up on any show or movie to follow it. Liked shows get new-episode alerts.")
         compose.onNodeWithText("Find something to watch").performClick()
         assertEquals(1, back)
     }
@@ -158,7 +158,7 @@ abstract class MyListContentTestBase {
             MyListUiState(kind = TitleKind.MOVIE, otherSectionCount = 2),
             MyListActions(onSelectKind = { kinds += it }),
         )
-        assertTextExists("No movies in Favourites")
+        assertTextExists("No movies in Liked")
         assertTextExists("You have 2 TV shows here. Switch the section to see them.")
         compose.onNodeWithText("Show TV shows").performClick()
         assertEquals(listOf(TitleKind.TV), kinds)
@@ -185,7 +185,7 @@ abstract class MyListContentTestBase {
     @Test
     fun `a favourite removal names Favourites`() {
         show(MyListUiState(lastChange = TrackingChange(TrackingList.FAVOURITES, oldShow, added = false)))
-        assertTextExists("Removed Old show from Favourites")
+        assertTextExists("Removed Old show from Liked")
     }
 
     @Test
@@ -221,7 +221,7 @@ abstract class MyListContentTestBase {
 
     @Test
     fun `no change means no message`() {
-        show(MyListUiState(favouritesCount = 1, entries = listOf(entry(oldShow))))
+        show(MyListUiState(likedCount = 1, entries = listOf(entry(oldShow))))
         assertTextMissing("Undo")
         compose.onAllNodesWithContentDescription("Undo").assertCountEquals(0)
     }

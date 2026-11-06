@@ -43,7 +43,8 @@ Move the Watch later list out of My List and give it its own menu item and page.
 - The designer is to be used (owner answer, 2026-11-06). Not started.
 - When built, update the project memory in `CLAUDE.md` (navigation, My List toggle and the `my_list_mode` DataStore value).
 
-### 9. Liked and Disliked (replaces Favourites)
+### 9. Liked and Disliked (replaces Favourites) - BUILT (branch `feature/liked-disliked`)
+Built as described below, with one owner decision added: "related to a disliked title" means sharing 3 or more genres.
 Favourites becomes **Liked**, and a new **Disliked** is added.
 - Icons: the heart becomes a thumbs up, and a thumbs down is added next to it. "My List" becomes "Liked".
 - A disliked title never appears in **Suggested** or in **Top** rows (and so not in the hero).
@@ -57,6 +58,13 @@ Favourites becomes **Liked**, and a new **Disliked** is added.
 - **Undoing a dislike (owner answer):** the "Show disliked" filter is enough. Disliked titles then appear in the normal rows, marked as disliked, and the user can either remove the dislike only or move the title to Liked.
 - **Search (owner answer):** search always ignores the dislike marking. Disliked titles always show in search results, whatever the "Show disliked" filter says (they are still marked as disliked).
 - No open points left. Still not approved for building.
+
+### 10. Fix the cut-off "Because you liked ..." text
+The "Because you liked ..." text is cut off on small screens because there is not enough space.
+- Make the text shorter, or show it differently.
+- Owner's suggestion: give each liked title its own row, titled for example "Because you liked South Park", and fill that row with the titles related to it.
+- Open points: how many liked titles get a row, what happens to titles related to several liked titles, and the Suggested list rules (disliked titles stay hidden). Ask the owner when it starts.
+- Use the designer? Not yet answered (ask when it starts). Not approved for building.
 
 ## Owner decisions on the brainstormer's questions
 These shape the ideas above. The features are still **not approved for building**.

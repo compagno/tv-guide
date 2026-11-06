@@ -55,7 +55,7 @@ abstract class HeroBannerTestBase {
         compose.setContent {
             TvGuideTheme {
                 HeroBanner(
-                    items = items, isFavourite = { false }, onToggleFavourite = {}, onClick = onClick,
+                    items = items, isLiked = { false }, onToggleLike = {}, onClick = onClick,
                     reducedMotion = reducedMotion,
                 )
             }
@@ -123,19 +123,57 @@ abstract class HeroBannerTestBase {
     }
 
     @Test
-    fun `the favourite button of a slide toggles that title`() {
+    fun `the like button of a slide toggles that title`() {
         val toggled = mutableListOf<HeroItem>()
         compose.mainClock.autoAdvance = false
         compose.setContent {
             TvGuideTheme {
-                HeroBanner(items = listOf(episode), isFavourite = { false }, onToggleFavourite = { toggled += it }, onClick = {})
+                HeroBanner(items = listOf(episode), isLiked = { false }, onToggleLike = { toggled += it }, onClick = {})
             }
         }
         compose.mainClock.advanceTimeByFrame()
 
-        compose.onNodeWithText("Favourite").performClick()
+        compose.onNodeWithText("Like").performClick()
 
         assertEquals(listOf(episode), toggled)
+    }
+
+    @Test
+    fun `a disliked slide is marked and offers Move to Liked and Disliked to remove the dislike`() {
+        val liked = mutableListOf<HeroItem>()
+        val disliked = mutableListOf<HeroItem>()
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TvGuideTheme {
+                HeroBanner(
+                    items = listOf(episode), isLiked = { false }, onToggleLike = { liked += it }, onClick = {},
+                    isDisliked = { true }, onToggleDislike = { disliked += it },
+                )
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.onNodeWithText("Move to Liked").performClick()
+        compose.onNodeWithText("Disliked").performClick()
+
+        assertEquals(listOf(episode), liked)
+        assertEquals(listOf(episode), disliked)
+    }
+
+    @Test
+    fun `the dislike button of a neutral slide toggles that title`() {
+        val disliked = mutableListOf<HeroItem>()
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TvGuideTheme {
+                HeroBanner(items = listOf(episode), isLiked = { false }, onToggleLike = {}, onClick = {}, onToggleDislike = { disliked += it })
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.onNodeWithText("Dislike").performClick()
+
+        assertEquals(listOf(episode), disliked)
     }
 
     // ---- auto-advance ----

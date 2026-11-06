@@ -10,7 +10,8 @@ import com.tvguide.app.domain.detail.MovieRelease
 import com.tvguide.app.domain.detail.TitleDetails
 import com.tvguide.app.domain.detail.TitleDetailsRepository
 import com.tvguide.app.domain.detail.TitleRef
-import com.tvguide.app.domain.favourites.FavouritesRepository
+import com.tvguide.app.domain.taste.Taste
+import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.TitleCache
@@ -49,7 +50,8 @@ data class TitleDetailUiState(
     val badge: DetailBadge? = null,
     /** "Similar shows" / "Similar movies"; empty = row hidden. */
     val similar: List<Title> = emptyList(),
-    val favouriteIds: Set<String> = emptySet(),
+    val likedIds: Set<String> = emptySet(),
+    val dislikedIds: Set<String> = emptySet(),
     val watchLaterIds: Set<String> = emptySet(),
     val overviewExpanded: Boolean = false,
     val lastChange: TrackingChange? = null,
@@ -59,7 +61,8 @@ data class TitleDetailUiState(
     /** The trailer opens YouTube, which needs Wi-Fi: the button is shown but disabled otherwise. */
     val trailerEnabled: Boolean get() = onWifi
 
-    val isFavourite: Boolean get() = ref.id in favouriteIds
+    val isLiked: Boolean get() = ref.id in likedIds
+    val isDisliked: Boolean get() = ref.id in dislikedIds
     val isWatchLater: Boolean get() = ref.id in watchLaterIds
 }
 
@@ -69,7 +72,8 @@ data class TitleDetailActions(
     val onRetry: () -> Unit = {},
     val onLoadWithMobileData: () -> Unit = {},
     val onToggleOverview: () -> Unit = {},
-    val onToggleFavourite: (Title) -> Unit = {},
+    val onToggleLike: (Title) -> Unit = {},
+    val onToggleDislike: (Title) -> Unit = {},
     val onToggleWatchLater: (Title) -> Unit = {},
     val onOpenTitle: (Title) -> Unit = {},
     /** Opens the YouTube link outside the app. */
@@ -86,7 +90,7 @@ data class TitleDetailActions(
 class TitleDetailViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val details: TitleDetailsRepository,
-    private val favourites: FavouritesRepository,
+    private val taste: TasteRepository,
     private val watchLater: WatchLaterRepository,
     private val titleCache: TitleCache,
     private val clock: Clock,
@@ -110,9 +114,11 @@ class TitleDetailViewModel @Inject constructor(
     /** The saved scan list of this section: the first source of a title to show, and the pool for "Similar". */
     private val cachedTitles = flow { emit(titleCache.load(ref.kind)) }
 
-    private data class Lists(val favouriteIds: Set<String>, val watchLaterIds: Set<String>, val onWifi: Boolean)
+    private data class Lists(val likedIds: Set<String>, val dislikedIds: Set<String>, val watchLaterIds: Set<String>, val onWifi: Boolean)
 
-    private val lists = combine(favourites.observeIds(), watchLater.observeIds(), wifi.wifiChanges) { f, w, onWifi -> Lists(f, w, onWifi) }
+    private val tasteIds = combine(taste.observeIds(Taste.LIKED), taste.observeIds(Taste.DISLIKED)) { liked, disliked -> liked to disliked }
+
+    private val lists = combine(tasteIds, watchLater.observeIds(), wifi.wifiChanges) { (liked, disliked), w, onWifi -> Lists(liked, disliked, w, onWifi) }
 
     /** Everything the screen draws. */
     val uiState: StateFlow<TitleDetailUiState> = combine(
@@ -140,7 +146,8 @@ class TitleDetailViewModel @Inject constructor(
             episodeTiles = tiles,
             badge = badgeOf(title, tiles, today),
             similar = title?.let { SimilarTitles.pick(it, cached, today) }.orEmpty(),
-            favouriteIds = lists.favouriteIds,
+            likedIds = lists.likedIds,
+            dislikedIds = lists.dislikedIds,
             watchLaterIds = lists.watchLaterIds,
             overviewExpanded = isExpanded,
             lastChange = change,
@@ -183,12 +190,21 @@ class TitleDetailViewModel @Inject constructor(
         savedState[KEY_OVERVIEW_EXPANDED] = !expanded.value
     }
 
-    /** Works for the shown title and for the hearts on similar cards. */
-    fun toggleFavourite(title: Title) {
+    /** Likes (or un-likes) the shown title or a Similar card. Liking a disliked title clears the dislike. */
+    fun toggleLike(title: Title) {
         viewModelScope.launch {
-            val result = favourites.toggle(title)
-            lastChange.value = TrackingChange(TrackingList.FAVOURITES, result.title, result.added)
-            pendingUndo = { favourites.undo(result) }
+            val result = taste.toggleLike(title)
+            lastChange.value = TrackingChange(TrackingList.FAVOURITES, result.title, added = result.now == Taste.LIKED)
+            pendingUndo = { taste.undo(result) }
+        }
+    }
+
+    /** Dislikes (or removes the dislike of) the shown title or a Similar card. Disliking a liked title clears the like. */
+    fun toggleDislike(title: Title) {
+        viewModelScope.launch {
+            val result = taste.toggleDislike(title)
+            lastChange.value = TrackingChange(TrackingList.FAVOURITES, result.title, added = result.now == Taste.DISLIKED, disliked = true)
+            pendingUndo = { taste.undo(result) }
         }
     }
 
@@ -201,9 +217,14 @@ class TitleDetailViewModel @Inject constructor(
         }
     }
 
-    /** Toggles Favourite for the title on screen. Does nothing while the title is still unknown (buttons are disabled). */
-    fun toggleShownFavourite() {
-        uiState.value.title?.let { toggleFavourite(it) }
+    /** Toggles Like for the title on screen. Does nothing while the title is still unknown (buttons are disabled). */
+    fun toggleShownLike() {
+        uiState.value.title?.let { toggleLike(it) }
+    }
+
+    /** Toggles Dislike for the title on screen. Does nothing while the title is still unknown. */
+    fun toggleShownDislike() {
+        uiState.value.title?.let { toggleDislike(it) }
     }
 
     /** Toggles Watch later for the title on screen. Does nothing while the title is still unknown. */
@@ -211,7 +232,7 @@ class TitleDetailViewModel @Inject constructor(
         uiState.value.title?.let { toggleWatchLater(it) }
     }
 
-    /** Reverses the last Favourite / Watch later change. */
+    /** Reverses the last Like / Dislike / Watch later change. */
     fun undoLastChange() {
         val undo = pendingUndo ?: return
         pendingUndo = null

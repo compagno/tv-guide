@@ -42,7 +42,8 @@ data class SearchActions(
     val onRetry: () -> Unit = {},
     val onSearchWithMobileData: () -> Unit = {},
     val onDeclineMobileData: () -> Unit = {},
-    val onToggleFavourite: (Title) -> Unit = {},
+    val onToggleLike: (Title) -> Unit = {},
+    val onToggleDislike: (Title) -> Unit = {},
     val onTitleClick: (Title) -> Unit = {},
 )
 
@@ -53,7 +54,6 @@ data class SearchActions(
 @Composable
 fun SearchContent(
     ui: SearchUiState,
-    favouriteIds: Set<String>,
     actions: SearchActions,
     modifier: Modifier = Modifier,
 ) {
@@ -76,9 +76,10 @@ fun SearchContent(
         messageFor(ui, actions)
         items(shownTitles, key = { it.id }) { title ->
             PosterCard(
-                title, title.id in favouriteIds, null, title.caption(), false,
+                title, title.id in ui.likedIds, title.id in ui.dislikedIds, null, title.caption(), false,
                 onClick = { actions.onTitleClick(title) },
-                onToggleFavourite = { actions.onToggleFavourite(title) },
+                onToggleLike = { actions.onToggleLike(title) },
+                onToggleDislike = { actions.onToggleDislike(title) },
             )
         }
     }

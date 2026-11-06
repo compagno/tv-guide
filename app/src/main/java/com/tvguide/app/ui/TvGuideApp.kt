@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.ui.components.AppSnackbar
+import com.tvguide.app.ui.components.tasteMessage
 import com.tvguide.app.ui.detail.TitleDetailScreen
 import com.tvguide.app.ui.home.HomeActions
 import com.tvguide.app.ui.home.HomeScreen
@@ -47,25 +48,25 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
     val stack = NavigationStack.fromSaved(savedStack)
     fun show(newStack: NavigationStack) { savedStack = newStack.toSaved() }
 
-    // Favourite changes made on Home show a snackbar with Undo for 3 seconds.
-    LaunchedEffect(state.lastFavouriteChange) {
-        val change = state.lastFavouriteChange ?: return@LaunchedEffect
-        val message = (if (change.added) "Added to Favourites: " else "Removed from Favourites: ") + change.title.name
+    // Like and dislike changes made on Home show a snackbar with Undo for 3 seconds.
+    LaunchedEffect(state.lastTasteChange) {
+        val change = state.lastTasteChange ?: return@LaunchedEffect
+        val message = tasteMessage(change)
         val autoDismiss = launch {
             delay(Motion.SNACKBAR_MS)
             snackbarHost.currentSnackbarData?.dismiss()
         }
         val result = snackbarHost.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
         autoDismiss.cancel()
-        if (result == SnackbarResult.ActionPerformed) viewModel.undoLastFavouriteChange()
-        else viewModel.dismissFavouriteMessage()
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoLastTasteChange()
+        else viewModel.dismissTasteMessage()
     }
 
     // "Up to date" appears once after each successful scan.
     LaunchedEffect(state.showUpToDate) {
         if (!state.showUpToDate) return@LaunchedEffect
         viewModel.consumeUpToDate()
-        // Do not replace a favourite message that is already showing.
+        // Do not replace a like / dislike message that is already showing.
         if (snackbarHost.currentSnackbarData == null) snackbarHost.showSnackbar("Up to date")
     }
 
@@ -81,11 +82,13 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         onToggleService = viewModel::toggleService,
         onToggleGenre = viewModel::toggleGenre,
         onClearFilters = viewModel::clearFilters,
-        onToggleFavourite = viewModel::toggleFavourite,
+        onToggleLike = viewModel::toggleLike,
+        onToggleDislike = viewModel::toggleDislike,
+        onToggleShowDisliked = viewModel::toggleShowDisliked,
         onTitleClick = ::openDetail,
         onSeeAll = { list ->
             when (list) {
-                SeeAllList.FAVOURITES -> show(stack.selectTopLevel(AppDestination.MyList)) // Favourites "See all" opens My List
+                SeeAllList.LIKED -> show(stack.selectTopLevel(AppDestination.MyList)) // the Liked "See all" opens My List
                 SeeAllList.SUGGESTED -> show(stack.open(AppDestination.SeeAllSuggested))
                 SeeAllList.TOP -> show(stack.open(AppDestination.SeeAllTop))
             }
@@ -95,7 +98,8 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         onRetry = searchViewModel::retry,
         onSearchWithMobileData = searchViewModel::searchWithMobileData,
         onDeclineMobileData = searchViewModel::declineMobileData,
-        onToggleFavourite = viewModel::toggleFavourite,
+        onToggleLike = viewModel::toggleLike,
+        onToggleDislike = viewModel::toggleDislike,
         onTitleClick = ::openDetail,
     )
     val goBack = { stack.back()?.let(::show); Unit }

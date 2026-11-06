@@ -76,13 +76,15 @@ data class HomeActions(
     val onToggleService: (Service) -> Unit,
     val onToggleGenre: (String) -> Unit,
     val onClearFilters: () -> Unit,
-    val onToggleFavourite: (Title) -> Unit,
+    val onToggleLike: (Title) -> Unit,
+    val onToggleDislike: (Title) -> Unit,
+    val onToggleShowDisliked: () -> Unit,
     val onTitleClick: (Title) -> Unit,
     val onSeeAll: (SeeAllList) -> Unit,
 )
 
 /** Which list a "See all" screen shows. */
-enum class SeeAllList { FAVOURITES, SUGGESTED, TOP }
+enum class SeeAllList { LIKED, SUGGESTED, TOP }
 
 /** Words used in row titles: "shows" or "movies". */
 internal fun TitleKind.plural(): String = if (this == TitleKind.TV) "shows" else "movies"
@@ -139,9 +141,9 @@ fun HomeScreen(
     LaunchedEffect(gridState.canScrollBackward) { if (!gridState.canScrollBackward) scrollDistance.distanceDp = 0f }
     val showBackToTop by remember { derivedStateOf { BackToTopPolicy.shouldShow(scrollDistance.distanceDp) } }
 
-    val favouriteIds = remember(state.favourites) { state.favourites.map { it.title.id }.toSet() }
-    val badges = remember(state.favourites) {
-        state.favourites.mapNotNull { item ->
+    val likedIds = remember(state.liked) { state.liked.map { it.title.id }.toSet() }
+    val badges = remember(state.liked) {
+        state.liked.mapNotNull { item ->
             EpisodeInfoFormatter.cardBadge(item.episodeInfo)?.let { item.title.id to it }
         }.toMap()
     }
@@ -156,6 +158,7 @@ fun HomeScreen(
             filters = state.filters,
             onToggleService = actions.onToggleService,
             onToggleGenre = actions.onToggleGenre,
+            onToggleShowDisliked = actions.onToggleShowDisliked,
             onClear = actions.onClearFilters,
         )
         if (state.isOffline) OfflineIndicator()
@@ -163,7 +166,7 @@ fun HomeScreen(
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (isSearching) {
-                SearchContent(search, favouriteIds, searchActions)
+                SearchContent(search, searchActions)
             } else {
                 LazyVerticalGrid(
                     state = gridState,
@@ -174,9 +177,9 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxSize().nestedScroll(connection),
                 ) {
                     when {
-                        state.isScanning && state.top.isEmpty() && state.favourites.isEmpty() ->
+                        state.isScanning && state.top.isEmpty() && state.liked.isEmpty() ->
                             fullWidth("skeleton") { HomeSkeleton() }
-                        else -> homeRows(state, favouriteIds, badges, actions)
+                        else -> homeRows(state, likedIds, badges, actions)
                     }
                 }
             }
@@ -206,7 +209,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.fullWidth(
 
 private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
     state: HomeUiState,
-    favouriteIds: Set<String>,
+    likedIds: Set<String>,
     badges: Map<String, CardBadge>,
     actions: HomeActions,
 ) {
@@ -214,34 +217,36 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
     fullWidth("hero") {
         HeroBanner(
             items = state.hero,
-            isFavourite = { it in favouriteIds },
-            onToggleFavourite = { actions.onToggleFavourite(it.title) },
+            isLiked = { it in likedIds },
+            onToggleLike = { actions.onToggleLike(it.title) },
+            isDisliked = { it in state.dislikedIds },
+            onToggleDislike = { actions.onToggleDislike(it.title) },
             onClick = { actions.onTitleClick(it.title) },
         )
     }
-    fullWidth("favourites") {
+    fullWidth("liked") {
         TitleCarousel(
-            title = "Favourites",
+            title = "Liked",
             subtitle = "Your saved $word",
-            onSeeAll = { actions.onSeeAll(SeeAllList.FAVOURITES) },
-            isEmpty = state.favouritesPreview.isEmpty(),
-            emptyText = "Tap the heart on any title to add it here.",
+            onSeeAll = { actions.onSeeAll(SeeAllList.LIKED) },
+            isEmpty = state.likedPreview.isEmpty(),
+            emptyText = "Tap the thumbs up on any title to add it here.",
         ) {
-            items(state.favouritesPreview, key = { it.title.id }) { item ->
-                CarouselCard(item.title, favouriteIds, badges, item.title.caption(), false, actions)
+            items(state.likedPreview, key = { it.title.id }) { item ->
+                CarouselCard(item.title, likedIds, state.dislikedIds, badges, item.title.caption(), false, actions)
             }
         }
     }
     fullWidth("suggested") {
         TitleCarousel(
             title = "Suggested for you",
-            subtitle = "Based on your favourites",
+            subtitle = "Based on what you liked",
             onSeeAll = { actions.onSeeAll(SeeAllList.SUGGESTED) },
             isEmpty = state.suggestedPreview.isEmpty(),
-            emptyText = if (state.favourites.isEmpty()) "Add favourites to get suggestions." else "No $word match your filters.",
+            emptyText = if (state.liked.isEmpty()) "Like some titles to get suggestions." else "No $word match your filters.",
         ) {
             items(state.suggestedPreview, key = { it.title.id }) { suggestion ->
-                CarouselCard(suggestion.title, favouriteIds, badges, "Because you like ${suggestion.becauseOf.name}", true, actions)
+                CarouselCard(suggestion.title, likedIds, state.dislikedIds, badges, "Because you like ${suggestion.becauseOf.name}", true, actions)
             }
         }
     }
@@ -254,7 +259,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
             emptyText = "No $word match your filters.",
         ) {
             items(state.topPreview, key = { it.id }) { title ->
-                CarouselCard(title, favouriteIds, badges, title.caption(), false, actions)
+                CarouselCard(title, likedIds, state.dislikedIds, badges, title.caption(), false, actions)
             }
         }
     }
@@ -263,7 +268,8 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
 @Composable
 private fun CarouselCard(
     title: Title,
-    favouriteIds: Set<String>,
+    likedIds: Set<String>,
+    dislikedIds: Set<String>,
     badges: Map<String, CardBadge>,
     caption: String,
     captionIsReason: Boolean,
@@ -271,12 +277,14 @@ private fun CarouselCard(
 ) {
     PosterCard(
         title = title,
-        isFavourite = title.id in favouriteIds,
+        isLiked = title.id in likedIds,
+        isDisliked = title.id in dislikedIds,
         badge = badges[title.id],
         caption = caption,
         captionIsReason = captionIsReason,
         onClick = { actions.onTitleClick(title) },
-        onToggleFavourite = { actions.onToggleFavourite(title) },
+        onToggleLike = { actions.onToggleLike(title) },
+        onToggleDislike = { actions.onToggleDislike(title) },
         modifier = Modifier.width(LocalLayoutSpec.current.posterWidth),
     )
 }

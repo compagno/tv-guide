@@ -30,8 +30,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -300,19 +301,37 @@ private fun Badge(text: String, isRecent: Boolean) {
     )
 }
 
-// ---- Favourite / Watch later buttons ------------------------------------------------------------------------
+// ---- Like / Dislike / Watch later buttons ------------------------------------------------------------------------
 
 @Composable
 private fun Buttons(state: TitleDetailUiState, actions: TitleDetailActions, modifier: Modifier) {
     val title = state.title
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
+        // Thumbs up and down sit side by side, like on the cards; Watch later has its own row below.
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
+            ActionButton(
+                // A disliked title offers "Move to Liked": liking it clears the dislike.
+                modifier = Modifier.weight(1f),
+                label = when {
+                    state.isLiked -> "Liked"
+                    state.isDisliked -> "Move to Liked"
+                    else -> "Like"
+                },
+                icon = if (state.isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+                active = state.isLiked, activeColor = AppColors.Liked, enabled = title != null,
+                onClick = { title?.let(actions.onToggleLike) },
+            )
+            ActionButton(
+                modifier = Modifier.weight(1f),
+                label = if (state.isDisliked) "Disliked" else "Dislike",
+                icon = if (state.isDisliked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+                iconFacesDown = true,
+                active = state.isDisliked, activeColor = AppColors.Disliked, enabled = title != null,
+                onClick = { title?.let(actions.onToggleDislike) },
+            )
+        }
         ActionButton(
-            label = if (state.isFavourite) "Favourite" else "Add to Favourites",
-            icon = if (state.isFavourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-            active = state.isFavourite, activeColor = AppColors.Favourite, enabled = title != null,
-            onClick = { title?.let(actions.onToggleFavourite) },
-        )
-        ActionButton(
+            modifier = Modifier,
             label = if (state.isWatchLater) "Saved for later" else "Watch later",
             icon = if (state.isWatchLater) BookmarkFilled else BookmarkOutline,
             active = state.isWatchLater, activeColor = AppColors.Accent, enabled = title != null,
@@ -322,11 +341,21 @@ private fun Buttons(state: TitleDetailUiState, actions: TitleDetailActions, modi
 }
 
 @Composable
-private fun ActionButton(label: String, icon: ImageVector, active: Boolean, activeColor: Color, enabled: Boolean, onClick: () -> Unit) {
+private fun ActionButton(
+    modifier: Modifier,
+    label: String,
+    icon: ImageVector,
+    active: Boolean,
+    activeColor: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    /** The core icon set has no Thumb down, so Dislike draws the thumb upside down. */
+    iconFacesDown: Boolean = false,
+) {
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(Sizes.ActionButtonHeight),
+        modifier = modifier.fillMaxWidth().height(Sizes.ActionButtonHeight),
         shape = PillShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (active) activeColor else AppColors.SurfaceVariant,
@@ -335,7 +364,7 @@ private fun ActionButton(label: String, icon: ImageVector, active: Boolean, acti
             disabledContentColor = AppColors.OnMuted,
         ),
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp).graphicsLayer { scaleY = if (iconFacesDown) -1f else 1f })
         Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = Spacing.Sm))
     }
 }
@@ -666,11 +695,12 @@ private fun SimilarRow(state: TitleDetailUiState, actions: TitleDetailActions) {
             // distinctBy: a repeated id would be a duplicate lazy-list key, which crashes.
             items(state.similar.distinctBy { it.id }, key = { it.id }) { similar ->
                 PosterCard(
-                    title = similar, isFavourite = similar.id in state.favouriteIds, badge = null,
+                    title = similar, isLiked = similar.id in state.likedIds, isDisliked = similar.id in state.dislikedIds, badge = null,
                     caption = listOfNotNull(similar.service?.displayName, similar.genres.firstOrNull(), similar.year?.toString()).joinToString(" · "),
                     captionIsReason = false,
                     onClick = { actions.onOpenTitle(similar) },
-                    onToggleFavourite = { actions.onToggleFavourite(similar) },
+                    onToggleLike = { actions.onToggleLike(similar) },
+                    onToggleDislike = { actions.onToggleDislike(similar) },
                     modifier = Modifier.width(layout.posterWidth),
                 )
             }
