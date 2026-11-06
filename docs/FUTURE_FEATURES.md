@@ -43,6 +43,21 @@ Move the Watch later list out of My List and give it its own menu item and page.
 - The designer is to be used (owner answer, 2026-11-06). Not started.
 - When built, update the project memory in `CLAUDE.md` (navigation, My List toggle and the `my_list_mode` DataStore value).
 
+### 9. Liked and Disliked (replaces Favourites)
+Favourites becomes **Liked**, and a new **Disliked** is added.
+- Icons: the heart becomes a thumbs up, and a thumbs down is added next to it. "My List" becomes "Liked".
+- A disliked title never appears in **Suggested** or in **Top** rows (and so not in the hero).
+- Titles *related to* a disliked title may still appear in **Top**, but not in **Suggested**.
+- Exception: a title that is on Watch later or Liked ignores the "related to a disliked title" rule and may appear in Suggested.
+- No designer (owner answer, 2026-11-06).
+- **Disliked view (owner answer):** not in the main menu. The main page filters get a new option **"Show disliked"**, off by default. When switched on, the hiding rules for disliked titles (Suggested, Top, hero) are ignored, so disliked titles show again.
+- **One or the other:** Liked and Disliked are exclusive. Liking a disliked title clears the dislike, and disliking a liked title clears the like. (Watch later stays independent.)
+- **Existing favourites** simply become Liked. This is mostly a UI rename, so a plain rename/migration of the stored list is enough.
+- When built, update `CLAUDE.md` project memory (Favourites naming, new-episode alerts for Liked, hero, Suggested, `MyListSorter`, the new filter and its DataStore value) and the README.
+- **Undoing a dislike (owner answer):** the "Show disliked" filter is enough. Disliked titles then appear in the normal rows, marked as disliked, and the user can either remove the dislike only or move the title to Liked.
+- **Search (owner answer):** search always ignores the dislike marking. Disliked titles always show in search results, whatever the "Show disliked" filter says (they are still marked as disliked).
+- No open points left. Still not approved for building.
+
 ## Owner decisions on the brainstormer's questions
 These shape the ideas above. The features are still **not approved for building**.
 1. My List: recently released movies count as "new" (within 30 days) and go in the top group.
