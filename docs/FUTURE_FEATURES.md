@@ -56,3 +56,11 @@ Clean up every place where the app names TVmaze or another third-party data sour
 ### 15. Year in "Last aired" date on the detail screen
 The "Last aired" tile on the title detail screen shows the date with the year included (for example "12 Mar 2026").
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
+
+### 16. Cast member page with their filmography
+Tapping a cast member on the title detail screen opens a new page listing everything that person was in.
+- The page has a TV Shows / Movies toggle and shows only the titles of the selected section.
+- Today cast members are not tappable and the data sources only give names (and TVmaze photos), so a filmography source must be checked first (free, no API key). Ask the owner when it starts.
+- Open points: layout (same carousel/grid look as See all?), what a tap on a title does (open its detail screen, presumably), Back behaviour, and whether the English-only and filter rules apply.
+- When built, update the project memory in `CLAUDE.md` (Cast is currently "not tappable").
+- Use the designer? Not yet answered (ask when it starts). Not approved for building.
