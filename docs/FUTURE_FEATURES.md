@@ -66,6 +66,12 @@ The "Because you liked ..." text is cut off on small screens because there is no
 - Open points: how many liked titles get a row, what happens to titles related to several liked titles, and the Suggested list rules (disliked titles stay hidden). Ask the owner when it starts.
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
 
+### 11. Genre chips in the detail header and star rating alignment
+Two small fixes on the title detail screen:
+- **Genre chips:** move the genre chips to the top section of the detail screen, near the title name and the rating/reviews.
+- **Star rating alignment:** the review star rating is not vertically aligned with the elements on its sides. Align it.
+- Use the designer? Not yet answered (ask when it starts). Not approved for building.
+
 ## Owner decisions on the brainstormer's questions
 These shape the ideas above. The features are still **not approved for building**.
 1. My List: recently released movies count as "new" (within 30 days) and go in the top group.
