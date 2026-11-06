@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -625,7 +626,8 @@ private fun CastRow(cast: List<CastMember>) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
         SectionTitle("Cast")
         LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Md), contentPadding = PaddingValues(end = layout.gutter)) {
-            items(cast, key = { it.name }) { person -> CastPerson(person) }
+            // The same actor can play several characters, so the name alone is not a unique key (a duplicate key crashes the row).
+            itemsIndexed(cast, key = { index, person -> "$index:${person.name}" }) { _, person -> CastPerson(person) }
         }
     }
 }
@@ -661,7 +663,8 @@ private fun SimilarRow(state: TitleDetailUiState, actions: TitleDetailActions) {
         val heading = if (state.ref.kind == TitleKind.TV) "Similar shows" else "Similar movies"
         SectionTitle(heading)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Md), contentPadding = PaddingValues(end = layout.gutter)) {
-            items(state.similar, key = { it.id }) { similar ->
+            // distinctBy: a repeated id would be a duplicate lazy-list key, which crashes.
+            items(state.similar.distinctBy { it.id }, key = { it.id }) { similar ->
                 PosterCard(
                     title = similar, isFavourite = similar.id in state.favouriteIds, badge = null,
                     caption = listOfNotNull(similar.service?.displayName, similar.genres.firstOrNull(), similar.year?.toString()).joinToString(" · "),
