@@ -37,6 +37,12 @@ At the bottom of the detail view of a single title, show a row of similar titles
 ### 7. Home screen widget for new and upcoming episodes
 A home screen widget that shows only **favourited** titles with a **new episode** or an **upcoming episode**. Nothing else. (Replaces extra idea 6 below.)
 
+### 8. Watch later on its own page
+Move the Watch later list out of My List and give it its own menu item and page. My List then shows Favourites only, so the Favourites | Watch later toggle goes away.
+- Navigation grows from Home and My List to Home, My List and Watch later.
+- The designer is to be used (owner answer, 2026-11-06). Not started.
+- When built, update the project memory in `CLAUDE.md` (navigation, My List toggle and the `my_list_mode` DataStore value).
+
 ## Owner decisions on the brainstormer's questions
 These shape the ideas above. The features are still **not approved for building**.
 1. My List: recently released movies count as "new" (within 30 days) and go in the top group.
