@@ -87,3 +87,4 @@ Main Claude = **general manager**. It orchestrates; agents do not talk to the ow
 - Old TV favourites (TVmaze `tv<id>` ids) were reset by the 2 -> 3 database migration (owner decision, no id migration).
 - Cinemeta returns 403 to unusual User-Agents; every request sends a browser-like one (`UserAgentInterceptor`). TVmaze data is CC BY-SA: keep the attribution in the README.
 - My List sort (fixed, per section, `MyListSorter`): group 1 = NEW episode (`EpisodeInfo.newEpisode`) or movie released within 30 days (full date only); group 2 = upcoming episode of a show that has not ended; group 3 = rest by latest aired episode, else premiere, else year as 1 Jan. Unknown date last, then name. Cinemeta movies now keep `premiered`; TV-only rules (aired, not ended) still ignore movies.
+- APK file name rule (owner): `Tv-guide-V<version>.apk` (e.g. `Tv-guide-V1.0.apk`), never a "-debug"/build type suffix; version comes only from `appVersionName` in `app/build.gradle.kts`.

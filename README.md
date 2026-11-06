@@ -55,8 +55,8 @@ Requirements: JDK 17 and the Android SDK (`local.properties` with `sdk.dir=...`,
 ./gradlew testDebugUnitTest      # run all tests
 ./gradlew assembleDebug          # build the APK
 ```
-`assembleDebug` creates `tvguide-1.0-debug.apk` (the number is the single `appVersionName` in `app/build.gradle.kts`, used for both the version and the file name) in `app/build/outputs/apk/debug/` and also copies it to `release/tvguide-1.0-debug.apk` (folder is git-ignored).
-Install on a phone with USB debugging: `adb install -r release/tvguide-1.0-debug.apk`
+`assembleDebug` creates `Tv-guide-V1.0.apk` (no build type suffix; the number is the single `appVersionName` in `app/build.gradle.kts`, used for both the version and the file name) in `app/build/outputs/apk/debug/` and also copies it to `release/Tv-guide-V1.0.apk` (folder is git-ignored).
+Install on a phone with USB debugging: `adb install -r release/Tv-guide-V1.0.apk`
 (or copy the file to the phone and open it; allow "install unknown apps" once).
 Notes: on first start the app asks for notification permission (Android 13+). Scans only run on Wi-Fi.
 
