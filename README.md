@@ -15,6 +15,7 @@ Personal Android app to track TV shows and movies across streaming services (Net
 - **Watch later** (bookmark, with Undo): a second list next to Liked. They are independent (a title can be on both; the card then shows "Also in Watch later" / "Also Liked"). Watch later never sends new-episode alerts. Watch later has its own page with the same layout and sort as Liked (each with its TV Shows / Movies toggle).
 - **Disliked** (thumbs down on the hero and the detail screen only; cards have just the Like thumb; order is Like left, Dislike right). Liked and Disliked are exclusive: liking a disliked title clears the dislike and the other way round (Watch later stays independent). A disliked title is hidden from Top, the Because rows and the hero. A title that merely shares 3 or more genres with a disliked one stays in Top but is left out of the Because rows (unless it is on Watch later). The filter option **Show disliked** (off by default, saved with the other filters; it does not trigger a new scan) lifts all of this; disliked cards are then dimmed and marked "Disliked" and their Like thumb likes them (clearing the dislike); tapping "Disliked" on the hero or detail removes the dislike. Labels are only Like / Liked / Dislike / Disliked. The filter panel shows it under its own "Disliked titles" heading. Search always shows disliked titles, marked. Only Liked shows get new-episode alerts (`domain/taste/Taste.kt`: `TasteRepository`, `DislikeRules`).
 - **Title detail screen**: tap any poster, hero slide, Liked or Watch later card or search result. Shows poster, title, year, rating, runtime, service, overview ("More"), genres, a NEW / RECENT badge, **Last aired / Coming soon** tiles (TV) or a release tile (movies), a **Trailer** button (YouTube, opens outside the app, needs Wi-Fi), the **Cast** row (up to 12; TV photos from TVmaze, movies names only), the Like, Dislike and Watch later buttons and a **Similar shows / Similar movies** row (up to 10, same section, ranked by shared genres). Missing fields are simply left out. The screen shows a saved copy first and refreshes on Wi-Fi only; off Wi-Fi it shows the saved copy with an offline note, or offers a one-time mobile data load. Cinemeta supplies overview, runtime, cast names and trailer; TVmaze supplies the service, episodes and cast photos (`TitleDetailsRepository`, `RemoteTitleDetails`).
+- **More menu and Export / import lists**: the bottom bar / rail has a fourth item, **More**. It opens a menu (bottom sheet on phones, popup beside the rail on tablets) with **Export and import lists**. The page has two cards. *Export*: tick the lists (Liked, Watch later; both start ticked, an empty list cannot be ticked), tap one button and the Android share sheet opens with `tv-guide-lists-YYYY-MM-DD.json` (written to the cache folder and shared through a FileProvider; "Last export" with date and count is remembered). *Import*: choose a file; one sheet lets you switch each list on or off, choose **Merge** (only new titles are added; every new title is ticked, with Select all / none) or **Replace** (the list becomes the file; the numbers of removed, kept and added titles are shown), then one confirm button that says what it will do. The result sheet and a snackbar offer **Undo**. The file is JSON with a `version` number (a newer version is refused with a message; unknown fields and lists are ignored), holds TV shows and movies together, and Disliked is never exported or touched except that importing a title into Liked clears its dislike. Code: `domain/exchange` (file format `ListsFileCodec`, `ExportSelection`, `ImportSession`, `ListsTransfer`, `ListsExporter`), `ui/exchange`, `ui/MoreMenu.kt`.
 - **Hero banner rules** (`HeroSelector.selectSlides`): up to 6 slides: new liked titles first, then new Watch later titles (looking like normal slides), then Top titles that match your liked titles' genres (never disliked ones). With no liked titles yet, up to 3 Top titles show. One slide has no dots and does not auto-advance; a swipe pauses auto-advance for 10 seconds.
 - **New-episode notifications** (always on, daily background check on Wi-Fi). Turn them off in Android settings if you do not want them.
 - Back-to-top arrow appears when scrolled far down. Layouts adapt to phones, tablets, portrait and landscape.
@@ -34,6 +35,7 @@ app/src/main/java/com/tvguide/app/
     search/                                OnlineSearch (merge, details, English-only, filters), TitleSearch (saved first, debounce, timeout, mobile-data rule)
     language/                              EnglishOnlyRule
     service/                               ServiceResolver (TVmaze service lookups, rate limited, saved)
+    exchange/                              export / import of the Liked and Watch later lists (file format, selection, import session, undo)
     taste/  watchlater/  tracking/        Liked / Disliked (`TasteRepository`, `DislikeRules`) + Watch later (separate lists, undo)
     favourites/                            MyListSorter (sort of the Liked and Watch later pages)
     suggest/  hero/  similar/              SuggestionEngine (hero), BecauseYouLiked (Home rows), hero selection (HeroSelector, HeroPlayback), Similar row ranking
@@ -43,7 +45,7 @@ app/src/main/java/com/tvguide/app/
   data/
     remote/                                Cinemeta + TVmaze parsing, Retrofit APIs, wikidata/ (movie languages), User-Agent + 429 retry
     local/                                 DataStore (section, filters), db/ Room (cache, scan log, Liked / Disliked in `taste_titles`, Watch later, saved details)
-    system/                                Wi-Fi check (also live, for the trailer button)
+    system/                                Wi-Fi check (also live, for the trailer button), export file writer + picked file reader
   work/                                    background worker + notifications
   di/AppModule.kt                          Hilt wiring (read this to see how everything connects)
   ui/
@@ -51,10 +53,11 @@ app/src/main/java/com/tvguide/app/
     components/                            reusable pieces: PosterCard, HeroBanner, filters, skeletons ...
     home/                                  HomeViewModel, HomeUiState, HomeScreen, See all screens, SeeAllTopViewModel + SeeAllTopContent (lazy loading, skeleton row)
     detail/                                TitleDetailViewModel, TitleDetailContent (the screen), TrailerLauncher
+    exchange/                              ExportImportViewModel, ExportImportScreen (the page), ImportSheets (Import sheet and result)
     mylist/                                MyListViewModel(list), MyListContent (the Liked and Watch later pages)
     search/                                SearchViewModel, SearchContent (loading, results, no results, mobile-data question, error)
-    Navigation.kt                          NavigationStack: back stack as plain data (Home, Liked page, See all, Detail), saved as text
-    AppShell.kt                            bottom bar / rail (hidden on the detail screen), Back, keeps scroll positions
+    Navigation.kt                          NavigationStack: back stack as plain data (Home, Liked page, Watch later, Export and import, See all, Detail), saved as text
+    AppShell.kt                            bottom bar / rail with Home, Liked, Watch later, More (hidden on the detail screen), Back, keeps scroll positions
     TvGuideApp.kt                          connects the stack, ViewModels and screens, shared snackbar
 app/src/test/                              unit tests (see below)
 docs/designs/                              approved mockups and design-system.md (source of truth for the look)
