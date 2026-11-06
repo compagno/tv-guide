@@ -72,7 +72,7 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         if (snackbarHost.currentSnackbarData == null) snackbarHost.showSnackbar("Up to date")
     }
 
-    /** Every poster, hero, My List card and search result opens the same detail screen. */
+    /** Every poster, hero, list-page card and search result opens the same detail screen. */
     fun openDetail(title: Title) {
         show(stack.open(AppDestination.Detail(TitleRef(title.id, title.kind), nextOpenId++)))
     }

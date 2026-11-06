@@ -88,7 +88,7 @@ import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
 
-/** One card of My List. [alsoInOtherList]: the title is on the other list too (shows the small hint). */
+/** One card of a list page. [alsoInOtherList]: the title is on the other list too (shows the small hint). */
 data class MyListEntry(val item: FavouriteItem, val alsoInOtherList: Boolean)
 
 /**
