@@ -33,6 +33,8 @@ Main Claude = **general manager**. It orchestrates; agents do not talk to the ow
 - Relay agent questions to the owner; relay answers back.
 - Nothing is built unless the owner has explicitly approved it. Brainstormed ideas are NOT approved until the owner says so.
 
+- When the owner gives a new idea/task, BEFORE continuing ask "Use designer?" with a suggested answer (yes/no) based on the task. If no: skip step 1 (Design) and step 5 (Designer sign-off); no `APPROVED.md` entry needed.
+
 ## Feature workflow (strict order)
 1. **Design**: designer produces mockups (`docs/designs/<feature>/`). Owner must approve. No dev before approval. Record approval in `docs/designs/APPROVED.md`.
 2. **Branch**: developer creates `feature/<name>` from `main`. NEVER commit to `main` directly.
