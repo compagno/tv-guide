@@ -46,6 +46,22 @@ class WatchLaterRepository(
         return WatchLaterChange(title, added = true, entryAddedAt = addedAt)
     }
 
+    /** Every entry (both sections), for export and for undoing an import. */
+    suspend fun snapshot(): List<WatchLaterEntry> = store.observeAll().first()
+
+    /** Saves [entries]. Used by import. */
+    suspend fun saveAll(entries: List<WatchLaterEntry>) = entries.forEach { store.upsert(it) }
+
+    /** Removes the titles with these [ids]. Used by import. */
+    suspend fun removeAll(ids: Collection<String>) = ids.forEach { store.delete(it) }
+
+    /** Makes the list equal to [saved] again (undo of an import). Safe to call twice. */
+    suspend fun restore(saved: List<WatchLaterEntry>) {
+        val keptIds = saved.map { it.title.id }.toSet()
+        removeAll(snapshot().map { it.title.id }.filter { it !in keptIds })
+        saveAll(saved)
+    }
+
     /** Reverses [change]. Safe to call twice. A re-added title returns to its old position. */
     suspend fun undo(change: WatchLaterChange) {
         if (change.added) store.delete(change.title.id)

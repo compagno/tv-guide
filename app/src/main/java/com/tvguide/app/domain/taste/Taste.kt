@@ -62,6 +62,22 @@ class TasteRepository(
         return TasteChange(title, existing, now = taste)
     }
 
+    /** Every saved opinion (both sections), for export and for undoing an import. */
+    suspend fun snapshot(): List<TasteEntry> = store.observeAll().first()
+
+    /** Saves [entries]; an entry replaces the same title's older opinion. Used by import. */
+    suspend fun saveAll(entries: List<TasteEntry>) = entries.forEach { store.upsert(it) }
+
+    /** Removes the opinions of the titles with these [ids]. Used by import. */
+    suspend fun removeAll(ids: Collection<String>) = ids.forEach { store.delete(it) }
+
+    /** Makes the saved opinions equal to [saved] again (undo of an import). Safe to call twice. */
+    suspend fun restore(saved: List<TasteEntry>) {
+        val keptIds = saved.map { it.title.id }.toSet()
+        removeAll(snapshot().map { it.title.id }.filter { it !in keptIds })
+        saveAll(saved)
+    }
+
     /** Reverses [change]. Safe to call twice. A restored entry returns to its old position. */
     suspend fun undo(change: TasteChange) {
         val previous = change.previous
