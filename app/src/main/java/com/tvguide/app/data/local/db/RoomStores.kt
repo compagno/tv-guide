@@ -1,6 +1,10 @@
 package com.tvguide.app.data.local.db
 
+import com.tvguide.app.domain.detail.SavedTitleDetails
+import com.tvguide.app.domain.detail.TitleDetailsStore
 import com.tvguide.app.domain.favourites.FavouriteEntry
+import com.tvguide.app.domain.watchlater.WatchLaterEntry
+import com.tvguide.app.domain.watchlater.WatchLaterStore
 import com.tvguide.app.domain.favourites.FavouritesStore
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
@@ -60,4 +64,26 @@ class RoomFavouritesStore(private val dao: FavouriteDao) : FavouritesStore {
     }
 
     override suspend fun delete(id: String) = dao.delete(id)
+}
+
+/** [WatchLaterStore] on top of Room. */
+class RoomWatchLaterStore(private val dao: WatchLaterDao) : WatchLaterStore {
+    override fun observeAll(): Flow<List<WatchLaterEntry>> = dao.observeAll().map { rows ->
+        rows.map { WatchLaterEntry(it.toTitle(), Instant.ofEpochMilli(it.addedAtMillis)) }
+    }
+
+    override suspend fun upsert(entry: WatchLaterEntry) {
+        dao.upsert(entry.title.toWatchLaterEntity(entry.addedAt.toEpochMilli()))
+    }
+
+    override suspend fun delete(id: String) = dao.delete(id)
+}
+
+/** [TitleDetailsStore] on top of Room. Episodes and cast are kept as JSON text (see `DetailsJson`). */
+class RoomTitleDetailsStore(private val dao: TitleDetailsDao) : TitleDetailsStore {
+    override suspend fun load(id: String): SavedTitleDetails? = dao.load(id)?.toSavedDetails()
+
+    override suspend fun save(saved: SavedTitleDetails) {
+        dao.upsert(saved.toEntity())
+    }
 }

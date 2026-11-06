@@ -1,0 +1,65 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home hero with Watch later</title>
+<link rel="stylesheet" href="../home/assets/home.css">
+<style>
+body{padding:24px;max-width:1400px;margin:auto}h1{font-size:26px;margin-bottom:6px}h2{font-size:17px;margin:28px 0 6px}p,li{color:#aab;font-size:14px;line-height:1.55}ul{margin:8px 0 8px 20px}
+.frames{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start;margin-top:12px}
+.fr figcaption{font-size:12px;color:#9AA3B5;margin:6px 4px;max-width:420px}.fr figcaption b{color:#F2F4F8}
+.fr .device{box-shadow:0 10px 30px #000a}
+.fr .main{padding-bottom:16px}
+.fr .app{display:block}
+.hero-poster{z-index:1}
+.ctl{display:inline-flex;gap:6px;margin:4px 0 0}.ctl button{background:#232a44;color:#fff;border:0;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:12px}
+</style></head><body>
+<h1>Home hero banner - Favourites, Watch later, Trending</h1>
+<p>Up to 6 slides, only relevant items, never padded. Order: (1) Favourites with a NEW episode / movie released in the last 30 days, (2) Watch later titles with the same condition, (3) Trending titles only if they would be suggested for you (share a genre with a Favourite, not already a Favourite, pass the filters). Trending is never filler. Total max 6. With no Favourites at all, up to 3 top titles are shown. Inside a group: newest aired first, then name. All obey the main filters. Slides auto-advance every 5s (frames below run live; use the buttons to pause or step). <a href="index.html" style="color:#9fb0ff">&larr; Title detail views</a></p>
+<ul>
+<li><b>Favourite slide (unchanged):</b> kicker "New episode S1E4 - Apple TV+" (movie: "New release - 3 Nov"), pink Favourite button in the "In Favourites" state.</li>
+<li><b>Watch later slide:</b> looks exactly like a Favourite slide's new-episode / new-release slide: same kicker, same layout; no extra label or chip. The button still offers Favourite ("In Favourites" only if it is also a Favourite).</li>
+<li><b>Trending slide:</b> kicker "Trending on Netflix" as today. Only suggested-style titles; never added just to reach a number.</li>
+<li><b>Indicator:</b> existing dots (6dp, active 18dp white) at the top-left; 6 slides fit on a 360dp phone. 2+ slides show dots, <b>1 slide shows no dots</b> and does not auto-advance. Swiping the hero changes slides and pauses auto-advance for 10s. Tapping a slide opens the title detail screen.</li></ul>
+<div class="frames" id="frames"></div>
+<h2>Design-system note</h2><p>Also added to <code>docs/designs/design-system.md</code>: HeroBanner rules.</p>
+<script src="../home/assets/data.js"></script>
+<script>
+const TV=TVG_DATA.tv, MV=TVG_DATA.movies;
+const T=id=>TV.find(x=>x.id===id)||MV.find(x=>x.id===id);
+const grad=t=>{let h=[...t].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7)%360;return `linear-gradient(160deg,hsl(${h} 55% 38%),hsl(${(h+40)%360} 60% 16%))`};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const BM='<svg viewBox="0 0 24 24" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
+// s = [titleId, reason, detail]  reason: fav | later | trend
+const kicker=(t,r,d)=>r==='trend'?`Trending on ${t.svc||'Netflix'}`:(t.id.startsWith('tt')?`New release · ${d}`:`New episode ${d} · ${t.svc}`);
+const slide=(s,i)=>{const t=T(s[0]),r=s[1];
+ return `<div class="slide ${i?'':'on'}" style="--g:${grad(t.t)}"><div class="bg" style="background-image:url('${t.img}')"></div><div class="hero-poster"><img src="${t.img}" alt="" onerror="this.remove()"></div>
+ <div class="hero-text"><div class="kicker">${esc(kicker(t,r,s[2]))}</div><h2>${esc(t.t)}</h2>
+ <div class="meta"><span class="pill">${t.g[0]}</span><span>${t.yr}</span>${t.rt?`<span>&#9733; ${t.rt}</span>`:''}</div>
+ <button class="btn fav-btn ${r==='fav'?'on':''}">&#9829; <span>${r==='fav'?'In Favourites':'Favourite'}</span></button></div></div>`};
+const F=[ // [id,reason,detail]
+ ['tv44933','fav','S1E4'],['tv2993','fav','S4E2'],['tt37287335','fav','3 Nov'],
+ ['tv38052','later','S2E1'],['tv44778','later','S3E5'],['tt12042730','later','9 Oct'],
+ ['tv82','trend'],['tv37336','trend'],['tv38963','trend']];
+const pick=ids=>ids.map(i=>F[i]);
+const frames=[
+ ['Small phone portrait 360x520 - 6 slides (3 Favourites, 3 Watch later, looks identical)',360,520,'',pick([0,1,2,3,4,5])],
+ ['Large phone portrait 412x520 - 4 slides (2 Favourites, 2 Watch later)',412,520,'',pick([0,1,3,4])],
+ ['Small phone portrait 360x520 - 1 slide only (one Watch later title; no dots, no auto-advance)',360,520,'',pick([3])],
+ ['Large phone portrait - 3 slides: 1 Favourite + 2 Trending (suggested: genre match, not a Favourite)',412,520,'',pick([0,6,7])],
+ ['Small phone landscape 640x360 - 2 slides (Watch later only)',640,360,'land short',pick([3,5])],
+ ['Large phone landscape 915x412 - 5 slides',915,412,'land short',pick([0,1,3,4,5])],
+ ['Tablet portrait 800x700 - 6 slides',800,700,'',[F[0],F[1],F[2],F[3],F[4],F[5]]],
+ ['Tablet landscape 1280x560 - 3 slides: Favourite, Watch later, Trending (suggested)',1280,560,'',pick([0,3,6])]];
+const root=document.getElementById('frames');
+frames.forEach(([cap,w,h,cls,sl],n)=>{
+ const f=document.createElement('figure');f.className='fr';
+ f.innerHTML=`<div class="device ${cls}" style="--w:${w}px;--h:${h}px"><div class="app"><div class="main"><header class="topbar"><div class="brand">TV<b>Guide</b></div><div class="seg" data-v="tv"><span class="thumb"></span><button class="on">TV Shows</button><button>Movies</button></div></header>
+ <div class="hero" id="h${n}">${sl.map(slide).join('')}${sl.length>1?`<div class="dots">${sl.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}</div>
+ <div class="row"><div class="row-head"><h3>Favourites<small>New episodes first</small></h3><button class="more">See all</button></div></div></div></div></div>
+ <figcaption><b>${cap}</b>${sl.length>1?`<div class="ctl"><button data-p>Pause</button><button data-n>Next slide</button></div>`:''}</figcaption>`;
+ root.appendChild(f);
+ const hero=f.querySelector('.hero'),sls=[...hero.querySelectorAll('.slide')],dts=[...hero.querySelectorAll('.dots i')];
+ if(sls.length<2)return;
+ let i=0,paused=false;const go=k=>{sls[i].classList.remove('on');dts[i].classList.remove('on');i=(k+sls.length)%sls.length;sls[i].classList.add('on');dts[i].classList.add('on')};
+ setInterval(()=>{if(!paused)go(i+1)},5000);
+ f.querySelector('[data-p]').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
+ f.querySelector('[data-n]').onclick=()=>go(i+1);
+});
+</script></body></html>

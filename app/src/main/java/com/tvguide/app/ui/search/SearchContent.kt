@@ -37,12 +37,13 @@ import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.Spacing
 
-/** What the buttons in the search states do. Tapping a result does nothing yet (details come in a later feature). */
+/** What the buttons in the search states do. Tapping a result opens its detail screen. */
 data class SearchActions(
     val onRetry: () -> Unit = {},
     val onSearchWithMobileData: () -> Unit = {},
     val onDeclineMobileData: () -> Unit = {},
     val onToggleFavourite: (Title) -> Unit = {},
+    val onTitleClick: (Title) -> Unit = {},
 )
 
 /**
@@ -76,7 +77,7 @@ fun SearchContent(
         items(shownTitles, key = { it.id }) { title ->
             PosterCard(
                 title, title.id in favouriteIds, null, title.caption(), false,
-                onClick = {}, // details page: later feature
+                onClick = { actions.onTitleClick(title) },
                 onToggleFavourite = { actions.onToggleFavourite(title) },
             )
         }

@@ -1,0 +1,126 @@
+package com.tvguide.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import com.tvguide.app.ui.theme.AppColors
+import com.tvguide.app.ui.theme.LocalLayoutSpec
+
+/**
+ * The app frame: bottom bar (phones) or rail (tablets / landscape) with "Home" and "My List", hidden while
+ * [NavigationStack.showsNavigation] is false (detail screen), plus the system Back button.
+ * [content] draws the current destination. Selecting a tab or pressing Back reports the new stack through
+ * [onStackChange]. Which bar style is used comes from the window size class in `LocalLayoutSpec`.
+ */
+@Composable
+fun AppShell(
+    stack: NavigationStack,
+    onStackChange: (NavigationStack) -> Unit,
+    modifier: Modifier = Modifier,
+    snackbarHost: @Composable () -> Unit = {},
+    content: @Composable (AppDestination) -> Unit,
+) {
+    val layout = LocalLayoutSpec.current
+    val showNavigation = stack.showsNavigation
+    val onMyList = stack.current == AppDestination.MyList
+    val goHome = { onStackChange(stack.selectTopLevel(AppDestination.Home)) }
+    val goMyList = { onStackChange(stack.selectTopLevel(AppDestination.MyList)) }
+
+    val saveableStateHolder = rememberSaveableStateHolder()
+    // A screen that left the stack for good forgets its saved state (scroll position, expanded text), so it starts
+    // fresh when opened again and the holder does not collect state of screens that are gone.
+    val keptKeys = remember { mutableSetOf<String>() }
+    SideEffect {
+        val currentKeys = stack.entries.map { it.toString() }.toSet()
+        (keptKeys - currentKeys).forEach { saveableStateHolder.removeState(it) }
+        keptKeys.clear()
+        keptKeys.addAll(currentKeys)
+    }
+
+    BackHandler(enabled = stack.back() != null) { stack.back()?.let(onStackChange) }
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = AppColors.Background,
+        snackbarHost = snackbarHost,
+        bottomBar = {
+            if (showNavigation && !layout.useNavRail) {
+                NavigationBar(Modifier.heightIn(min = 64.dp), containerColor = AppColors.Surface) {
+                    NavItem(!onMyList, "Home", Icons.Filled.Home, goHome)
+                    NavItem(onMyList, "My List", Icons.Filled.Favorite, goMyList)
+                }
+            }
+        },
+    ) { padding ->
+        Row(Modifier.fillMaxSize().padding(padding)) {
+            if (showNavigation && layout.useNavRail) {
+                NavigationRail(containerColor = AppColors.Surface) {
+                    RailItem(!onMyList, "Home", Icons.Filled.Home, goHome)
+                    RailItem(onMyList, "My List", Icons.Filled.Favorite, goMyList)
+                }
+            }
+            // Each screen keeps its own remembered state (scroll positions) while another screen is on top,
+            // so Back returns to exactly where the user was.
+            Box(Modifier.weight(1f).fillMaxSize()) {
+                saveableStateHolder.SaveableStateProvider(key = stack.current.toString()) { content(stack.current) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.NavItem(selected: Boolean, label: String, icon: ImageVector, onClick: () -> Unit) {
+    NavigationBarItem(
+        selected = selected,
+        onClick = onClick,
+        icon = { Icon(icon, contentDescription = null) },
+        label = { Text(label) },
+        colors = NavigationBarItemDefaults.colors(
+            selectedIconColor = AppColors.OnBackground,
+            selectedTextColor = AppColors.OnBackground,
+            indicatorColor = AppColors.Accent.copy(alpha = 0.35f),
+            unselectedIconColor = AppColors.OnMuted,
+            unselectedTextColor = AppColors.OnMuted,
+        ),
+    )
+}
+
+@Composable
+private fun RailItem(selected: Boolean, label: String, icon: ImageVector, onClick: () -> Unit) {
+    NavigationRailItem(
+        selected = selected,
+        onClick = onClick,
+        icon = { Icon(icon, contentDescription = null) },
+        label = { Text(label) },
+        colors = NavigationRailItemDefaults.colors(
+            selectedIconColor = AppColors.OnBackground,
+            selectedTextColor = AppColors.OnBackground,
+            indicatorColor = AppColors.Accent.copy(alpha = 0.35f),
+            unselectedIconColor = AppColors.OnMuted,
+            unselectedTextColor = AppColors.OnMuted,
+        ),
+    )
+}

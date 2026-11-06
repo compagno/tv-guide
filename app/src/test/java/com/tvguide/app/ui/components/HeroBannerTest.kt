@@ -1,0 +1,193 @@
+package com.tvguide.app.ui.components
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import com.tvguide.app.domain.hero.HeroItem
+import com.tvguide.app.domain.hero.HeroSource
+import com.tvguide.app.domain.model.EpisodeRef
+import com.tvguide.app.domain.model.Service
+import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.testutil.title
+import com.tvguide.app.ui.theme.TvGuideTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Hero banner rules from the approved design (docs/designs/title-detail/hero-watch-later.html).
+ * Contract for the implementation: the banner has the test tag "hero_banner"; the page dots (2+ slides only)
+ * carry the content description "Slide <n> of <total>". Time is controlled with the Compose test clock.
+ */
+@RunWith(RobolectricTestRunner::class)
+abstract class HeroBannerTestBase {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val episode = HeroItem(
+        title("tt1", "Severance", service = Service.APPLE_TV_PLUS), EpisodeRef(3, 4), HeroSource.FAVOURITE,
+    )
+    private val release = HeroItem(
+        title("tt2", "New Film", kind = TitleKind.MOVIE), newEpisode = null, source = HeroSource.FAVOURITE, newRelease = true,
+    )
+    private val laterShow = HeroItem(
+        title("tt3", "Later Show", service = Service.HULU), EpisodeRef(1, 2), HeroSource.WATCH_LATER,
+    )
+    private val trending = HeroItem(title("tt4", "Trending Show", service = Service.NETFLIX), null, HeroSource.TRENDING)
+
+    private fun show(
+        items: List<HeroItem>,
+        reducedMotion: Boolean = false,
+        onClick: (HeroItem) -> Unit = {},
+    ) {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TvGuideTheme {
+                HeroBanner(
+                    items = items, isFavourite = { false }, onToggleFavourite = {}, onClick = onClick,
+                    reducedMotion = reducedMotion,
+                )
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+    }
+
+    private fun assertSlide(number: Int, total: Int) =
+        compose.onNodeWithContentDescription("Slide $number of $total").assertExists()
+
+    private fun assertNoDots() = compose.onAllNodesWithContentDescription("Slide", substring = true).assertCountEquals(0)
+
+    // ---- dots ----
+
+    @Test
+    fun `one slide has no dots`() {
+        show(listOf(episode))
+        compose.onNodeWithTag("hero_banner").assertExists() // the banner is there, so "no dots" is not true by accident
+        assertNoDots()
+    }
+
+    @Test
+    fun `two or more slides show dots that say where we are`() {
+        show(listOf(episode, release, trending))
+        assertSlide(1, 3)
+    }
+
+    // ---- tap, labels, no Watch later chip ----
+
+    @Test
+    fun `tapping a slide opens that title`() {
+        val clicked = mutableListOf<HeroItem>()
+        show(listOf(episode, release), onClick = { clicked += it })
+
+        compose.onAllNodesWithText("Severance").onFirst().performClick()
+
+        assertEquals(listOf(episode), clicked)
+    }
+
+    @Test
+    fun `a new episode slide says new episode with the episode number`() {
+        show(listOf(episode))
+        compose.onAllNodesWithText("New episode", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("S3 E4", substring = true).onFirst().assertExists()
+    }
+
+    @Test
+    fun `a new release slide says new release`() {
+        show(listOf(release))
+        compose.onAllNodesWithText("New release", substring = true).onFirst().assertExists()
+    }
+
+    @Test
+    fun `a trending slide says trending on its service`() {
+        show(listOf(trending))
+        compose.onAllNodesWithText("Trending on Netflix", substring = true).onFirst().assertExists()
+    }
+
+    @Test
+    fun `a watch later slide looks like a normal new episode slide with no watch later label`() {
+        show(listOf(laterShow))
+        compose.onAllNodesWithText("New episode", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Watch later", substring = true, ignoreCase = true).assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Watch later", substring = true, ignoreCase = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the favourite button of a slide toggles that title`() {
+        val toggled = mutableListOf<HeroItem>()
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TvGuideTheme {
+                HeroBanner(items = listOf(episode), isFavourite = { false }, onToggleFavourite = { toggled += it }, onClick = {})
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.onNodeWithText("Favourite").performClick()
+
+        assertEquals(listOf(episode), toggled)
+    }
+
+    // ---- auto-advance ----
+
+    @Test
+    fun `slides advance by themselves every five seconds`() {
+        show(listOf(episode, release, trending))
+        assertSlide(1, 3)
+
+        compose.mainClock.advanceTimeBy(5_500)
+        assertSlide(2, 3)
+
+        compose.mainClock.advanceTimeBy(6_000) // 5 seconds plus the 0.6 second slide change
+        assertSlide(3, 3)
+    }
+
+    @Test
+    fun `one slide never advances`() {
+        show(listOf(episode))
+        compose.mainClock.advanceTimeBy(30_000)
+        compose.onNodeWithTag("hero_banner").assertExists()
+        compose.onAllNodesWithText("Severance").onFirst().assertExists()
+        assertNoDots()
+    }
+
+    @Test
+    fun `with animations off the hero does not advance`() {
+        show(listOf(episode, release, trending), reducedMotion = true)
+        compose.mainClock.advanceTimeBy(30_000)
+        assertSlide(1, 3)
+    }
+
+    @Test
+    fun `a swipe changes the slide and pauses auto-advance for ten seconds`() {
+        show(listOf(episode, release, trending))
+
+        compose.onNodeWithTag("hero_banner").performTouchInput { swipeLeft() }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertSlide(2, 3)
+
+        compose.mainClock.advanceTimeBy(8_000) // about 9 seconds after the swipe: still paused
+        assertSlide(2, 3)
+
+        compose.mainClock.advanceTimeBy(2_500) // 11.5 seconds after the swipe: the pause is over, one slide change happened
+        assertSlide(3, 3)
+    }
+}
+
+/** Phone portrait. */
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-port")
+class HeroBannerPortraitTest : HeroBannerTestBase()
+
+/** Phone landscape. */
+@Config(sdk = [34], qualifiers = "w891dp-h411dp-land")
+class HeroBannerLandscapeTest : HeroBannerTestBase()

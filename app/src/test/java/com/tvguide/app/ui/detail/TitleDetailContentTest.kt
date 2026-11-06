@@ -1,0 +1,500 @@
+package com.tvguide.app.ui.detail
+
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
+import com.tvguide.app.domain.detail.AiredEpisodeTile
+import com.tvguide.app.domain.detail.CastMember
+import com.tvguide.app.domain.detail.DetailsState
+import com.tvguide.app.domain.detail.EpisodeFreshness
+import com.tvguide.app.domain.detail.EpisodeTiles
+import com.tvguide.app.domain.detail.SavedTitleDetails
+import com.tvguide.app.domain.detail.TitleDetails
+import com.tvguide.app.domain.detail.TitleRef
+import com.tvguide.app.domain.detail.UpcomingEpisodeTile
+import com.tvguide.app.domain.model.EpisodeRef
+import com.tvguide.app.domain.model.Service
+import com.tvguide.app.domain.model.Title
+import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.testutil.title
+import com.tvguide.app.ui.theme.TvGuideTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Instant
+import java.time.LocalDate
+
+/**
+ * Compose tests of the detail screen body for the states of the approved design (docs/designs/title-detail),
+ * run on four screen sizes (see the subclasses). Texts are copied from the approved mockup.
+ * Sections are looked up with assertExists (not assertIsDisplayed) because the page scrolls.
+ */
+@RunWith(RobolectricTestRunner::class)
+abstract class TitleDetailContentTestBase {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val silo = title(
+        "tt1", "Silo", service = Service.APPLE_TV_PLUS, genres = listOf("Drama", "Sci-Fi"),
+        rating = 8.4, year = 2023, popularity = 80,
+    )
+    private val shortOverview = "Life underground."
+    private val longOverview = "A group of strangers is pulled into a mystery. ".repeat(10) // well over 200 characters
+
+    private fun detailsOf(
+        title: Title = silo,
+        overview: String? = shortOverview,
+        runtime: Int? = 55,
+        cast: List<CastMember> = emptyList(),
+        trailerUrl: String? = null,
+    ) = TitleDetails(title, overview, runtime, cast = cast, trailerUrl = trailerUrl)
+
+    private val newEpisodeTiles = EpisodeTiles(
+        lastAired = AiredEpisodeTile(EpisodeRef(3, 4), "Cold Open", LocalDate.of(2026, 11, 2), EpisodeFreshness.NEW),
+        next = UpcomingEpisodeTile(EpisodeRef(3, 5), "Fault Lines", LocalDate.of(2026, 11, 12)),
+    )
+
+    private fun stateOf(
+        details: TitleDetails? = detailsOf(),
+        load: DetailsState = details?.let { DetailsState.Loaded(it) } ?: DetailsState.Loading(null),
+        title: Title? = details?.title ?: silo,
+        kind: TitleKind = title?.kind ?: TitleKind.TV,
+        tiles: EpisodeTiles? = null,
+        badge: DetailBadge? = null,
+        similar: List<Title> = emptyList(),
+        favouriteIds: Set<String> = emptySet(),
+        watchLaterIds: Set<String> = emptySet(),
+        overviewExpanded: Boolean = false,
+        onWifi: Boolean = true,
+    ) = TitleDetailUiState(
+        ref = TitleRef(title?.id ?: "tt1", kind), title = title, load = load, details = details, episodeTiles = tiles,
+        badge = badge, similar = similar, favouriteIds = favouriteIds, watchLaterIds = watchLaterIds,
+        overviewExpanded = overviewExpanded, onWifi = onWifi,
+    )
+
+    private fun show(state: TitleDetailUiState, actions: TitleDetailActions = TitleDetailActions()) {
+        compose.setContent { TvGuideTheme { TitleDetailContent(state, actions) } }
+    }
+
+    /** The page scrolls, so a card far down must be scrolled into view before it can be tapped. */
+    private fun scrollBodyTo(text: String) {
+        compose.onNodeWithTag(BODY_TAG).performScrollToNode(hasText(text, substring = true))
+    }
+
+    private fun assertTextExists(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().assertExists()
+
+    /** Whole-text match: "Favourite" must not be satisfied by "Add to Favourites" and so on. */
+    private fun assertLabelExists(text: String) = compose.onAllNodesWithText(text, substring = false).onFirst().assertExists()
+
+    private fun assertLabelMissing(text: String) = compose.onAllNodesWithText(text, substring = false).assertCountEquals(0)
+
+    private fun assertTextMissing(text: String) =
+        compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
+
+    // ---- full TV show ----
+
+    @Test
+    fun `a full show lists title, kicker, facts, service, overview and genres`() {
+        show(stateOf(tiles = newEpisodeTiles))
+        assertTextExists("Silo")
+        assertTextExists("TV show · Ongoing")
+        assertTextExists("2023")
+        assertTextExists("8.4")
+        assertTextExists("55 min")
+        assertTextExists("Apple TV+")
+        assertTextExists("Overview")
+        assertTextExists(shortOverview)
+        assertTextExists("Drama")
+        assertTextExists("Sci-Fi")
+        assertTextExists("Where to watch")
+    }
+
+    @Test
+    fun `an ended show says Ended`() {
+        show(stateOf(details = detailsOf(silo.copy(isEnded = true))))
+        assertTextExists("TV show · Ended")
+    }
+
+    @Test
+    fun `last aired and coming soon tiles show episode, name and day`() {
+        show(stateOf(tiles = newEpisodeTiles, badge = DetailBadge.NEW_EPISODE))
+        assertTextExists("Last aired")
+        assertTextExists("Season 3, Episode 4")
+        assertTextExists("Cold Open")
+        assertTextExists("Mon 2 Nov")
+        assertTextExists("Coming soon")
+        assertTextExists("Season 3, Episode 5")
+        assertTextExists("Fault Lines")
+        assertTextExists("Thu 12 Nov")
+        assertTextExists("NEW EPISODE")
+    }
+
+    @Test
+    fun `a recent episode shows the recent badge and the no upcoming message`() {
+        val tiles = EpisodeTiles(
+            AiredEpisodeTile(EpisodeRef(3, 5), null, LocalDate.of(2026, 10, 20), EpisodeFreshness.RECENT), null,
+        )
+        show(stateOf(tiles = tiles, badge = DetailBadge.RECENT_EPISODE))
+        assertTextExists("RECENT S3 E5")
+        assertTextExists("No upcoming episode with a known date")
+    }
+
+    @Test
+    fun `an ended show with tiles says the show has ended instead of an upcoming message`() {
+        val tiles = EpisodeTiles(
+            AiredEpisodeTile(EpisodeRef(4, 8), null, LocalDate.of(2025, 1, 5), EpisodeFreshness.OLD), null,
+        )
+        show(stateOf(details = detailsOf(silo.copy(isEnded = true)), tiles = tiles))
+        assertTextExists("Show has ended")
+        assertTextMissing("No upcoming episode")
+    }
+
+    // ---- missing data ----
+
+    @Test
+    fun `a show with only a title omits empty fields and shows the placeholders`() {
+        val bare = title("tt1", "Bare show", premiered = null)
+        show(stateOf(details = detailsOf(bare, overview = null, runtime = null)))
+        assertTextExists("Bare show")
+        assertTextExists("No description available yet.")
+        assertTextExists("Streaming service unknown")
+        assertTextExists("No episode information yet")
+        assertTextMissing("N/A")
+        assertTextMissing(" min")
+        assertTextMissing("Last aired")
+        assertTextMissing("Cast")
+        assertTextMissing("Trailer")
+        assertTextMissing("Similar")
+    }
+
+    // ---- movie ----
+
+    @Test
+    fun `a new movie shows the badge, a release tile and an unknown service`() {
+        val movie = title("tt5", "New film", kind = TitleKind.MOVIE, year = 2026, premiered = "2026-10-25")
+        show(stateOf(details = detailsOf(movie), badge = DetailBadge.NEW_RELEASE))
+        assertTextExists("Movie")
+        assertTextExists("NEW RELEASE")
+        assertTextExists("Release")
+        assertTextExists("Streaming service unknown")
+        assertTextMissing("Last aired")
+    }
+
+    @Test
+    fun `a movie with only a year says that the exact date is unknown`() {
+        val movie = title("tt6", "Old film", kind = TitleKind.MOVIE, year = 1994, premiered = null)
+        show(stateOf(details = detailsOf(movie)))
+        assertTextExists("Released 1994")
+        assertTextExists("Only the year is known")
+        assertTextMissing("NEW RELEASE")
+    }
+
+    // ---- overview ----
+
+    @Test
+    fun `a long overview offers More and tapping it asks to expand`() {
+        var toggled = 0
+        show(stateOf(details = detailsOf(overview = longOverview)), TitleDetailActions(onToggleOverview = { toggled++ }))
+        compose.onNodeWithText("More").performClick()
+        assertEquals(1, toggled)
+    }
+
+    @Test
+    fun `an expanded overview offers Less`() {
+        show(stateOf(details = detailsOf(overview = longOverview), overviewExpanded = true))
+        assertTextExists("Less")
+    }
+
+    @Test
+    fun `a short overview has no More button`() {
+        show(stateOf())
+        assertTextMissing("More")
+    }
+
+    // ---- buttons ----
+
+    @Test
+    fun `buttons offer to add when the title is on no list and ask to toggle`() {
+        val favourites = mutableListOf<Title>()
+        val later = mutableListOf<Title>()
+        show(stateOf(), TitleDetailActions(onToggleFavourite = { favourites += it }, onToggleWatchLater = { later += it }))
+
+        compose.onNodeWithText("Add to Favourites").performClick()
+        compose.onNodeWithText("Watch later").performClick()
+
+        assertEquals(listOf(silo), favourites)
+        assertEquals(listOf(silo), later)
+    }
+
+    @Test
+    fun `buttons show the saved state and are independent`() {
+        show(stateOf(favouriteIds = setOf("tt1"), watchLaterIds = setOf("tt1")))
+        assertLabelExists("Favourite")
+        assertLabelExists("Saved for later")
+        assertLabelMissing("Add to Favourites")
+        assertLabelMissing("Watch later")
+    }
+
+    @Test
+    fun `only the favourite is saved`() {
+        show(stateOf(favouriteIds = setOf("tt1")))
+        assertLabelExists("Favourite")
+        assertLabelExists("Watch later")
+        assertLabelMissing("Saved for later")
+        assertLabelMissing("Add to Favourites")
+    }
+
+    @Test
+    fun `the back arrow goes back`() {
+        var backs = 0
+        show(stateOf(), TitleDetailActions(onBack = { backs++ }))
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertEquals(1, backs)
+    }
+
+    // ---- data states ----
+
+    @Test
+    fun `an offline saved copy shows the offline note`() {
+        val details = detailsOf()
+        show(stateOf(details = details, load = DetailsState.Loaded(details, offlineSavedAt = Instant.parse("2026-11-02T10:00:00Z"))))
+        assertTextExists("Offline")
+        assertTextExists("showing details saved")
+        assertTextExists("Silo")
+    }
+
+    @Test
+    fun `a fresh copy has no offline note`() {
+        show(stateOf())
+        assertTextMissing("Offline")
+    }
+
+    @Test
+    fun `loading shows the known title and a loading indicator`() {
+        show(stateOf(details = null, load = DetailsState.Loading(null), title = silo))
+        assertTextExists("Silo")
+        compose.onNodeWithContentDescription("Loading details").assertExists()
+    }
+
+    @Test
+    fun `an error without a saved copy offers Retry`() {
+        var retries = 0
+        show(stateOf(details = null, load = DetailsState.Failed(null), title = silo), TitleDetailActions(onRetry = { retries++ }))
+        assertTextExists("Couldn't load this show")
+        compose.onNodeWithText("Retry").performClick()
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun `an error on a movie says movie`() {
+        val movie = title("tt5", "Film", kind = TitleKind.MOVIE)
+        show(stateOf(details = null, load = DetailsState.Failed(null), title = movie))
+        assertTextExists("Couldn't load this movie")
+    }
+
+    @Test
+    fun `an error with a saved copy keeps the copy on screen and still offers Retry`() {
+        val details = detailsOf()
+        val saved = SavedTitleDetails(details, Instant.parse("2026-11-02T10:00:00Z"))
+        show(stateOf(details = details, load = DetailsState.Failed(saved)))
+        assertTextExists(shortOverview)
+        compose.onNodeWithText("Retry").assertExists()
+    }
+
+    @Test
+    fun `off Wi-Fi without a copy asks for a one-time mobile data load`() {
+        var loads = 0
+        show(stateOf(details = null, load = DetailsState.NeedsMobileData), TitleDetailActions(onLoadWithMobileData = { loads++ }))
+        assertTextExists("Connect to Wi-Fi to load details")
+        compose.onNodeWithText("Load with mobile data (this once)").performClick()
+        assertEquals(1, loads)
+    }
+
+    // ---- similar ----
+
+    @Test
+    fun `the similar row for a show lists the titles and opens one`() {
+        val other = title("tt2", "Severance", genres = listOf("Drama"))
+        val opened = mutableListOf<Title>()
+        show(stateOf(similar = listOf(other)), TitleDetailActions(onOpenTitle = { opened += it }))
+        assertTextExists("Similar shows")
+        scrollBodyTo("Severance")
+        compose.onAllNodesWithText("Severance").onFirst().performClick()
+        assertEquals(listOf(other), opened)
+    }
+
+    @Test
+    fun `the similar row for a movie says movies`() {
+        val movie = title("tt5", "Film", kind = TitleKind.MOVIE)
+        val other = title("tt6", "Other film", kind = TitleKind.MOVIE)
+        show(stateOf(details = detailsOf(movie), similar = listOf(other)))
+        assertTextExists("Similar movies")
+    }
+
+    @Test
+    fun `no similar titles means no row and no heading`() {
+        show(stateOf(similar = emptyList()))
+        assertTextMissing("Similar")
+    }
+
+    @Test
+    fun `a heart on a similar card toggles that title`() {
+        val other = title("tt2", "Severance", genres = listOf("Drama"))
+        val toggled = mutableListOf<Title>()
+        show(stateOf(similar = listOf(other)), TitleDetailActions(onToggleFavourite = { toggled += it }))
+        scrollBodyTo("Severance")
+        compose.onAllNodesWithContentDescription("Add Severance to favourites").onFirst().performClick()
+        assertEquals(listOf(other), toggled)
+    }
+
+    // ---- cast ----
+
+    private val cast = listOf(
+        CastMember("Rebecca Ferguson", "Juliette", "https://img/rf.jpg"),
+        CastMember("Common Actor", null, null),
+    )
+
+    @Test
+    fun `the cast row lists names and characters`() {
+        show(stateOf(details = detailsOf(cast = cast)))
+        assertTextExists("Cast")
+        assertTextExists("Rebecca Ferguson")
+        assertTextExists("Juliette")
+        assertTextExists("Common Actor")
+    }
+
+    @Test
+    fun `a person without a photo shows initials`() {
+        show(stateOf(details = detailsOf(cast = cast)))
+        assertTextExists("CA")
+    }
+
+    @Test
+    fun `a person without a character shows no character line`() {
+        show(stateOf(details = detailsOf(cast = listOf(CastMember("Common Actor", null, null)))))
+        assertTextExists("Common Actor")
+        assertEquals(0, compose.onAllNodesWithText("null", substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `no cast data means no cast row`() {
+        show(stateOf(details = detailsOf(cast = emptyList())))
+        compose.onAllNodesWithText("Cast").assertCountEquals(0)
+    }
+
+    @Test
+    fun `cast members cannot be tapped`() {
+        show(stateOf(details = detailsOf(cast = cast)))
+        compose.onNodeWithText("Rebecca Ferguson").assertExists()
+        compose.onAllNodes(hasClickAction() and androidx.compose.ui.test.hasText("Rebecca Ferguson", substring = true))
+            .assertCountEquals(0)
+    }
+
+    // ---- trailer ----
+
+    private val trailer = "https://www.youtube.com/watch?v=abc123"
+
+    @Test
+    fun `a trailer link shows the button and opens the link outside the app`() {
+        val opened = mutableListOf<String>()
+        show(stateOf(details = detailsOf(trailerUrl = trailer)), TitleDetailActions(onOpenTrailer = { opened += it }))
+        assertTextExists("Watch trailer")
+        assertTextExists("Opens YouTube outside the app")
+
+        compose.onNodeWithText("Watch trailer").assertIsEnabled().performClick()
+
+        assertEquals(listOf(trailer), opened)
+    }
+
+    @Test
+    fun `no trailer link means no trailer button`() {
+        show(stateOf(details = detailsOf(trailerUrl = null)))
+        assertTextMissing("Watch trailer")
+    }
+
+    @Test
+    fun `off Wi-Fi the trailer button is visible but disabled with a note`() {
+        val opened = mutableListOf<String>()
+        show(stateOf(details = detailsOf(trailerUrl = trailer), onWifi = false), TitleDetailActions(onOpenTrailer = { opened += it }))
+
+        compose.onNodeWithText("Watch trailer").assertExists().assertIsNotEnabled()
+        assertTextExists("Connect to Wi-Fi to watch the trailer.")
+        compose.onNodeWithText("Watch trailer").performClick()
+        assertEquals(emptyList<String>(), opened)
+    }
+
+    @Test
+    fun `the trailer stays disabled off Wi-Fi even for a fresh load or a failed refresh with a saved copy`() {
+        val details = detailsOf(trailerUrl = trailer)
+        show(stateOf(details = details, load = DetailsState.Loaded(details), onWifi = false))
+        compose.onNodeWithText("Watch trailer").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a failed refresh with a saved copy off Wi-Fi keeps the trailer disabled`() {
+        val details = detailsOf(trailerUrl = trailer)
+        val saved = SavedTitleDetails(details, Instant.parse("2026-11-02T10:00:00Z"))
+        show(stateOf(details = details, load = DetailsState.Failed(saved), onWifi = false))
+        compose.onNodeWithText("Watch trailer").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `an offline saved copy on Wi-Fi again has the trailer enabled`() {
+        val details = detailsOf(trailerUrl = trailer)
+        show(stateOf(details = details, load = DetailsState.Loaded(details, offlineSavedAt = Instant.parse("2026-11-02T10:00:00Z")), onWifi = true))
+        compose.onNodeWithText("Watch trailer").assertIsEnabled()
+    }
+
+    // ---- buttons before the title is known ----
+
+    @Test
+    fun `with no title known the favourite and watch later buttons are visible but disabled`() {
+        show(stateOf(details = null, load = DetailsState.Loading(null), title = null))
+        compose.onNodeWithText("Add to Favourites").assertExists().assertIsNotEnabled()
+        compose.onNodeWithText("Watch later").assertExists().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `once the title is known the buttons are enabled while the details still load`() {
+        show(stateOf(details = null, load = DetailsState.Loading(null), title = silo))
+        compose.onNodeWithText("Add to Favourites").assertIsEnabled()
+        compose.onNodeWithText("Watch later").assertIsEnabled()
+    }
+
+    @Test
+    fun `the trailer is hidden while an error without a copy is shown`() {
+        show(stateOf(details = null, load = DetailsState.Failed(null)))
+        compose.onAllNodesWithText("Watch trailer").assertCountEquals(0)
+        compose.onAllNodesWithText("Cast").assertCountEquals(0)
+    }
+}
+
+/** Phone portrait. */
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-port")
+class TitleDetailContentPortraitTest : TitleDetailContentTestBase()
+
+/** Phone landscape (two panes). */
+@Config(sdk = [34], qualifiers = "w891dp-h411dp-land")
+class TitleDetailContentLandscapeTest : TitleDetailContentTestBase()
+
+/** Tablet portrait. */
+@Config(sdk = [34], qualifiers = "w800dp-h1280dp-port")
+class TitleDetailContentTabletPortraitTest : TitleDetailContentTestBase()
+
+/** Tablet landscape. */
+@Config(sdk = [34], qualifiers = "w1280dp-h800dp-land")
+class TitleDetailContentTabletLandscapeTest : TitleDetailContentTestBase()

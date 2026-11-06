@@ -4,3 +4,5 @@
 - search inline action 'Search online with mobile data' (state 5c) approved by owner 2026-11-05 (docs/designs/find-any-show/)
 - my-list-sort: design step skipped by owner 2026-11-06 (no mockups); build approved
 - title-detail (detail screen, Similar row, Watch later list + My List toggle; episode list and TVmaze footer text removed, landscape fix) approved by owner 2026-11-06 (docs/designs/title-detail/); build approved with designer's suggested answers
+- title-detail additions: cast row + trailer button (cast capped at 12, not tappable; no trailer = hidden, no search fallback; trailer disabled off Wi-Fi) approved by owner 2026-11-06 (docs/designs/title-detail/). Owner also decided: Favourites/Watch later choice is remembered in DataStore
+- title-detail hero banner (up to 6 slides: favourites new, then watch later new, then taste-matching trending only; NO Watch later chip on slides; no favourites = up to 3 top titles; swipe pauses 10s; tap opens detail) approved by owner 2026-11-06 (docs/designs/title-detail/hero-watch-later.html); owner said start developing

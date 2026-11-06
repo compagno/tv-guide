@@ -11,10 +11,18 @@ import com.tvguide.app.data.local.UserPreferencesStore
 import com.tvguide.app.data.local.db.AppDatabase
 import com.tvguide.app.data.local.db.MIGRATION_1_2
 import com.tvguide.app.data.local.db.MIGRATION_2_3
+import com.tvguide.app.data.local.db.MIGRATION_3_4
 import com.tvguide.app.data.local.db.RoomFavouritesStore
 import com.tvguide.app.data.local.db.RoomScanLog
 import com.tvguide.app.data.local.db.RoomServiceCache
 import com.tvguide.app.data.local.db.RoomTitleCache
+import com.tvguide.app.data.local.db.RoomTitleDetailsStore
+import com.tvguide.app.data.local.db.RoomWatchLaterStore
+import com.tvguide.app.data.remote.RemoteTitleDetails
+import com.tvguide.app.data.remote.tvmaze.TvMazeCastSource
+import com.tvguide.app.domain.detail.TitleDetailsRepository
+import com.tvguide.app.domain.scan.WifiMonitor
+import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.data.remote.CinemetaDetailsSource
 import com.tvguide.app.data.remote.CinemetaRemote
 import com.tvguide.app.data.remote.CinemetaSearchSource
@@ -30,6 +38,7 @@ import com.tvguide.app.data.remote.wikidata.RetrofitWikidataApi
 import com.tvguide.app.data.remote.wikidata.WikidataLanguageSource
 import com.tvguide.app.data.remote.wikidata.WikidataService
 import com.tvguide.app.data.system.AndroidNetworkStatus
+import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.favourites.FavouritesRepository
 import com.tvguide.app.domain.notify.NewEpisodeChecker
@@ -90,12 +99,16 @@ object AppModule {
     @Provides @Singleton
     fun database(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "tv_guide.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
 
     @Provides @Singleton
     fun favourites(db: AppDatabase, clock: Clock): FavouritesRepository =
         FavouritesRepository(RoomFavouritesStore(db.favouriteDao()), clock)
+
+    @Provides @Singleton
+    fun watchLater(db: AppDatabase, clock: Clock): WatchLaterRepository =
+        WatchLaterRepository(RoomWatchLaterStore(db.watchLaterDao()), clock)
 
     @Provides @Singleton
     fun titleCache(db: AppDatabase): TitleCache = RoomTitleCache(db.cachedTitleDao())
@@ -132,6 +145,11 @@ object AppModule {
     @Provides @Singleton
     fun episodeSource(tvMaze: TvMazeRemote): EpisodeSource = TvMazeEpisodeSource(tvMaze, tvMaze)
 
+    /** One shared "what is new / upcoming" worker for Home and My List: one request per show and day, Wi-Fi only. */
+    @Provides @Singleton
+    fun episodeInfoProvider(episodes: EpisodeSource, network: NetworkStatus, clock: Clock) =
+        EpisodeInfoProvider(episodes, network, clock)
+
     /** Browse rows: Cinemeta "top" lists, English titles only. */
     @Provides @Singleton
     fun catalogSource(cinemeta: CinemetaRemote, movieLanguages: MovieLanguageSource): CatalogSource =
@@ -153,7 +171,30 @@ object AppModule {
         ResolverServiceEnricher(ServiceResolver(tvMaze, RoomServiceCache(db.serviceLookupDao())))
 
     @Provides @Singleton
-    fun networkStatus(@ApplicationContext context: Context): NetworkStatus = AndroidNetworkStatus(context)
+    fun androidNetworkStatus(@ApplicationContext context: Context) = AndroidNetworkStatus(context)
+
+    @Provides @Singleton
+    fun networkStatus(network: AndroidNetworkStatus): NetworkStatus = network
+
+    /** The live Wi-Fi state (detail screen trailer button). */
+    @Provides @Singleton
+    fun wifiMonitor(network: AndroidNetworkStatus): WifiMonitor = network
+
+    /** Detail screen data: Cinemeta + TVmaze online, a saved copy in Room, Wi-Fi only. */
+    @Provides @Singleton
+    fun titleDetails(
+        cinemeta: CinemetaRemote,
+        tvMaze: TvMazeRemote,
+        episodes: EpisodeSource,
+        db: AppDatabase,
+        network: NetworkStatus,
+        clock: Clock,
+    ) = TitleDetailsRepository(
+        RemoteTitleDetails(cinemeta, tvMaze, episodes, TvMazeCastSource(tvMaze, tvMaze)),
+        RoomTitleDetailsStore(db.titleDetailsDao()),
+        network,
+        clock,
+    )
 
     // ---- scanning and notifications ----
     @Provides @Singleton

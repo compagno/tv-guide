@@ -7,16 +7,19 @@ Personal Android app to track TV shows and movies across streaming services (Net
 - **TV Shows / Movies** are separate sections with the same layout. Movies have no service filter (genre only).
 - **Top order**: both sections keep Cinemeta's popularity order. Ended shows, shows that have not premiered yet and shows without a premiere date are hidden from Top, the hero banner and Suggested, but are still found by search.
 - **Hero banner, Favourites, Suggested for you, Top** carousels (max 12 items, "See all" shows everything). Collapsible filters (saved on the device).
-- **Find almost any show or movie**: the search field first looks at the titles already on the device, then (on Wi-Fi, after a short pause while typing) searches Cinemeta and TVmaze online, merged by IMDb id. Search covers the selected section and obeys the filters (titles with unknown genres are hidden while a genre filter is on). Off Wi-Fi you can choose to search with mobile data for that one search only; nothing is remembered. A search that takes longer than 10 seconds shows an error with Retry. Tapping a result does nothing yet.
+- **Find almost any show or movie**: the search field first looks at the titles already on the device, then (on Wi-Fi, after a short pause while typing) searches Cinemeta and TVmaze online, merged by IMDb id. Search covers the selected section and obeys the filters (titles with unknown genres are hidden while a genre filter is on). Off Wi-Fi you can choose to search with mobile data for that one search only; nothing is remembered. A search that takes longer than 10 seconds shows an error with Retry. Tapping a result opens its detail screen.
 - **English only**: TV shows must be English (TVmaze language, or an English-speaking Cinemeta country when the language is missing); movies must have English among their Wikidata original languages (or an English-speaking country when Wikidata has no answer). English-speaking countries: US, UK, Canada, Australia, Ireland, New Zealand. A co-production counts if ANY listed country is English-speaking (assumption, easy to change in `domain/language/EnglishOnlyRule.kt`).
 - **Service filter (TV)**: Cinemeta has no streaming-service data, so while a service filter is active the service of each show is looked up once on TVmaze (about 5 per second) and saved in the database. Older broadcasters that are not one of the six services will not match a chip. Limitation: the first scan with a service filter can take 30 seconds or more (the lookups are rate limited and the list is shown only when they are done); afterwards the lookups come from the database.
 - **Favourites** (heart, with Undo). My List shows episode info: NEW (aired within 7 days), RECENT (8-30 days), coming soon. My List is sorted most current first (`domain/favourites/MyListSorter.kt`): new episode or movie released in the last 30 days, then upcoming episode, then the rest by release date. Movies saved before this feature have no stored release date and sort by year only.
+- **Watch later** (bookmark, with Undo): a second list next to Favourites. They are independent (a title can be on both; the card then shows "Also in Watch later" / "Also a Favourite"). Watch later never sends new-episode alerts. My List has a **Favourites | Watch later** toggle (remembered) next to the TV Shows / Movies toggle; both lists use the same sort.
+- **Title detail screen**: tap any poster, hero slide, My List card or search result. Shows poster, title, year, rating, runtime, service, overview ("More"), genres, a NEW / RECENT badge, **Last aired / Coming soon** tiles (TV) or a release tile (movies), a **Trailer** button (YouTube, opens outside the app, needs Wi-Fi), the **Cast** row (up to 12; TV photos from TVmaze, movies names only), the Favourite and Watch later buttons and a **Similar shows / Similar movies** row (up to 10, same section, ranked by shared genres). Missing fields are simply left out. The screen shows a saved copy first and refreshes on Wi-Fi only; off Wi-Fi it shows the saved copy with an offline note, or offers a one-time mobile data load. Cinemeta supplies overview, runtime, cast names and trailer; TVmaze supplies the service, episodes and cast photos (`TitleDetailsRepository`, `RemoteTitleDetails`).
+- **Hero banner rules** (`HeroSelector.selectSlides`): up to 6 slides: new favourites first, then new Watch later titles (looking like normal slides), then Top titles that match your favourites' genres. With no favourites yet, up to 3 Top titles show. One slide has no dots and does not auto-advance; a swipe pauses auto-advance for 10 seconds.
 - **New-episode notifications** (always on, daily background check on Wi-Fi). Turn them off in Android settings if you do not want them.
 - Back-to-top arrow appears when scrolled far down. Layouts adapt to phones, tablets, portrait and landscape.
 
 ## How it is built
 Kotlin, Jetpack Compose (Material 3), single activity, MVVM + repositories.
-Hilt (DI), Room (saved titles, scan log, favourites), DataStore (filters and section), Retrofit + OkHttp (network, JSON read by hand with kotlinx.serialization), Coil (images), WorkManager (new-episode check).
+Hilt (DI), Room (saved titles, scan log, favourites, Watch later, saved detail copies), DataStore (filters and section), Retrofit + OkHttp (network, JSON read by hand with kotlinx.serialization), Coil (images), WorkManager (new-episode check).
 Tests: JUnit 4, coroutines-test, Turbine, Robolectric (Room and Compose UI tests on the JVM), MockWebServer (HTTP layer).
 
 ## Project structure
@@ -29,21 +32,27 @@ app/src/main/java/com/tvguide/app/
     search/                                OnlineSearch (merge, details, English-only, filters), TitleSearch (saved first, debounce, timeout, mobile-data rule)
     language/                              EnglishOnlyRule
     service/                               ServiceResolver (TVmaze service lookups, rate limited, saved)
-    favourites/  suggest/  hero/           favourites + undo, suggestions, hero selection
+    favourites/  watchlater/  tracking/     favourites + Watch later (separate lists, undo), My List sort
+    suggest/  hero/  similar/              suggestions, hero selection (HeroSelector, HeroPlayback), Similar row ranking
+    detail/                                title detail data: TitleDetailsRepository (saved copy first, Wi-Fi only), EpisodeTiles, MovieRelease
     episodes/                              new/recent/upcoming logic and the texts shown
     notify/                                NewEpisodeChecker (which alerts to send)
   data/
     remote/                                Cinemeta + TVmaze parsing, Retrofit APIs, wikidata/ (movie languages), User-Agent + 429 retry
-    local/                                 DataStore (filters), db/ Room (cache, scan log, favourites)
-    system/                                Wi-Fi check
+    local/                                 DataStore (filters, My List choice), db/ Room (cache, scan log, favourites, Watch later, saved details)
+    system/                                Wi-Fi check (also live, for the trailer button)
   work/                                    background worker + notifications
   di/AppModule.kt                          Hilt wiring (read this to see how everything connects)
   ui/
     theme/                                 colours, typography, spacing, layout sizes (one place)
     components/                            reusable pieces: PosterCard, HeroBanner, filters, skeletons ...
-    home/                                  HomeViewModel, HomeUiState, HomeScreen, See all / My List screens
+    home/                                  HomeViewModel, HomeUiState, HomeScreen, See all screens
+    detail/                                TitleDetailViewModel, TitleDetailContent (the screen), TrailerLauncher
+    mylist/                                MyListViewModel, MyListContent (Favourites | Watch later)
     search/                                SearchViewModel, SearchContent (loading, results, no results, mobile-data question, error)
-    TvGuideApp.kt                          navigation (Home, My List), snackbar, bottom bar / rail
+    Navigation.kt                          NavigationStack: back stack as plain data (Home, My List, See all, Detail), saved as text
+    AppShell.kt                            bottom bar / rail (hidden on the detail screen), Back, keeps scroll positions
+    TvGuideApp.kt                          connects the stack, ViewModels and screens, shared snackbar
 app/src/test/                              unit tests (see below)
 docs/designs/                              approved mockups and design-system.md (source of truth for the look)
 ```
@@ -103,10 +112,10 @@ The general manager (the main Claude session) coordinates every hand-off, relays
 2. Tests first (TDD): the developer writes failing tests, guarding against common AI mistakes (see the test checklist in `CLAUDE.md`).
 3. The code reviewer checks the tests before any feature code is written (max 3 reviews).
 4. The developer builds the feature until all tests pass.
-5. The designer signs off that the build matches the design on all screen sizes. If not, the developer fixes it and the designer checks again.
+5. The designer reviews that the build matches the design on all screen sizes. This happens once: the developer fixes the feedback and there is no second designer pass. QA checks the result.
 
 **Phase 3 - Ship**
-1. The code reviewer reviews the code. The developer fixes what is asked and the reviewer rechecks (max 3 rounds).
+1. The code reviewer reviews the code once. The developer fixes what is asked and there is no second review round. QA checks the result.
 2. When approved, the developer commits on the feature branch with a simple message.
 3. QA tests the committed branch (build, tests, live data).
 4. On a pass, the developer pushes the feature branch to GitHub.

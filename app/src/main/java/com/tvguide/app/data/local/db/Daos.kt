@@ -54,6 +54,29 @@ interface FavouriteDao {
     suspend fun delete(id: String)
 }
 
+/** The Watch later list. */
+@Dao
+interface WatchLaterDao {
+    @Query("SELECT * FROM watch_later")
+    fun observeAll(): Flow<List<WatchLaterTitleEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(row: WatchLaterTitleEntity)
+
+    @Query("DELETE FROM watch_later WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+/** Saved detail copies. */
+@Dao
+interface TitleDetailsDao {
+    @Query("SELECT * FROM title_details WHERE id = :id")
+    suspend fun load(id: String): TitleDetailsEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(row: TitleDetailsEntity)
+}
+
 /** Saved TVmaze service lookups. */
 @Dao
 interface ServiceLookupDao {
@@ -66,8 +89,11 @@ interface ServiceLookupDao {
 
 /** The app's local database. */
 @Database(
-    entities = [CachedTitleEntity::class, FavouriteTitleEntity::class, ScanLogEntity::class, ServiceLookupEntity::class],
-    version = 3,
+    entities = [
+        CachedTitleEntity::class, FavouriteTitleEntity::class, ScanLogEntity::class, ServiceLookupEntity::class,
+        WatchLaterTitleEntity::class, TitleDetailsEntity::class,
+    ],
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -75,6 +101,28 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun scanLogDao(): ScanLogDao
     abstract fun favouriteDao(): FavouriteDao
     abstract fun serviceLookupDao(): ServiceLookupDao
+    abstract fun watchLaterDao(): WatchLaterDao
+    abstract fun titleDetailsDao(): TitleDetailsDao
+}
+
+/**
+ * Version 3 -> 4: adds the Watch later list and the saved detail copies. Only new tables are created, so
+ * favourites, the title cache and the scan log keep every row.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `watch_later` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`service` TEXT, `genres` TEXT NOT NULL, `imageUrl` TEXT, `year` INTEGER, `rating` REAL, `popularity` INTEGER, " +
+                "`premiered` TEXT, `isEnded` INTEGER NOT NULL DEFAULT 0, `addedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `title_details` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`service` TEXT, `genres` TEXT NOT NULL, `imageUrl` TEXT, `year` INTEGER, `rating` REAL, `premiered` TEXT, " +
+                "`isEnded` INTEGER NOT NULL DEFAULT 0, `overview` TEXT, `runtimeMinutes` INTEGER, `episodesJson` TEXT NOT NULL, " +
+                "`castJson` TEXT NOT NULL, `trailerUrl` TEXT, `savedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+    }
 }
 
 /**

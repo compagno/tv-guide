@@ -8,11 +8,12 @@ import com.tvguide.app.data.local.UserPreferencesStore
 import com.tvguide.app.domain.favourites.FavouriteItem
 import com.tvguide.app.domain.favourites.MyListSorter
 import com.tvguide.app.domain.ranking.TitleRelevance
-import com.tvguide.app.domain.episodes.EpisodeInfoResolver
-import com.tvguide.app.domain.episodes.EpisodeSource
+import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.domain.favourites.FavouriteChange
 import com.tvguide.app.domain.favourites.FavouritesRepository
 import com.tvguide.app.domain.hero.HeroSelector
+import com.tvguide.app.domain.hero.NewEpisode
+import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.domain.model.EpisodeInfo
 import com.tvguide.app.domain.model.EpisodeRef
 import com.tvguide.app.domain.model.Filters
@@ -61,8 +62,9 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(
     private val preferences: UserPreferencesStore,
     private val favourites: FavouritesRepository,
+    private val watchLater: WatchLaterRepository,
     private val scanner: TitleScanner,
-    private val episodes: EpisodeSource,
+    private val episodeInfo: EpisodeInfoProvider,
     private val clock: Clock,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -75,21 +77,31 @@ class HomeViewModel @Inject constructor(
         val reason: SavedDataReason? = null,
     )
 
-    private data class Inputs(
+    /** The first group of things the screen depends on. */
+    private data class Base(
         val prefs: UserPreferences,
         val scan: ScanState,
         val favourites: List<Title>,
-        val filtersExpanded: Boolean,
-        val lastChange: FavouriteChange?,
-        val upToDate: Boolean,
+        val watchLater: List<Title>,
     )
+
+    /** The second group: small bits of screen state. */
+    private data class Extras(val filtersExpanded: Boolean, val lastChange: FavouriteChange?, val upToDate: Boolean)
+
+    private data class Inputs(val base: Base, val extras: Extras) {
+        val prefs get() = base.prefs
+        val scan get() = base.scan
+        val favourites get() = base.favourites
+        val watchLater get() = base.watchLater
+        val filtersExpanded get() = extras.filtersExpanded
+        val lastChange get() = extras.lastChange
+        val upToDate get() = extras.upToDate
+    }
 
     private val scanState = MutableStateFlow(ScanState())
     private val lastFavouriteChange = MutableStateFlow<FavouriteChange?>(null)
     private val upToDate = MutableStateFlow(false)
     private val preferencesLock = Mutex()
-    /** Episode info per show and calendar day (a new day can turn "upcoming" into "new"); cleared after every scan. */
-    private val episodeCache = mutableMapOf<Pair<String, LocalDate>, EpisodeInfo>()
 
     private val expandedFlow = savedState.getStateFlow(KEY_FILTERS_EXPANDED, false)
 
@@ -98,13 +110,17 @@ class HomeViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { favourites.observe(it) }
 
+    private val watchLaterOfSection = preferences.preferences
+        .map { it.kind }
+        .distinctUntilChanged()
+        .flatMapLatest { watchLater.observe(it) }
+
     /** Everything the screen draws. */
     val uiState: StateFlow<HomeUiState> = combine(
-        combine(preferences.preferences, scanState, favouritesOfSection) { prefs, scan, favs -> Triple(prefs, scan, favs) },
-        combine(expandedFlow, lastFavouriteChange, upToDate) { expanded, change, fresh -> listOf(expanded, change, fresh) },
-    ) { (prefs, scan, favs), extras ->
-        Inputs(prefs, scan, favs, extras[0] as Boolean, extras[1] as FavouriteChange?, extras[2] as Boolean)
-    }
+        combine(preferences.preferences, scanState, favouritesOfSection, watchLaterOfSection, ::Base),
+        combine(expandedFlow, lastFavouriteChange, upToDate, ::Extras),
+        ::Inputs,
+    )
         .mapLatest { build(it) }
         .stateIn(
             viewModelScope,
@@ -135,7 +151,7 @@ class HomeViewModel @Inject constructor(
         try {
             val outcome = scanner.scan(kind, filters)
             val reason = (outcome.status as? ScanStatus.UsedSavedData)?.reason
-            episodeCache.clear() // a finished scan is a good moment to look at episodes again
+            episodeInfo.clear() // a finished scan is a good moment to look at episodes again
             scanState.value = ScanState(kind, outcome.titles, isScanning = false, reason = reason)
             upToDate.value = outcome.status == ScanStatus.Fresh
         } catch (cancelled: CancellationException) {
@@ -161,8 +177,9 @@ class HomeViewModel @Inject constructor(
             episodeInfoFor(inputs.favourites).map { (title, info) -> FavouriteItem(title, info) },
             today,
         )
-        val newEpisodes: Map<String, EpisodeRef> = favouriteItems
-            .mapNotNull { item -> item.episodeInfo.newEpisode?.let { item.title.id to it } }
+        val watchLaterItems = episodeInfoFor(inputs.watchLater)
+        val newEpisodes: Map<String, NewEpisode> = (favouriteItems.map { it.title to it.episodeInfo } + watchLaterItems)
+            .mapNotNull { (title, info) -> newEpisodeOf(info)?.let { title.id to it } }
             .toMap()
 
         return HomeUiState(
@@ -171,7 +188,7 @@ class HomeViewModel @Inject constructor(
             filtersExpanded = inputs.filtersExpanded,
             isScanning = inputs.scan.isScanning,
             savedDataReason = inputs.scan.reason,
-            hero = HeroSelector.select(top, inputs.favourites, newEpisodes, filters),
+            hero = HeroSelector.selectSlides(top, inputs.favourites, inputs.watchLater, newEpisodes, filters, today),
             favourites = favouriteItems,
             suggested = SuggestionEngine.suggest(relevant, inputs.favourites, filters),
             top = top,
@@ -180,22 +197,15 @@ class HomeViewModel @Inject constructor(
         )
     }
 
-    /** Looks up episode info for each favourite; a failed lookup only affects that favourite. */
-    private suspend fun episodeInfoFor(titles: List<Title>): List<Pair<Title, EpisodeInfo>> = coroutineScope {
-        titles.map { title -> async { title to infoFor(title) } }.awaitAll()
+    /** A show has a "new episode" when the resolver found one and knows the day it aired. */
+    private fun newEpisodeOf(info: EpisodeInfo): NewEpisode? {
+        val episode = info.newEpisode ?: return null
+        return info.latestAiredDate?.let { NewEpisode(episode, it) }
     }
 
-    private suspend fun infoFor(title: Title): EpisodeInfo {
-        if (title.kind != TitleKind.TV) return EpisodeInfo.NONE
-        val today = LocalDate.now(clock)
-        episodeCache[title.id to today]?.let { return it }
-        return try {
-            EpisodeInfoResolver.resolve(episodes.episodes(title), today).also { episodeCache[title.id to today] = it }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (problem: Exception) {
-            EpisodeInfo.NONE // not cached, so the next refresh tries again
-        }
+    /** Looks up episode info for each title; a failed lookup only affects that favourite. */
+    private suspend fun episodeInfoFor(titles: List<Title>): List<Pair<Title, EpisodeInfo>> = coroutineScope {
+        titles.map { title -> async { title to episodeInfo.infoFor(title) } }.awaitAll()
     }
 
     // ---- user actions ------------------------------------------------------------------------------

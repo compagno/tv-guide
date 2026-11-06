@@ -33,6 +33,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import com.tvguide.app.domain.hero.HeroPlayback
+import com.tvguide.app.domain.model.Title
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -55,6 +69,7 @@ import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.Motion
 import com.tvguide.app.ui.theme.PillShape
+import com.tvguide.app.ui.theme.Sizes
 import com.tvguide.app.ui.theme.Spacing
 import kotlin.math.abs
 
@@ -72,22 +87,34 @@ fun HeroBanner(
     onToggleFavourite: (HeroItem) -> Unit,
     onClick: (HeroItem) -> Unit,
     modifier: Modifier = Modifier,
+    /** True when animations are off: no auto-advance. A parameter so tests can set it. */
+    reducedMotion: Boolean = rememberReducedMotion(),
 ) {
     if (items.isEmpty()) return
     val layout = LocalLayoutSpec.current
-    val reducedMotion = rememberReducedMotion()
     val pagerState = rememberPagerState { items.size }
 
-    LaunchedEffect(items.size, reducedMotion) {
-        if (items.size < 2 || reducedMotion) return@LaunchedEffect
+    // Every time the user starts dragging the hero, the auto-advance timer below starts over with a longer first wait.
+    var swipeCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(pagerState) {
+        pagerState.interactionSource.interactions.collect { if (it is DragInteraction.Start) swipeCount++ }
+    }
+    LaunchedEffect(items.size, reducedMotion, swipeCount) {
+        if (!HeroPlayback.autoAdvances(items.size, reducedMotion)) return@LaunchedEffect
+        // After a swipe the first slide change comes PAUSE_AFTER_SWIPE_MS later; otherwise every HERO_ADVANCE_MS.
+        if (swipeCount > 0) delay(HeroPlayback.PAUSE_AFTER_SWIPE_MS - Motion.HERO_ADVANCE_MS)
         while (true) {
-            kotlinx.coroutines.delay(Motion.HERO_ADVANCE_MS)
-            pagerState.animateScrollToPage((pagerState.currentPage + 1) % items.size, animationSpec = tween(Motion.HERO_CROSS_FADE))
+            delay(Motion.HERO_ADVANCE_MS)
+            pagerState.animateScrollToPage(
+                HeroPlayback.nextPage(pagerState.currentPage, items.size),
+                animationSpec = tween(Motion.HERO_CROSS_FADE),
+            )
         }
     }
 
     BoxWithConstraints(
         modifier
+            .testTag("hero_banner")
             .padding(horizontal = layout.gutter)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
@@ -107,19 +134,26 @@ fun HeroBanner(
                     modifier = Modifier.crossFade(pagerState, page),
                 )
             }
-            Row(
-                Modifier.align(Alignment.TopStart).padding(top = Spacing.Md, start = Spacing.Lg),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items.indices.forEach { index ->
-                    val selected = index == pagerState.currentPage
-                    Box(
-                        Modifier
-                            .height(6.dp)
-                            .width(if (selected) 18.dp else 6.dp)
-                            .clip(CircleShape)
-                            .background(if (selected) Color.White else Color(0x66FFFFFF)),
-                    )
+            // One slide needs no dots. The dots are one element for screen readers: "Slide 2 of 4".
+            if (HeroPlayback.showsDots(items.size)) {
+                val description = "Slide ${pagerState.currentPage + 1} of ${items.size}"
+                Row(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = Spacing.Md, start = Spacing.Lg)
+                        .clearAndSetSemantics { contentDescription = description },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items.indices.forEach { index ->
+                        val selected = index == pagerState.currentPage
+                        Box(
+                            Modifier
+                                .height(Sizes.HeroDotSize)
+                                .width(if (selected) Sizes.HeroDotSelectedWidth else Sizes.HeroDotSize)
+                                .clip(CircleShape)
+                                .background(if (selected) AppColors.OnFilled else AppColors.DotInactive),
+                        )
+                    }
                 }
             }
         }
@@ -172,7 +206,7 @@ private fun HeroSlide(
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0f to Color(0x330B0D12), 0.45f to Color(0x660B0D12), 1f to Color(0xF20B0D12),
+                    0f to AppColors.HeroScrimTop, 0.45f to AppColors.HeroScrimMid, 1f to AppColors.HeroScrimBottom,
                 ),
             ),
         )
@@ -219,17 +253,17 @@ private fun HeroSlide(
                     Text(
                         genre,
                         style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.clip(PillShape).background(Color(0x26FFFFFF)).padding(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.clip(PillShape).background(AppColors.GlassFill).padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
-                title.year?.let { Text(it.toString(), style = MaterialTheme.typography.bodySmall, color = Color(0xFFC9D0DE)) }
-                title.rating?.let { Text("★ $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC9D0DE)) }
+                title.year?.let { Text(it.toString(), style = MaterialTheme.typography.bodySmall, color = AppColors.OnHeroMuted) }
+                title.rating?.let { Text("★ $it", style = MaterialTheme.typography.bodySmall, color = AppColors.OnHeroMuted) }
             }
             Row(
                 Modifier
-                    .height(40.dp)
+                    .height(Sizes.HeroButtonHeight)
                     .clip(PillShape)
-                    .background(if (isFavourite) AppColors.Favourite else Color(0x2EFFFFFF))
+                    .background(if (isFavourite) AppColors.Favourite else AppColors.GlassFillStrong)
                     .clickable(role = Role.Button, onClick = onToggleFavourite)
                     .padding(horizontal = Spacing.Lg),
                 verticalAlignment = Alignment.CenterVertically,
@@ -249,12 +283,25 @@ private fun HeroSlide(
     }
 }
 
-/** "New episode S3 E4 - HBO" for favourites with a new episode, otherwise "Trending on HBO". */
+/** "3 Nov" from a full release date; null when the title has no full date. */
+private val RELEASE_DAY_FORMAT = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+
+private fun releaseDay(title: Title): String? = try {
+    title.premiered?.let { LocalDate.parse(it).format(RELEASE_DAY_FORMAT) }
+} catch (notADate: DateTimeParseException) {
+    null
+}
+
+/**
+ * "New episode S3 E4 - HBO" for a show with a new episode (favourite or Watch later: they look the same),
+ * "New release - 3 Nov" for a new movie, otherwise "Trending on HBO".
+ */
 private fun kicker(item: HeroItem): String {
     val service = item.title.service?.displayName
     val newEpisode = item.newEpisode
     return when {
         newEpisode != null -> "New episode ${EpisodeInfoFormatter.badge(newEpisode)}" + (service?.let { " · $it" } ?: "")
+        item.newRelease -> "New release" + (releaseDay(item.title)?.let { " · $it" } ?: "")
         service != null -> "Trending on $service"
         else -> "Trending"
     }

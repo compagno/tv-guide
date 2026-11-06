@@ -47,15 +47,19 @@ document.addEventListener('error',e=>{const t=e.target;if(t.tagName==='IMG'&&t.p
 
 /* ---------- mock model: episodes (TV) and release (movie) ---------- */
 const PRESET={full:['tv44933',0],recent:['tv2993',1],ended:['tv17861',2],upcoming:['tv38052',3],movie:['tt37287335'],'movie-old':['tt0107120'],sparse:['tv55350'],'movie-sparse':['tt37281055'],offline:['tv44933',0],loading:['tv44933',0],error:['tv44933',0],nocache:['tv44933',0]};
+const CAST=[['Adam Scott','Mark'],['Britt Lower','Helly'],['Zach Cherry','Dylan'],['Patricia Arquette','Harmony'],['John Turturro','Irving'],['Tramell Tillman','Milchick'],['Christopher Walken','Burt'],['Dichen Lachman','Ms. Casey'],['Jen Tullock','Devon'],['Michael Chernus','Ricken'],['Sarah Bock','Miss Huang'],['Ben Stiller','']];
 const EPN=['The Arrival','Cold Open','Fault Lines','Dead Reckoning','Quiet Hours','The Long Way Home','Burn Rate','Last Light'];
 function model(it,prof,sparse){
   const m={it,sparse};
   if(sparse){ // every optional field missing
-    m.img=null;m.rt=null;m.g=[];m.runtime=null;m.ov=null;m.svc=null;m.eps=[];m.date=null;m.status=null;return m;
+    m.cast=[];m.trailer=false;m.img=null;m.rt=null;m.g=[];m.runtime=null;m.ov=null;m.svc=null;m.eps=[];m.date=null;m.status=null;return m;
   }
   const h=hash(it.id);
   m.img=it.img;m.rt=it.rt||(it.type==='movie'?6+(h%30)/10:null);m.g=it.g;m.ov=OV[h%3];
   m.svc=it.type==='tv'?it.svc:null;
+  const hasCast=it.id!=='tv17861'; // ended demo show has no cast data
+  m.cast=hasCast?CAST.slice(h%4,h%4+8).map((c,i)=>({name:c[0],char:(it.type==='tv'||i<6)?c[1]:'',photo:it.type==='tv'})):[];
+  m.trailer=it.type==='movie'||['tv44933','tv17861','tv38052'].includes(it.id); // TV: only if Cinemeta has one
   m.runtime=it.type==='tv'?[30,45,55,60][h%4]:90+h%60;
   if(it.type==='movie'){
     m.date=it.id==='tt37287335'?at(-12):null; // others: year only
@@ -112,7 +116,7 @@ function actionsHtml(it,disabled){
 function aboutHtml(m){
   const g=m.g&&m.g.length?`<div class="tags">${m.g.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>`:'';
   const long=m.ov&&m.ov.length>200;
-  return `<section class="sec"><h3>Overview</h3>
+  return `<section class="sec about"><h3>Overview</h3>
    ${m.ov?`<div class="ov ${long?'clamped':''} ${ovOpen?'open':''}" id="ov">${esc(m.ov)}</div>${long?`<button class="ov-more" id="ovMore" aria-expanded="${ovOpen}">${ovOpen?'Less':'More'}</button>`:''}`:'<p class="muted-msg">No description available yet.</p>'}
    ${g}</section>`;
 }
@@ -135,6 +139,17 @@ function sideHtml(m){
     eps=rel?`<div class="eptiles one"><div class="etile ${m.date&&epTag(m.date)==='new'?'newer':''}"><div class="kicker">Release ${m.date&&epTag(m.date)==='new'?'<span class="tag-new">NEW</span>':''}</div><b>${m.date?'Released '+rel:'Released '+rel}</b><span>${m.date?'':'Only the year is known'}</span></div></div>`:'';
   }
   return `<section class="sec"><h3>Where to watch</h3>${w}${eps}</section>`;
+}
+const initials=n=>n.split(' ').map(w=>w[0]).slice(0,2).join('');
+function trailerHtml(m,offline){
+  if(!m.trailer)return '';
+  const bg=m.img?`url(${m.img}) center/cover, ${grad(m.it.t)}`:grad(m.it.t);
+  return `<section class="sec"><h3>Trailer</h3><button class="trailer ${offline?'off':''}" id="bTrailer" ${offline?'disabled aria-disabled="true"':''}><span class="tr-th" style="background:${bg}"><span class="play">&#9654;</span></span><span class="tr-txt"><b>Watch trailer</b><small>${offline?'Connect to Wi-Fi to watch the trailer.':'Opens YouTube outside the app'}</small></span><span class="ext" aria-hidden="true">&#8599;</span></button></section>`;
+}
+function castHtml(m){
+  if(!m.cast||!m.cast.length)return '';
+  const items=m.cast.map(c=>`<div class="person"><div class="avatar" style="background:${grad(c.name)}">${initials(c.name)}</div><b>${esc(c.name)}</b>${c.char?`<span>${esc(c.char)}</span>`:''}</div>`).join('');
+  return `<div class="row span2"><div class="row-head"><h3>Cast<small>${m.it.type==='tv'?'From TVmaze':'From Cinemeta'}</small></h3></div><div class="track">${items}</div></div>`;
 }
 function similarHtml(m,mode){
   const tv=m.it.type==='tv', title=tv?'Similar shows':'Similar movies';
@@ -176,7 +191,7 @@ function renderDetail(){
 function drawDetail(){
   const it=M.it;
   const note=offlineNote?`<div class="dnote">Offline - showing details saved ${M.it.type==='tv'?'3 days ago':'5 days ago'}. Episodes and similar titles refresh when you are on Wi-Fi.</div>`:'';
-  const right=`${note}${aboutHtml(M)}${sideHtml(M)}${similarHtml(M,'ok')}`;
+  const right=`${note}${aboutHtml(M)}${trailerHtml(M,offlineNote)}${sideHtml(M)}${castHtml(M)}${similarHtml(M,'ok')}`;
   main.innerHTML=`<div class="dt">${barHtml(it)}<div class="dt-l">${heroHtml(M)}${actionsHtml(it)}</div><div class="dt-r">${right}</div></div>`;
   bindCommon(it);bindDetail(it);
 }
@@ -189,6 +204,7 @@ function bindCommon(it){
   if(!dev.classList.contains('land'))main.addEventListener('scroll',()=>bar.classList.toggle('solid',main.scrollTop>230));
 }
 function bindDetail(it){
+  const tb=document.getElementById('bTrailer');if(tb)tb.onclick=()=>toast('Opening trailer in YouTube...');
   const mb=document.getElementById('ovMore');
   if(mb)mb.onclick=()=>{ovOpen=!ovOpen;document.getElementById('ov').classList.toggle('open',ovOpen);mb.textContent=ovOpen?'Less':'More';mb.setAttribute('aria-expanded',ovOpen)};
   main.querySelectorAll('.heart[data-fav]').forEach(h=>h.onclick=e=>{e.preventDefault();e.stopPropagation();h.classList.toggle('on',toggle('fav',h.dataset.fav))});

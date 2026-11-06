@@ -54,6 +54,11 @@ interface NetworkStatus {
     fun isOnWifi(): Boolean
 }
 
+/** Live version of [NetworkStatus]: emits the current value first, then every change (true = on Wi-Fi). */
+interface WifiMonitor {
+    val wifiChanges: kotlinx.coroutines.flow.Flow<Boolean>
+}
+
 /** What the Home screen asks for. [ScanTitles] is the real implementation. */
 interface TitleScanner {
     suspend fun scan(kind: TitleKind, filters: Filters): ScanOutcome

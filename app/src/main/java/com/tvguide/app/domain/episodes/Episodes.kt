@@ -4,11 +4,50 @@ import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.EpisodeInfo
 import com.tvguide.app.domain.model.EpisodeRef
 import com.tvguide.app.domain.model.Title
+import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.model.UpcomingEpisode
+import com.tvguide.app.domain.scan.NetworkStatus
+import kotlinx.coroutines.CancellationException
+import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The one place that works out new / recent / upcoming episodes of a show, shared by Home and My List so a show
+ * is requested at most once per day. Wi-Fi only: off Wi-Fi nothing is requested and only what was found earlier
+ * today is used (otherwise [EpisodeInfo.NONE]). Safe to call from several coroutines at once.
+ */
+class EpisodeInfoProvider(
+    private val episodes: EpisodeSource,
+    private val network: NetworkStatus,
+    private val clock: Clock,
+) {
+    private val found = ConcurrentHashMap<Pair<String, LocalDate>, EpisodeInfo>()
+
+    /** Episode info of [title] as of today; movies and any problem give [EpisodeInfo.NONE]. */
+    suspend fun infoFor(title: Title): EpisodeInfo {
+        if (title.kind != TitleKind.TV) return EpisodeInfo.NONE
+        val today = LocalDate.now(clock)
+        val key = title.id to today
+        found[key]?.let { return it }
+        if (!network.isOnWifi()) return EpisodeInfo.NONE // not remembered, so Wi-Fi coming back fetches
+        return try {
+            EpisodeInfoResolver.resolve(episodes.episodes(title), today).also { found[key] = it }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (problem: Exception) {
+            EpisodeInfo.NONE // not remembered, so the next ask tries again
+        }
+    }
+
+    /** Forgets everything (after a finished scan is a good moment to look at episodes again). */
+    fun clear() {
+        found.clear()
+    }
+}
 
 /** Loads the episode list of a show (TVmaze). Movies return an empty list. */
 interface EpisodeSource {

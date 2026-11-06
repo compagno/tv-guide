@@ -28,6 +28,28 @@ object AppColors {
     val Favourite = Color(0xFFFF4D79)
     val NewEpisode = Color(0xFFFFB020)
 
+    /** Translucent black behind round buttons on top of a poster backdrop. */
+    val ScrimLight = Color(0x66000000)
+
+    /** Translucent white fills for pills and secondary buttons on a hero or backdrop. */
+    val GlassFill = Color(0x26FFFFFF)
+    val GlassFillStrong = Color(0x2EFFFFFF)
+
+    /** Muted white for small facts (year, rating) on a hero. */
+    val OnHeroMuted = Color(0xFFC9D0DE)
+
+    /** Text and icons on an accent or favourite coloured fill. */
+    val OnFilled = Color.White
+
+    /** Hero and detail backdrops fade to the page colour through these steps. */
+    val HeroScrimTop = Color(0x330B0D12)
+    val HeroScrimMid = Color(0x660B0D12)
+    val HeroScrimBottom = Color(0xF20B0D12)
+    val DetailScrimMid = Color(0xB30B0D12)
+
+    /** Hero page dots: the other slides. */
+    val DotInactive = Color(0x66FFFFFF)
+
     /** Dark text on the amber NEW badge. */
     val OnNewEpisode = Color(0xFF2A1B00)
 
@@ -46,6 +68,28 @@ object Spacing {
     val Lg = 16.dp
     val Xl = 24.dp
     val Xxl = 32.dp
+}
+
+/** Fixed component sizes that are not spacing (touch targets, avatars, hero details). */
+object Sizes {
+    /** Smallest comfortable tap target. */
+    val TouchTarget = 48.dp
+    val ActionButtonHeight = 48.dp
+    val HeroButtonHeight = 40.dp
+
+    /** Square badge boxes (trailer play icon, service letter). */
+    val IconBox = 40.dp
+    val CastAvatar = 64.dp
+    val CastItemWidth = 84.dp
+
+    /** Room reserved at the top of the detail hero for the back button. */
+    val DetailTopClearance = 64.dp
+
+    /** The detail top bar turns solid after this much scrolling. */
+    val DetailBarSolidAfter = 230.dp
+
+    val HeroDotSize = 6.dp
+    val HeroDotSelectedWidth = 18.dp
 }
 
 /** Animation durations in milliseconds (design-system.md "Motion"). */

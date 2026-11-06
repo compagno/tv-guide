@@ -3,6 +3,8 @@ package com.tvguide.app.ui.home
 import androidx.lifecycle.SavedStateHandle
 import com.tvguide.app.data.local.UserPreferences
 import com.tvguide.app.domain.favourites.FavouritesRepository
+import com.tvguide.app.domain.watchlater.WatchLaterRepository
+import com.tvguide.app.testutil.InMemoryWatchLaterStore
 import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.EpisodeInfo
 import com.tvguide.app.domain.model.EpisodeRef
@@ -14,7 +16,9 @@ import com.tvguide.app.domain.model.UpcomingEpisode
 import com.tvguide.app.domain.scan.SavedDataReason
 import com.tvguide.app.domain.scan.ScanOutcome
 import com.tvguide.app.domain.scan.ScanStatus
+import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.testutil.FakeEpisodeSource
+import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeTitleScanner
 import com.tvguide.app.testutil.FakeUserPreferencesStore
 import com.tvguide.app.testutil.InMemoryFavouritesStore
@@ -72,6 +76,9 @@ class HomeViewModelTest {
     private fun catalogFor(kind: TitleKind) = if (kind == TitleKind.TV) tvCatalog else movieCatalog
 
     private val favouritesRepository = FavouritesRepository(InMemoryFavouritesStore(), clock)
+    private val watchLaterRepository = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
+
+    private fun provider(episodes: com.tvguide.app.domain.episodes.EpisodeSource, network: FakeNetwork = FakeNetwork()) = EpisodeInfoProvider(episodes, network, clock)
 
     private fun fresh(titles: List<Title>) = ScanOutcome(titles, ScanStatus.Fresh)
 
@@ -84,7 +91,7 @@ class HomeViewModelTest {
         episodes: FakeEpisodeSource = FakeEpisodeSource(),
         savedState: SavedStateHandle = SavedStateHandle(),
     ): HomeViewModel {
-        val viewModel = HomeViewModel(preferences, favouritesRepository, scanner, episodes, clock, savedState)
+        val viewModel = HomeViewModel(preferences, favouritesRepository, watchLaterRepository, scanner, provider(episodes), clock, savedState)
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -350,7 +357,8 @@ class HomeViewModelTest {
 
         val state = viewModel.state()
         assertEquals(listOf("Abbott Elementary", "The Bear"), names(state.top))
-        assertEquals(listOf("Abbott Elementary", "The Bear"), names(state.hero.map { it.title }))
+        // Hero: only what the owner would want (shares a genre with a favourite) and passes the Hulu filter.
+        assertEquals(listOf("The Bear"), names(state.hero.map { it.title }))
         // Suggested candidates must be Hulu too: The Bear shares Drama with Severance, Abbott shares nothing.
         assertEquals(listOf("The Bear"), names(state.suggested.map { it.title }))
     }
@@ -457,7 +465,7 @@ class HomeViewModelTest {
         val state = viewModel.state()
 
         assertEquals(listOf("Coraline", "Weapons", "Past Lives"), names(state.top))
-        assertEquals(listOf("Coraline", "Weapons", "Past Lives"), names(state.hero.map { it.title }))
+        assertEquals(listOf("Past Lives"), names(state.hero.map { it.title })) // Coraline is a favourite, Weapons shares no genre
         assertEquals(listOf("Past Lives"), names(state.suggested.map { it.title }))
         assertEquals("movies are scanned without services", listOf(TitleKind.MOVIE to Filters.NONE), scanner.calls)
     }
@@ -551,13 +559,14 @@ class HomeViewModelTest {
 
         val hero = viewModel.state().hero
 
-        assertEquals(listOf("Severance", "Abbott Elementary", "Game of Thrones"), names(hero.map { it.title }))
+        // New favourite first, then top titles that share a genre with it (best match first). Abbott shares none.
+        assertEquals(listOf("Severance", "Silo", "Stranger Things", "Game of Thrones", "The Bear"), names(hero.map { it.title }))
         assertEquals(EpisodeRef(3, 4), hero.first().newEpisode)
         assertNull(hero[1].newEpisode)
     }
 
     @Test
-    fun `several favourites with new episodes lead the hero newest favourite first`() = runTest {
+    fun `several favourites with new episodes lead the hero newest aired first`() = runTest {
         favourite(severance, silo) // list is Silo, Severance
         val episodes = FakeEpisodeSource(
             mapOf(
@@ -566,19 +575,20 @@ class HomeViewModelTest {
             ),
         )
         val hero = start(episodes = episodes).state().hero
-        assertEquals(listOf("Silo", "Severance", "Abbott Elementary"), names(hero.map { it.title }))
-        assertEquals(EpisodeRef(2, 2), hero[0].newEpisode)
-        assertEquals(EpisodeRef(3, 4), hero[1].newEpisode)
+        assertEquals(listOf("Severance", "Silo", "Stranger Things", "Game of Thrones", "The Bear"), names(hero.map { it.title }))
+        assertEquals(EpisodeRef(3, 4), hero[0].newEpisode) // aired yesterday
+        assertEquals(EpisodeRef(2, 2), hero[1].newEpisode) // aired two days ago
         assertNull(hero[2].newEpisode)
     }
 
     @Test
-    fun `hero is capped at three even with four favourites with new episodes`() = runTest {
+    fun `four new favourites lead the hero by name when they aired the same day, then suggestions follow`() = runTest {
         favourite(severance, silo, bear, stranger) // list is Stranger, Bear, Silo, Severance
         val newEp = listOf(Episode(1, 1, today.minusDays(1)))
         val episodes = FakeEpisodeSource(mapOf("tv4" to newEp, "tv3" to newEp, "tv5" to newEp, "tv2" to newEp))
         val hero = start(episodes = episodes).state().hero
-        assertEquals(listOf("Stranger Things", "The Bear", "Silo"), names(hero.map { it.title }))
+        // Abbott shares Comedy with the favourite The Bear, so it is suggested too (6 slides is the maximum).
+        assertEquals(listOf("Severance", "Silo", "Stranger Things", "The Bear", "Game of Thrones", "Abbott Elementary"), names(hero.map { it.title }))
     }
 
     @Test
@@ -599,7 +609,7 @@ class HomeViewModelTest {
         favourite(severance)
         val episodes = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(10)))))
         val hero = start(episodes = episodes).state().hero
-        assertEquals(listOf("Abbott Elementary", "Severance", "Game of Thrones"), names(hero.map { it.title }))
+        assertEquals(listOf("Silo", "Stranger Things", "Game of Thrones", "The Bear"), names(hero.map { it.title }))
     }
 
     @Test
@@ -777,13 +787,46 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `off Wi-Fi no episode request is made and nothing is promoted to the hero`() = runTest {
+        favourite(severance)
+        val source = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(1)))))
+        val viewModel = HomeViewModel(
+            FakeUserPreferencesStore(), favouritesRepository, watchLaterRepository, defaultScanner(),
+            provider(source, FakeNetwork(onWifi = false)), clock, SavedStateHandle(),
+        )
+        backgroundScope.launch { viewModel.uiState.collect { } }
+        advanceUntilIdle()
+
+        assertTrue(source.asked.isEmpty())
+        assertTrue(viewModel.state().hero.none { it.newEpisode != null })
+    }
+
+    @Test
+    fun `Home and My List share one episode lookup per show`() = runTest {
+        favourite(severance)
+        val source = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(1)))))
+        val shared = provider(source)
+        val home = HomeViewModel(
+            FakeUserPreferencesStore(), favouritesRepository, watchLaterRepository, defaultScanner(), shared, clock, SavedStateHandle(),
+        )
+        val myList = com.tvguide.app.ui.mylist.MyListViewModel(
+            FakeUserPreferencesStore(), favouritesRepository, watchLaterRepository, shared, clock,
+        )
+        backgroundScope.launch { home.uiState.collect { } }
+        backgroundScope.launch { myList.uiState.collect { } }
+        advanceUntilIdle()
+
+        assertEquals("severance is asked once for both screens", 1, source.asked.count { it == "tv4" })
+    }
+
+    @Test
     fun `episode info is looked up again after a scan`() = runTest {
         favourite(silo)
         var episodesNow = listOf(Episode(1, 1, today.minusDays(40))) // old: nothing to show
         val source = object : com.tvguide.app.domain.episodes.EpisodeSource {
             override suspend fun episodes(title: Title) = episodesNow
         }
-        val viewModel = HomeViewModel(FakeUserPreferencesStore(), favouritesRepository, defaultScanner(), source, clock, SavedStateHandle())
+        val viewModel = HomeViewModel(FakeUserPreferencesStore(), favouritesRepository, watchLaterRepository, defaultScanner(), provider(source), clock, SavedStateHandle())
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         assertEquals(EpisodeInfo.NONE.copy(latestAiredDate = today.minusDays(40)), viewModel.state().favourites.single().episodeInfo)
@@ -802,7 +845,7 @@ class HomeViewModelTest {
         val source = object : com.tvguide.app.domain.episodes.EpisodeSource {
             override suspend fun episodes(title: Title) = episodes
         }
-        val viewModel = HomeViewModel(FakeUserPreferencesStore(), favouritesRepository, defaultScanner(), source, clock, SavedStateHandle())
+        val viewModel = HomeViewModel(FakeUserPreferencesStore(), favouritesRepository, watchLaterRepository, defaultScanner(), provider(source), clock, SavedStateHandle())
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         assertNull(viewModel.state().favourites.single().episodeInfo.newEpisode)

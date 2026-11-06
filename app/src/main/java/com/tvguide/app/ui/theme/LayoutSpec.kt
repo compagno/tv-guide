@@ -23,6 +23,13 @@ data class LayoutSpec(
     val useNavRail: Boolean get() = widthClass != WindowWidthSizeClass.Compact
     val isExpanded: Boolean get() = widthClass == WindowWidthSizeClass.Expanded
 
+    /** Width of the poster on the detail screen hero: smaller in landscape panes, larger on tablets. */
+    fun detailPosterWidth(landscape: Boolean): Dp = when {
+        landscape -> if (isShort) 96.dp else 150.dp
+        useNavRail -> 230.dp
+        else -> 120.dp
+    }
+
     /** Height of the hero banner for a hero that is [width] wide. */
     fun heroHeight(width: Dp): Dp = when {
         isShort -> 220.dp

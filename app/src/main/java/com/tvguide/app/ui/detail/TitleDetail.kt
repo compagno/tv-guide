@@ -1,0 +1,234 @@
+package com.tvguide.app.ui.detail
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.tvguide.app.domain.detail.DetailsState
+import com.tvguide.app.domain.detail.EpisodeFreshness
+import com.tvguide.app.domain.detail.EpisodeTiles
+import com.tvguide.app.domain.detail.MovieRelease
+import com.tvguide.app.domain.detail.TitleDetails
+import com.tvguide.app.domain.detail.TitleDetailsRepository
+import com.tvguide.app.domain.detail.TitleRef
+import com.tvguide.app.domain.favourites.FavouritesRepository
+import com.tvguide.app.domain.model.Title
+import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.domain.scan.TitleCache
+import com.tvguide.app.domain.scan.WifiMonitor
+import com.tvguide.app.domain.similar.SimilarTitles
+import com.tvguide.app.domain.tracking.TrackingChange
+import com.tvguide.app.domain.tracking.TrackingList
+import com.tvguide.app.domain.watchlater.WatchLaterRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
+import javax.inject.Inject
+
+/** The badge next to the title. */
+enum class DetailBadge { NEW_EPISODE, RECENT_EPISODE, NEW_RELEASE }
+
+/** Everything the detail screen draws. */
+data class TitleDetailUiState(
+    val ref: TitleRef,
+    /** Best known title: fresh or saved details, else the scan cache; null if nothing is known yet. */
+    val title: Title? = null,
+    val load: DetailsState = DetailsState.Loading(null),
+    /** Details to draw (fresh, or the saved copy while loading / after a failure); null if none. */
+    val details: TitleDetails? = null,
+    /** TV only, and only when episodes are known. */
+    val episodeTiles: EpisodeTiles? = null,
+    val badge: DetailBadge? = null,
+    /** "Similar shows" / "Similar movies"; empty = row hidden. */
+    val similar: List<Title> = emptyList(),
+    val favouriteIds: Set<String> = emptySet(),
+    val watchLaterIds: Set<String> = emptySet(),
+    val overviewExpanded: Boolean = false,
+    val lastChange: TrackingChange? = null,
+    /** Live: true while the device is on Wi-Fi. Drives the trailer button (it is disabled whenever this is false). */
+    val onWifi: Boolean = true,
+) {
+    /** The trailer opens YouTube, which needs Wi-Fi: the button is shown but disabled otherwise. */
+    val trailerEnabled: Boolean get() = onWifi
+
+    val isFavourite: Boolean get() = ref.id in favouriteIds
+    val isWatchLater: Boolean get() = ref.id in watchLaterIds
+}
+
+/** What the detail screen can do. Defaults do nothing so tests only set what they check. */
+data class TitleDetailActions(
+    val onBack: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onLoadWithMobileData: () -> Unit = {},
+    val onToggleOverview: () -> Unit = {},
+    val onToggleFavourite: (Title) -> Unit = {},
+    val onToggleWatchLater: (Title) -> Unit = {},
+    val onOpenTitle: (Title) -> Unit = {},
+    /** Opens the YouTube link outside the app. */
+    val onOpenTrailer: (String) -> Unit = {},
+)
+
+/**
+ * State holder of the detail screen. The title is in [SavedStateHandle] under [KEY_ID] / [KEY_KIND]
+ * (so it survives process death); "overview expanded" is saved there too. The one-time mobile data
+ * consent is kept in memory only, so a new screen always asks again.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class TitleDetailViewModel @Inject constructor(
+    private val savedState: SavedStateHandle,
+    private val details: TitleDetailsRepository,
+    private val favourites: FavouritesRepository,
+    private val watchLater: WatchLaterRepository,
+    private val titleCache: TitleCache,
+    private val clock: Clock,
+    wifi: WifiMonitor,
+) : ViewModel() {
+
+    /** One load: the number makes a Retry different from the previous request; [allowMobileData] covers this load only. */
+    private data class LoadRequest(val attempt: Int = 0, val allowMobileData: Boolean = false)
+
+    private val ref = TitleRef(
+        id = requireNotNull(savedState.get<String>(KEY_ID)) { "title id missing" },
+        kind = TitleKind.valueOf(requireNotNull(savedState.get<String>(KEY_KIND)) { "title kind missing" }),
+    )
+    private val request = MutableStateFlow(LoadRequest())
+    private val lastChange = MutableStateFlow<TrackingChange?>(null)
+    private var pendingUndo: (suspend () -> Unit)? = null
+    private val expanded = savedState.getStateFlow(KEY_OVERVIEW_EXPANDED, false)
+
+    private val loadState = request.flatMapLatest { details.load(ref, it.allowMobileData) }
+
+    /** The saved scan list of this section: the first source of a title to show, and the pool for "Similar". */
+    private val cachedTitles = flow { emit(titleCache.load(ref.kind)) }
+
+    private data class Lists(val favouriteIds: Set<String>, val watchLaterIds: Set<String>, val onWifi: Boolean)
+
+    private val lists = combine(favourites.observeIds(), watchLater.observeIds(), wifi.wifiChanges) { f, w, onWifi -> Lists(f, w, onWifi) }
+
+    /** Everything the screen draws. */
+    val uiState: StateFlow<TitleDetailUiState> = combine(
+        loadState, cachedTitles, lists, expanded, lastChange,
+    ) { load, cached, lists, isExpanded, change ->
+        build(load, cached, lists, isExpanded, change)
+    }.stateIn(
+        viewModelScope,
+        // Stops listening (Wi-Fi, lists) shortly after the screen is closed; 5 seconds survive a rotation.
+        SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        TitleDetailUiState(ref, overviewExpanded = expanded.value),
+    )
+
+    private fun build(load: DetailsState, cached: List<Title>, lists: Lists, isExpanded: Boolean, change: TrackingChange?): TitleDetailUiState {
+        val shownDetails = detailsOf(load)
+        val title = shownDetails?.title ?: cached.firstOrNull { it.id == ref.id }
+        val today = LocalDate.now(clock)
+        val tiles = shownDetails?.takeIf { ref.kind == TitleKind.TV && it.episodes.isNotEmpty() }
+            ?.let { EpisodeTiles.from(it.episodes, today) }
+        return TitleDetailUiState(
+            ref = ref,
+            title = title,
+            load = load,
+            details = shownDetails,
+            episodeTiles = tiles,
+            badge = badgeOf(title, tiles, today),
+            similar = title?.let { SimilarTitles.pick(it, cached, today) }.orEmpty(),
+            favouriteIds = lists.favouriteIds,
+            watchLaterIds = lists.watchLaterIds,
+            overviewExpanded = isExpanded,
+            lastChange = change,
+            onWifi = lists.onWifi,
+        )
+    }
+
+    /** The details to draw: fresh ones, or the saved copy while loading / after a failure. */
+    private fun detailsOf(load: DetailsState): TitleDetails? = when (load) {
+        is DetailsState.Loaded -> load.details
+        is DetailsState.Loading -> load.saved?.details
+        is DetailsState.Failed -> load.saved?.details
+        DetailsState.NeedsMobileData -> null
+    }
+
+    private fun badgeOf(title: Title?, tiles: EpisodeTiles?, today: LocalDate): DetailBadge? {
+        if (title == null) return null
+        if (title.kind == TitleKind.MOVIE) return if (MovieRelease.isNew(title.premiered, today)) DetailBadge.NEW_RELEASE else null
+        return when (tiles?.lastAired?.freshness) {
+            EpisodeFreshness.NEW -> DetailBadge.NEW_EPISODE
+            EpisodeFreshness.RECENT -> DetailBadge.RECENT_EPISODE
+            else -> null
+        }
+    }
+
+    // ---- user actions ------------------------------------------------------------------------------
+
+    /** Loads again after a failure. */
+    fun retry() {
+        request.value = LoadRequest(request.value.attempt + 1)
+    }
+
+    /** Loads now over mobile data, for this one load only. */
+    fun loadWithMobileData() {
+        request.value = LoadRequest(request.value.attempt + 1, allowMobileData = true)
+    }
+
+    /** Expands or collapses the long overview text; kept across rotation. */
+    fun toggleOverview() {
+        savedState[KEY_OVERVIEW_EXPANDED] = !expanded.value
+    }
+
+    /** Works for the shown title and for the hearts on similar cards. */
+    fun toggleFavourite(title: Title) {
+        viewModelScope.launch {
+            val result = favourites.toggle(title)
+            lastChange.value = TrackingChange(TrackingList.FAVOURITES, result.title, result.added)
+            pendingUndo = { favourites.undo(result) }
+        }
+    }
+
+    /** Adds or removes [title] from Watch later (the shown title, or a Similar card). */
+    fun toggleWatchLater(title: Title) {
+        viewModelScope.launch {
+            val result = watchLater.toggle(title)
+            lastChange.value = TrackingChange(TrackingList.WATCH_LATER, result.title, result.added)
+            pendingUndo = { watchLater.undo(result) }
+        }
+    }
+
+    /** Toggles Favourite for the title on screen. Does nothing while the title is still unknown (buttons are disabled). */
+    fun toggleShownFavourite() {
+        uiState.value.title?.let { toggleFavourite(it) }
+    }
+
+    /** Toggles Watch later for the title on screen. Does nothing while the title is still unknown. */
+    fun toggleShownWatchLater() {
+        uiState.value.title?.let { toggleWatchLater(it) }
+    }
+
+    /** Reverses the last Favourite / Watch later change. */
+    fun undoLastChange() {
+        val undo = pendingUndo ?: return
+        pendingUndo = null
+        lastChange.value = null
+        viewModelScope.launch { undo() }
+    }
+
+    /** Forgets the last change (its message is gone, so Undo is no longer possible). */
+    fun dismissChange() {
+        pendingUndo = null
+        lastChange.value = null
+    }
+
+    companion object {
+        private const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val KEY_ID = "title_id"
+        const val KEY_KIND = "title_kind"
+        private const val KEY_OVERVIEW_EXPANDED = "overview_expanded"
+    }
+}

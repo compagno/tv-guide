@@ -3,7 +3,14 @@ package com.tvguide.app.testutil
 import com.tvguide.app.data.local.UserPreferences
 import com.tvguide.app.data.local.UserPreferencesStore
 import com.tvguide.app.data.remote.tvmaze.TvMazeApi
+import com.tvguide.app.domain.detail.SavedTitleDetails
+import com.tvguide.app.domain.detail.TitleDetails
+import com.tvguide.app.domain.detail.TitleDetailsRemote
+import com.tvguide.app.domain.detail.TitleDetailsStore
+import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.episodes.EpisodeSource
+import com.tvguide.app.domain.watchlater.WatchLaterEntry
+import com.tvguide.app.domain.watchlater.WatchLaterStore
 import com.tvguide.app.domain.favourites.FavouriteEntry
 import com.tvguide.app.domain.favourites.FavouritesStore
 import com.tvguide.app.domain.model.Episode
@@ -11,8 +18,10 @@ import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.domain.scan.CatalogSource
 import com.tvguide.app.domain.scan.NetworkStatus
+import com.tvguide.app.domain.scan.WifiMonitor
 import com.tvguide.app.domain.scan.ScanLog
 import com.tvguide.app.domain.scan.ScanOutcome
 import com.tvguide.app.domain.scan.ScanRequest
@@ -111,8 +120,17 @@ class InMemoryScanLog : ScanLog {
     }
 }
 
-class FakeNetwork(var onWifi: Boolean = true) : NetworkStatus {
-    override fun isOnWifi(): Boolean = onWifi
+/** Network double that can also be watched live: setting [onWifi] notifies [wifiChanges] collectors. */
+class FakeNetwork(onWifi: Boolean = true) : NetworkStatus, WifiMonitor {
+    private val state = MutableStateFlow(onWifi)
+    var onWifi: Boolean
+        get() = state.value
+        set(value) {
+            state.value = value
+        }
+
+    override fun isOnWifi(): Boolean = state.value
+    override val wifiChanges: Flow<Boolean> = state
 }
 
 class InMemoryFavouritesStore : FavouritesStore {
@@ -137,6 +155,10 @@ class FakeUserPreferencesStore(initial: UserPreferences = UserPreferences()) : U
 
     override suspend fun setFilters(filters: Filters) {
         state.value = state.value.copy(filters = filters)
+    }
+
+    override suspend fun setMyListMode(mode: TrackingList) {
+        state.value = state.value.copy(myListMode = mode)
     }
 }
 
@@ -174,5 +196,48 @@ class FakeTvMazeApi(
         requestedEpisodeShows += showId
         error?.let { throw it }
         return episodesByShow[showId] ?: "[]"
+    }
+}
+
+class InMemoryWatchLaterStore : WatchLaterStore {
+    private val entries = MutableStateFlow<List<WatchLaterEntry>>(emptyList())
+    override fun observeAll(): Flow<List<WatchLaterEntry>> = entries
+    override suspend fun upsert(entry: WatchLaterEntry) {
+        entries.value = entries.value.filterNot { it.title.id == entry.title.id } + entry
+    }
+
+    override suspend fun delete(id: String) {
+        entries.value = entries.value.filterNot { it.title.id == id }
+    }
+}
+
+class InMemoryTitleDetailsStore : TitleDetailsStore {
+    val saved = mutableMapOf<String, SavedTitleDetails>()
+    override suspend fun load(id: String): SavedTitleDetails? = saved[id]
+    override suspend fun save(saved: SavedTitleDetails) {
+        this.saved[saved.details.title.id] = saved
+    }
+}
+
+/**
+ * Remote double: answers per title id. A value of null means "unknown title". [failWith] makes every call throw.
+ * [gate], when set, holds every answer back until the test completes it (to look at the loading state).
+ */
+class FakeTitleDetailsRemote(
+    private val answers: MutableMap<String, TitleDetails?> = mutableMapOf(),
+    var failWith: Throwable? = null,
+    var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
+) : TitleDetailsRemote {
+    val requested = mutableListOf<TitleRef>()
+
+    fun answer(id: String, details: TitleDetails?) {
+        answers[id] = details
+    }
+
+    override suspend fun fetch(ref: TitleRef): TitleDetails? {
+        requested += ref
+        gate?.await()
+        failWith?.let { throw it }
+        return answers[ref.id]
     }
 }
