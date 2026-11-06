@@ -43,7 +43,6 @@ data class SearchActions(
     val onSearchWithMobileData: () -> Unit = {},
     val onDeclineMobileData: () -> Unit = {},
     val onToggleLike: (Title) -> Unit = {},
-    val onToggleDislike: (Title) -> Unit = {},
     val onTitleClick: (Title) -> Unit = {},
 )
 
@@ -79,7 +78,6 @@ fun SearchContent(
                 title, title.id in ui.likedIds, title.id in ui.dislikedIds, null, title.caption(), false,
                 onClick = { actions.onTitleClick(title) },
                 onToggleLike = { actions.onToggleLike(title) },
-                onToggleDislike = { actions.onToggleDislike(title) },
             )
         }
     }

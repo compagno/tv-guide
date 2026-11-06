@@ -1,6 +1,11 @@
 package com.tvguide.app.ui.components
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onRoot
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -139,7 +144,7 @@ abstract class HeroBannerTestBase {
     }
 
     @Test
-    fun `a disliked slide is marked and offers Move to Liked and Disliked to remove the dislike`() {
+    fun `a disliked slide shows plain Like and Disliked, and Disliked removes the dislike`() {
         val liked = mutableListOf<HeroItem>()
         val disliked = mutableListOf<HeroItem>()
         compose.mainClock.autoAdvance = false
@@ -153,7 +158,7 @@ abstract class HeroBannerTestBase {
         }
         compose.mainClock.advanceTimeByFrame()
 
-        compose.onNodeWithText("Move to Liked").performClick()
+        compose.onNodeWithText("Like").performClick()
         compose.onNodeWithText("Disliked").performClick()
 
         assertEquals(listOf(episode), liked)
@@ -220,6 +225,66 @@ abstract class HeroBannerTestBase {
         compose.mainClock.advanceTimeBy(2_500) // 11.5 seconds after the swipe: the pause is over, one slide change happened
         assertSlide(3, 3)
     }
+
+    // ---- button labels never wrap ----
+
+    /** Many people use a larger system font: the buttons have to cope with 1.3x text too. */
+    @androidx.compose.runtime.Composable
+    private fun LargerText(content: @androidx.compose.runtime.Composable () -> Unit) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, fontScale = 1.3f),
+            content = content,
+        )
+    }
+
+    private fun lineCountOf(label: String): Int {
+        val node = compose.onAllNodesWithText(label).onFirst().fetchSemanticsNode()
+        val results = mutableListOf<TextLayoutResult>()
+        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+        return results.first().lineCount
+    }
+
+    /** The label must sit fully inside the screen: not pushed out or clipped on a narrow window. */
+    private fun assertInsideScreen(label: String) {
+        val bounds = compose.onAllNodesWithText(label).onFirst().fetchSemanticsNode().boundsInRoot
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue("$label starts inside the screen", bounds.left >= screen.left)
+        assertTrue("$label ends inside the screen ($bounds in $screen)", bounds.right <= screen.right)
+        assertTrue("$label has a real width", bounds.width > 0f)
+    }
+
+    @Test
+    fun `the longest button labels stay on one line`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            LargerText {
+                TvGuideTheme {
+                    HeroBanner(
+                        items = listOf(episode), isLiked = { false }, onToggleLike = {}, onClick = {},
+                        isDisliked = { true }, onToggleDislike = {},
+                    )
+                }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        assertEquals(1, lineCountOf("Like"))
+        assertEquals(1, lineCountOf("Disliked"))
+        assertInsideScreen("Like")
+        assertInsideScreen("Disliked")
+    }
+
+    @Test
+    fun `the neutral button labels stay on one line`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { LargerText { TvGuideTheme { HeroBanner(listOf(episode), { false }, {}, {}) } } }
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(1, lineCountOf("Like"))
+        assertEquals(1, lineCountOf("Dislike"))
+        assertInsideScreen("Like")
+        assertInsideScreen("Dislike")
+    }
 }
 
 /** Phone portrait. */
@@ -229,3 +294,11 @@ class HeroBannerPortraitTest : HeroBannerTestBase()
 /** Phone landscape. */
 @Config(sdk = [34], qualifiers = "w891dp-h411dp-land")
 class HeroBannerLandscapeTest : HeroBannerTestBase()
+
+/** Smallest common phone, portrait: the hero buttons must still fit without wrapping. */
+@Config(sdk = [34], qualifiers = "w320dp-h568dp-port")
+class HeroBannerSmallPhonePortraitTest : HeroBannerTestBase()
+
+/** Small phone, landscape. */
+@Config(sdk = [34], qualifiers = "w568dp-h320dp-land")
+class HeroBannerSmallPhoneLandscapeTest : HeroBannerTestBase()

@@ -62,4 +62,7 @@ interface WifiMonitor {
 /** What the Home screen asks for. [ScanTitles] is the real implementation. */
 interface TitleScanner {
     suspend fun scan(kind: TitleKind, filters: Filters): ScanOutcome
+
+    /** The titles already saved for [kind] (no network). Shown at once while a scan runs, e.g. after a section switch. */
+    suspend fun savedTitles(kind: TitleKind): List<Title> = emptyList()
 }

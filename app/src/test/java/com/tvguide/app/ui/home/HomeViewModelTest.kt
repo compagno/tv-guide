@@ -84,7 +84,7 @@ class HomeViewModelTest {
     private fun fresh(titles: List<Title>) = ScanOutcome(titles, ScanStatus.Fresh)
 
     private fun defaultScanner(onScan: suspend (TitleKind, Filters) -> ScanOutcome = { kind, _ -> fresh(catalogFor(kind)) }) =
-        FakeTitleScanner(onScan)
+        FakeTitleScanner(onScan = onScan)
 
     private fun TestScope.start(
         scanner: FakeTitleScanner = defaultScanner(),
@@ -168,6 +168,90 @@ class HomeViewModelTest {
         assertTrue(viewModel.state().isScanning)
         assertTrue(viewModel.state().top.isEmpty())
         assertTrue(viewModel.state().hero.isEmpty())
+    }
+
+    @Test
+    fun `switching section shows the saved titles of the new section at once while it scans`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val scanner = FakeTitleScanner(saved = { catalogFor(it) }) { kind, _ ->
+            if (kind == TitleKind.MOVIE) gate.await()
+            fresh(catalogFor(kind))
+        }
+        val viewModel = start(scanner)
+
+        viewModel.selectKind(TitleKind.MOVIE)
+        advanceUntilIdle()
+
+        val state = viewModel.state()
+        assertTrue(state.isScanning)
+        assertEquals(names(movieCatalog), names(state.top))
+        assertTrue(state.top.all { it.kind == TitleKind.MOVIE })
+        assertTrue(state.hero.all { it.title.kind == TitleKind.MOVIE })
+        assertFalse(state.showSkeletons)
+    }
+
+    @Test
+    fun `switching section with nothing saved while loading shows skeletons and none of the old section`() = runTest {
+        tasteRepository.toggleLike(silo)
+        tasteRepository.toggleLike(coraline)
+        val gate = CompletableDeferred<Unit>()
+        val viewModel = start(defaultScanner { kind, _ ->
+            if (kind == TitleKind.MOVIE) gate.await()
+            fresh(catalogFor(kind))
+        })
+        viewModel.selectKind(TitleKind.MOVIE)
+        advanceUntilIdle()
+
+        val state = viewModel.state()
+        assertTrue(state.isScanning)
+        assertTrue(state.showSkeletons)
+        assertTrue(state.top.isEmpty() && state.suggested.isEmpty() && state.hero.isEmpty())
+        assertEquals(listOf("Coraline"), names(state.liked.map { it.title })) // only the new section's own likes
+    }
+
+    @Test
+    fun `while the saved titles of the new section are being read no state claims the scan is done`() = runTest {
+        val readGate = CompletableDeferred<Unit>()
+        val scanner = FakeTitleScanner(saved = { kind -> if (kind == TitleKind.MOVIE) readGate.await(); catalogFor(kind) }) { kind, _ ->
+            fresh(catalogFor(kind))
+        }
+        val viewModel = start(scanner) // TV is read at once and its scan has finished
+        val states = mutableListOf<HomeUiState>()
+        backgroundScope.launch { viewModel.uiState.collect { states += it } }
+        advanceUntilIdle()
+
+        viewModel.selectKind(TitleKind.MOVIE) // the movie read is blocked: the switch is half done
+        advanceUntilIdle()
+
+        val halfDone = states.filter { it.kind == TitleKind.MOVIE && !it.isScanning && it.top.isEmpty() }
+        assertTrue("movie state that says 'done' with no titles: $halfDone", halfDone.isEmpty())
+        assertTrue(viewModel.state().isScanning)
+        assertTrue(viewModel.state().top.isEmpty())
+    }
+
+    @Test
+    fun `on a cold start the saved titles show while the first scan runs`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val viewModel = start(FakeTitleScanner(saved = { catalogFor(it) }) { kind, _ -> gate.await(); fresh(catalogFor(kind)) })
+        assertTrue(viewModel.state().isScanning)
+        assertEquals(6, viewModel.state().top.size)
+        assertFalse(viewModel.state().showSkeletons)
+    }
+
+    @Test
+    fun `a failing saved list does not stop the scan`() = runTest {
+        val viewModel = start(FakeTitleScanner(saved = { throw java.io.IOException("cache broken") }) { kind, _ -> fresh(catalogFor(kind)) })
+        assertFalse(viewModel.state().isScanning)
+        assertEquals(6, viewModel.state().top.size)
+    }
+
+    @Test
+    fun `with nothing saved and the scan finished there are no skeletons, just the normal empty rows`() = runTest {
+        val viewModel = start(defaultScanner { _, _ -> fresh(emptyList()) })
+        val state = viewModel.state()
+        assertFalse(state.isScanning)
+        assertFalse(state.showSkeletons)
+        assertTrue(state.top.isEmpty())
     }
 
     @Test

@@ -35,6 +35,12 @@ data class HomeUiState(
     /** The last like / dislike change, shown in the snackbar with Undo. */
     val lastTasteChange: TasteChange? = null,
 ) {
+    /**
+     * Nothing to draw yet and a scan is running: the hero, Suggested and Top show grey placeholders instead of
+     * empty rows. Once the scan is done, empty rows show their normal "nothing here" text.
+     */
+    val showSkeletons: Boolean get() = isScanning && hero.isEmpty() && suggested.isEmpty() && top.isEmpty()
+
     /** The offline indicator is shown only when the reason is "not on Wi-Fi". */
     val isOffline: Boolean get() = savedDataReason == SavedDataReason.NOT_ON_WIFI
 

@@ -139,23 +139,57 @@ abstract class SeeAllTopContentTestBase {
     }
 
     @Test
+    fun `before the saved titles are read the grid does not ask for more`() {
+        var asked = 0
+        show(
+            SeeAllTopUiState(titles = emptyList(), hasMore = true, savedTitlesLoaded = false),
+            SeeAllTopActions(onNearBottom = { asked++ }),
+        )
+        compose.waitForIdle()
+        assertEquals("an empty list that is still being read is not 'at the bottom'", 0, asked)
+    }
+
+    @Test
+    fun `when the saved titles are read and there is nothing to show the grid asks for more`() {
+        var asked = 0
+        show(
+            SeeAllTopUiState(titles = emptyList(), hasMore = true, savedTitlesLoaded = true),
+            SeeAllTopActions(onNearBottom = { asked++ }),
+        )
+        compose.waitForIdle()
+        assertTrue(asked >= 1)
+    }
+
+    @Test
+    fun `a list that is still being read opens at the top and only asks after the saved titles arrive and the user scrolls`() {
+        var asked = 0
+        val state = androidx.compose.runtime.mutableStateOf(SeeAllTopUiState(hasMore = true, savedTitlesLoaded = false))
+        compose.setContent {
+            TvGuideTheme { SeeAllTopContent(state.value, emptySet(), SeeAllTopActions(onNearBottom = { asked++ })) }
+        }
+        compose.waitForIdle()
+        state.value = SeeAllTopUiState(titles = (1..200).map { title("tt$it", "Show $it") }, hasMore = true)
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Show 1").onFirst().assertExists() // exact match: "Show 1" is the first card, not "Show 150"
+        assertEquals(0, asked)
+    }
+
+    @Test
     fun `a disliked title is marked Disliked and a normal one is not`() {
         show(SeeAllTopUiState(titles = few, hasMore = false, dislikedIds = setOf("tt2")))
         assertEquals(1, compose.onAllNodesWithText("Disliked", substring = true).fetchSemanticsNodes().size)
     }
 
     @Test
-    fun `the like and dislike buttons of a card call their actions`() {
+    fun `the like button of a card calls its action and cards have no dislike button`() {
         val liked = mutableListOf<String>()
-        val disliked = mutableListOf<String>()
         show(
             SeeAllTopUiState(titles = few.take(1), hasMore = false),
-            SeeAllTopActions(onToggleLike = { liked += it.id }, onToggleDislike = { disliked += it.id }),
+            SeeAllTopActions(onToggleLike = { liked += it.id }),
         )
         compose.onAllNodesWithContentDescription("Like", substring = true).onFirst().performClick()
-        compose.onAllNodesWithContentDescription("Dislike", substring = true).onFirst().performClick()
+        compose.onAllNodesWithContentDescription("Dislike", substring = true).assertCountEquals(0)
         assertEquals(listOf("tt1"), liked)
-        assertEquals(listOf("tt1"), disliked)
     }
 
     @Test

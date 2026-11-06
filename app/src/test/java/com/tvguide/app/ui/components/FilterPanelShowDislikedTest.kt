@@ -34,6 +34,13 @@ class FilterPanelShowDislikedTest {
     }
 
     @Test
+    fun `the option has its own section title like the other groups`() {
+        show()
+        compose.onNodeWithText("DISLIKED TITLES").assertExists()
+        compose.onNodeWithText("GENRE").assertExists()
+    }
+
+    @Test
     fun `the option is shown and off by default`() {
         show()
         compose.onNodeWithText("Show disliked").assertIsNotSelected()

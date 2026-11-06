@@ -272,16 +272,16 @@ abstract class TitleDetailContentTestBase {
     }
 
     @Test
-    fun `a disliked title says Disliked and offers Move to Liked`() {
+    fun `a disliked title says Disliked and plain Like`() {
         val liked = mutableListOf<Title>()
         val disliked = mutableListOf<Title>()
         show(stateOf(dislikedIds = setOf("tt1")), TitleDetailActions(onToggleLike = { liked += it }, onToggleDislike = { disliked += it }))
 
         assertLabelExists("Disliked")
-        assertLabelExists("Move to Liked")
-        assertLabelMissing("Like")
+        assertLabelExists("Like")
+        assertLabelMissing("Move to Liked")
 
-        compose.onNodeWithText("Move to Liked").performClick()
+        compose.onNodeWithText("Like").performClick()
         compose.onNodeWithText("Disliked").performClick() // tapping the active Disliked button removes the dislike
 
         assertEquals(listOf(silo), liked)
@@ -294,8 +294,8 @@ abstract class TitleDetailContentTestBase {
             year = null, rating = null, popularity = null, premiered = "2020-01-01", isEnded = false)
         show(stateOf(similar = listOf(other), dislikedIds = setOf("tt2")))
         scrollBodyTo("Severance")
-        compose.onNodeWithContentDescription("Remove dislike from Severance").assertExists()
-        compose.onNodeWithContentDescription("Move Severance to Liked").assertExists()
+        compose.onNodeWithContentDescription("Like Severance").assertExists()
+        compose.onAllNodesWithContentDescription("Dislike", substring = true).assertCountEquals(0)
     }
 
     @Test

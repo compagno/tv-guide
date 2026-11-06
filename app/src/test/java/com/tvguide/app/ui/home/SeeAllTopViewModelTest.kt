@@ -389,6 +389,14 @@ class SeeAllTopViewModelTest {
     // ---- the full list: scan titles from the cache + lazy extras ----
 
     @Test
+    fun `the state says the saved titles were read, even when there are none`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.savedTitlesLoaded)
+        assertTrue(viewModel.uiState.value.titles.isEmpty())
+    }
+
+    @Test
     fun `the saved scan titles are shown at once without scrolling, in their order`() = runTest {
         cache.replaceAll(TitleKind.TV, shows(0..9))
         val viewModel = viewModel()

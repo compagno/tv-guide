@@ -169,23 +169,20 @@ abstract class SearchContentTestBase {
         show(SearchState.Results(listOf(darkWinds, darkAngel)), dislikedIds = setOf("tt2"))
 
         assertTitleShown("Dark Angel")
-        compose.onNodeWithContentDescription("Remove dislike from Dark Angel").assertExists()
+        compose.onNodeWithContentDescription("Like Dark Angel").assertExists()
         compose.onAllNodesWithText("Disliked").assertCountEquals(1)
     }
 
     @Test
-    fun `the dislike and move to liked actions on a result reach the caller`() {
-        val disliked = mutableListOf<Title>()
+    fun `Like on a disliked result reaches the caller`() {
         val liked = mutableListOf<Title>()
         show(
             SearchState.Results(listOf(darkWinds, darkAngel)), dislikedIds = setOf("tt2"),
-            actions = SearchActions(onToggleLike = { liked += it }, onToggleDislike = { disliked += it }),
+            actions = SearchActions(onToggleLike = { liked += it }),
         )
 
-        compose.onNodeWithContentDescription("Remove dislike from Dark Angel").performClick()
-        compose.onNodeWithContentDescription("Move Dark Angel to Liked").performClick()
+        compose.onNodeWithContentDescription("Like Dark Angel").performClick()
 
-        assertEquals(listOf(darkAngel), disliked)
         assertEquals(listOf(darkAngel), liked)
     }
 

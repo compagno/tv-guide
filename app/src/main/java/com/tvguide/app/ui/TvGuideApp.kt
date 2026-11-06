@@ -100,7 +100,6 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         onSearchWithMobileData = searchViewModel::searchWithMobileData,
         onDeclineMobileData = searchViewModel::declineMobileData,
         onToggleLike = viewModel::toggleLike,
-        onToggleDislike = viewModel::toggleDislike,
         onTitleClick = ::openDetail,
     )
     val goBack = { stack.back()?.let(::show); Unit }

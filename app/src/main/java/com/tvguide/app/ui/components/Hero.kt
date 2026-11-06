@@ -52,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -87,7 +86,7 @@ fun HeroBanner(
     onToggleLike: (HeroItem) -> Unit,
     onClick: (HeroItem) -> Unit,
     modifier: Modifier = Modifier,
-    /** Disliked slides only appear when "Show disliked" is on; they say so and offer to remove the dislike. */
+    /** Disliked slides only appear when "Show disliked" is on; they say "Disliked"; tapping it again removes the dislike. */
     isDisliked: (String) -> Boolean = { false },
     onToggleDislike: (HeroItem) -> Unit = {},
     /** True when animations are off: no auto-advance. A parameter so tests can set it. */
@@ -194,7 +193,9 @@ private fun HeroSlide(
     val title = item.title
     val wide = layout.useNavRail
     // Slow zoom: the active slide's backdrop eases from 110% down to 100% over 6 seconds.
-    val zoom by animateFloatAsState(
+    // The animated value is only READ inside graphicsLayer below (draw phase), so each animation frame redraws the
+    // backdrop but does not recompose the whole slide (that made scrolling Home jittery).
+    val zoom = animateFloatAsState(
         targetValue = if (active || reducedMotion) 1f else 1.1f,
         animationSpec = tween(if (reducedMotion) 0 else 6_000),
         label = "heroZoom",
@@ -207,7 +208,15 @@ private fun HeroSlide(
                 model = title.imageUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().scale(1.1f * zoom).blur(22.dp).alpha(0.9f),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val scale = 1.1f * zoom.value
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .blur(22.dp)
+                    .alpha(0.9f),
             )
         }
         Box(
@@ -228,15 +237,19 @@ private fun HeroSlide(
                 .clip(MaterialTheme.shapes.medium),
             showScrim = false,
         )
-        // The text column is narrower than the space left of the poster, so the two never overlap.
+        // The text is narrower than the space left of the poster, so the two never overlap. The buttons sit at the
+        // bottom, below the poster, so their row may use the full width: that keeps "Liked" and "Disliked"
+        // on one line even on small phones.
+        val textWidthFraction = if (wide) 0.55f else 0.6f
         Column(
             Modifier
                 .align(Alignment.BottomStart)
                 .padding(Spacing.Lg)
-                .fillMaxWidth(if (wide) 0.55f else 0.6f),
+                .fillMaxWidth(),
         ) {
             Text(
                 kicker(item),
+                modifier = Modifier.fillMaxWidth(textWidthFraction),
                 style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.sp),
                 color = AppColors.AccentSecondary,
                 maxLines = 1,
@@ -249,12 +262,12 @@ private fun HeroSlide(
                 color = AppColors.OnBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(vertical = if (layout.isShort) Spacing.Xs else Spacing.Sm),
+                modifier = Modifier.fillMaxWidth(textWidthFraction).padding(vertical = if (layout.isShort) Spacing.Xs else Spacing.Sm),
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(bottom = if (layout.isShort) Spacing.Sm else Spacing.Md),
+                modifier = Modifier.fillMaxWidth(textWidthFraction).padding(bottom = if (layout.isShort) Spacing.Sm else Spacing.Md),
             ) {
                 title.genres.firstOrNull()?.let { genre ->
                     Text(
@@ -268,11 +281,7 @@ private fun HeroSlide(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Sm), verticalAlignment = Alignment.CenterVertically) {
                 HeroPill(
-                    label = when {
-                        isLiked -> "Liked"
-                        isDisliked -> "Move to Liked"
-                        else -> "Like"
-                    },
+                    label = if (isLiked) "Liked" else "Like",
                     active = isLiked, activeColor = AppColors.Liked, facesDown = false, onClick = onToggleLike,
                 )
                 HeroPill(
@@ -287,22 +296,26 @@ private fun HeroSlide(
 /** A pill button of the hero: thumb icon plus text. The core icon set has no Thumb down, so it is drawn upside down. */
 @Composable
 private fun HeroPill(label: String, active: Boolean, activeColor: Color, facesDown: Boolean, onClick: () -> Unit) {
+    // Slimmer buttons on phones in portrait, where the width is tight.
+    val pillPadding = if (LocalLayoutSpec.current.useNavRail) Spacing.Lg else Spacing.Md
     Row(
         Modifier
             .height(Sizes.HeroButtonHeight)
             .clip(PillShape)
             .background(if (active) activeColor else AppColors.GlassFillStrong)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = Spacing.Lg),
+            .padding(horizontal = pillPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
             if (active) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
             contentDescription = null,
+            tint = AppColors.OnFilled, // explicit white: the pill colour changes with the state, the text must stay readable
             modifier = Modifier.size(18.dp).graphicsLayer { scaleY = if (facesDown) -1f else 1f },
         )
-        Text(label, style = MaterialTheme.typography.labelLarge)
+        // A button label is never split over two lines.
+        Text(label, style = MaterialTheme.typography.labelLarge, color = AppColors.OnFilled, maxLines = 1, softWrap = false)
     }
 }
 

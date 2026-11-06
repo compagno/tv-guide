@@ -310,13 +310,9 @@ private fun Buttons(state: TitleDetailUiState, actions: TitleDetailActions, modi
         // Thumbs up and down sit side by side, like on the cards; Watch later has its own row below.
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
             ActionButton(
-                // A disliked title offers "Move to Liked": liking it clears the dislike.
+                // Liking a disliked title clears the dislike (the repository does that).
                 modifier = Modifier.weight(1f),
-                label = when {
-                    state.isLiked -> "Liked"
-                    state.isDisliked -> "Move to Liked"
-                    else -> "Like"
-                },
+                label = if (state.isLiked) "Liked" else "Like",
                 icon = if (state.isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
                 active = state.isLiked, activeColor = AppColors.Liked, enabled = title != null,
                 onClick = { title?.let(actions.onToggleLike) },
@@ -700,7 +696,6 @@ private fun SimilarRow(state: TitleDetailUiState, actions: TitleDetailActions) {
                     captionIsReason = false,
                     onClick = { actions.onOpenTitle(similar) },
                     onToggleLike = { actions.onToggleLike(similar) },
-                    onToggleDislike = { actions.onToggleDislike(similar) },
                     modifier = Modifier.width(layout.posterWidth),
                 )
             }
