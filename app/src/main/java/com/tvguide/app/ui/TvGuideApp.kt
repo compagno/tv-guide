@@ -24,6 +24,7 @@ import com.tvguide.app.ui.home.HomeScreen
 import com.tvguide.app.ui.home.HomeViewModel
 import com.tvguide.app.ui.home.SeeAllList
 import com.tvguide.app.ui.home.SeeAllScreen
+import com.tvguide.app.ui.home.SeeAllTopScreen
 import com.tvguide.app.ui.mylist.MyListScreen
 import com.tvguide.app.ui.search.SearchActions
 import com.tvguide.app.ui.search.SearchViewModel
@@ -108,8 +109,8 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         when (destination) {
             AppDestination.Home -> HomeScreen(state, search, actions, searchActions, gridState, scrollDistance)
             AppDestination.MyList -> MyListScreen(onOpenTitle = ::openDetail, onBack = goBack)
-            AppDestination.SeeAllTop -> SeeAllScreen(SeeAllList.TOP, state, actions, onBack = goBack)
-            AppDestination.SeeAllSuggested -> SeeAllScreen(SeeAllList.SUGGESTED, state, actions, onBack = goBack)
+            AppDestination.SeeAllTop -> SeeAllTopScreen(state, actions, onBack = goBack)
+            AppDestination.SeeAllSuggested -> SeeAllScreen(state, actions, onBack = goBack)
             is AppDestination.Detail -> TitleDetailScreen(
                 ref = destination.ref,
                 openId = destination.openId,

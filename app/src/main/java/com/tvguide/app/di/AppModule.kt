@@ -46,6 +46,8 @@ import com.tvguide.app.domain.notify.NewEpisodeJob
 import com.tvguide.app.domain.notify.NotifiedEpisodes
 import com.tvguide.app.domain.scan.CatalogSource
 import com.tvguide.app.domain.scan.EnglishOnlyCatalogSource
+import com.tvguide.app.domain.scan.EnglishOnlyPageSource
+import com.tvguide.app.domain.scan.TopPager
 import com.tvguide.app.domain.scan.NetworkStatus
 import com.tvguide.app.domain.scan.ResolverServiceEnricher
 import com.tvguide.app.domain.scan.ServiceEnricher
@@ -154,6 +156,17 @@ object AppModule {
     @Provides @Singleton
     fun catalogSource(cinemeta: CinemetaRemote, movieLanguages: MovieLanguageSource): CatalogSource =
         EnglishOnlyCatalogSource(CinemetaTopSource(cinemeta), movieLanguages)
+
+    /** Lazy loading of See all (Top): the same Cinemeta lists page by page, English titles only. */
+    @Provides @Singleton
+    fun topPager(
+        cinemeta: CinemetaRemote,
+        movieLanguages: MovieLanguageSource,
+        serviceEnricher: ServiceEnricher,
+        cache: TitleCache,
+        network: NetworkStatus,
+        clock: Clock,
+    ) = TopPager(EnglishOnlyPageSource(CinemetaTopSource(cinemeta), movieLanguages), serviceEnricher, cache, network, clock)
 
     @Provides @Singleton
     fun titleSearcher(

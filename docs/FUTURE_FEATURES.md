@@ -23,8 +23,8 @@ Most current at the top:
 
 Example: first item has a new episode, second has one coming soon, third has neither but is the most recently released of the rest.
 
-### 4. "Load more" in See all (top shows and top movies)
-When scrolled to the bottom of the See all list, show a "Load more" button that loads more titles.
+### 4. Lazy loading in See all (top shows and top movies) - BUILT
+Built as lazy loading, not a button: More titles load automatically near the bottom of See all (Top), with a skeleton row. See `CLAUDE.md` project memory.
 
 ### 5. "Similar shows" / "Similar movies" row on the detail screen
 At the bottom of the detail view of a single title, show a row of similar titles: "Similar shows" for a TV show, "Similar movies" for a movie. Part of idea 2 (needs the detail screen first).

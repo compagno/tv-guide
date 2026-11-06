@@ -61,10 +61,9 @@ internal fun ScreenBar(title: String, subtitle: String, onBack: () -> Unit) {
     }
 }
 
-/** "See all" for Suggested or Top: a back-navigable adaptive poster grid. */
+/** "See all" for Suggested: a back-navigable adaptive poster grid. (Top has its own lazily loading screen.) */
 @Composable
 fun SeeAllScreen(
-    list: SeeAllList,
     state: HomeUiState,
     actions: HomeActions,
     onBack: () -> Unit,
@@ -72,26 +71,16 @@ fun SeeAllScreen(
 ) {
     val layout = LocalLayoutSpec.current
     val word = state.kind.plural()
-    val (title, titles, captions) = when (list) {
-        SeeAllList.SUGGESTED -> Triple(
-            "Suggested for you",
-            state.suggested.map { it.title },
-            state.suggested.associate { it.title.id to "Because you like ${it.becauseOf.name}" },
-        )
-        else -> Triple("Top $word", state.top, emptyMap())
-    }
+    val title = "Suggested for you"
+    val titles = state.suggested.map { it.title }
+    val captions = state.suggested.associate { it.title.id to "Because you like ${it.becauseOf.name}" }
     val favouriteIds = state.favourites.map { it.title.id }.toSet()
     val filters = state.filters.forKind(state.kind)
     val filterNames = filters.services.map { it.displayName } + filters.genres
 
     Column(modifier.fillMaxSize()) {
         ScreenBar(title, "${titles.size} $word", onBack)
-        Text(
-            if (filterNames.isEmpty()) "No filters applied" else "Filtered by: " + filterNames.joinToString(", "),
-            style = MaterialTheme.typography.bodySmall,
-            color = AppColors.OnMuted,
-            modifier = Modifier.padding(horizontal = layout.gutter).padding(bottom = Spacing.Md),
-        )
+        FilterSummary(filterNames)
         if (titles.isEmpty()) {
             EmptyMessage("Nothing here yet.")
         } else {
@@ -112,6 +101,18 @@ fun SeeAllScreen(
             }
         }
     }
+}
+
+/** "Filtered by: ..." line under the bar of the See all screens. */
+@Composable
+internal fun FilterSummary(filterNames: List<String>) {
+    val layout = LocalLayoutSpec.current
+    Text(
+        if (filterNames.isEmpty()) "No filters applied" else "Filtered by: " + filterNames.joinToString(", "),
+        style = MaterialTheme.typography.bodySmall,
+        color = AppColors.OnMuted,
+        modifier = Modifier.padding(horizontal = layout.gutter).padding(bottom = Spacing.Md),
+    )
 }
 
 internal fun metaLine(title: Title): String =

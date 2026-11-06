@@ -10,7 +10,9 @@ import com.tvguide.app.domain.detail.CastMember
 import com.tvguide.app.domain.detail.TitleDetails
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.domain.scan.CatalogPageSource
 import com.tvguide.app.domain.scan.CatalogSource
+import com.tvguide.app.domain.scan.TopPage
 import com.tvguide.app.domain.scan.ScanRequest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -115,7 +117,7 @@ object CinemetaParser {
  * Fetches [ScanRequest.Top]: up to [MAX_PAGES] pages of [PAGE_SIZE] from Cinemeta's "top" catalog, in Cinemeta's order.
  * Stops early when a page is not full, because then there is nothing more to fetch.
  */
-class CinemetaTopSource(private val api: CinemetaCatalogApi) : CatalogSource {
+class CinemetaTopSource(private val api: CinemetaCatalogApi) : CatalogSource, CatalogPageSource {
     override suspend fun fetch(request: ScanRequest): List<Title> {
         require(request is ScanRequest.Top) { "Cinemeta top source can only fetch Top requests, got $request" }
         val titles = mutableListOf<Title>()
@@ -126,6 +128,12 @@ class CinemetaTopSource(private val api: CinemetaCatalogApi) : CatalogSource {
             if (page.rawEntryCount < PAGE_SIZE) break
         }
         return titles.distinctBy { it.id }
+    }
+
+    /** ONE numbered page (0 = first), used by lazy loading. A page that is not full is the last one (raw size). */
+    override suspend fun fetchPage(request: ScanRequest.Top, page: Int): TopPage {
+        val parsed = CinemetaParser.parseCatalogPage(api.top(request.kind, request.genre, page * PAGE_SIZE), request.kind)
+        return TopPage(parsed.titles, isLast = parsed.rawEntryCount < PAGE_SIZE)
     }
 
     companion object {

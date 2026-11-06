@@ -41,11 +41,34 @@ class EnglishOnlyCatalogSource(
         }
     }
 
-    private suspend fun languagesOrEmpty(imdbIds: List<String>): Map<String, Set<String>> = try {
-        movieLanguages.originalLanguages(imdbIds)
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (problem: Exception) {
-        emptyMap() // no language information: the country decides
+    private suspend fun languagesOrEmpty(imdbIds: List<String>): Map<String, Set<String>> =
+        movieLanguagesOrEmpty(movieLanguages, imdbIds)
+}
+
+/** Same English-only rule as [EnglishOnlyCatalogSource], for ONE page. The "last page" flag is kept as it came. */
+class EnglishOnlyPageSource(
+    private val inner: CatalogPageSource,
+    private val movieLanguages: MovieLanguageSource,
+) : CatalogPageSource {
+    override suspend fun fetchPage(request: ScanRequest.Top, page: Int): TopPage {
+        val raw = inner.fetchPage(request, page)
+        if (raw.titles.isEmpty()) return raw
+        val kept = when (request.kind) {
+            TitleKind.TV -> raw.titles.filter { EnglishOnlyRule.keepSeries(it.language, it.country) }
+            TitleKind.MOVIE -> {
+                val languages = movieLanguagesOrEmpty(movieLanguages, raw.titles.map { it.id })
+                raw.titles.filter { EnglishOnlyRule.keepMovie(languages[it.id], it.country) }
+            }
+        }
+        return raw.copy(titles = kept)
     }
+}
+
+/** Wikidata languages, or nothing when Wikidata cannot be reached (then the country decides). */
+private suspend fun movieLanguagesOrEmpty(source: MovieLanguageSource, imdbIds: List<String>): Map<String, Set<String>> = try {
+    source.originalLanguages(imdbIds)
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (problem: Exception) {
+    emptyMap() // no language information: the country decides
 }
