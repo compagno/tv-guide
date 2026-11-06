@@ -76,10 +76,11 @@ abstract class TitleDetailContentTestBase {
         favouriteIds: Set<String> = emptySet(),
         watchLaterIds: Set<String> = emptySet(),
         overviewExpanded: Boolean = false,
+        onWifi: Boolean = true,
     ) = TitleDetailUiState(
         ref = TitleRef(title?.id ?: "tt1", kind), title = title, load = load, details = details, episodeTiles = tiles,
         badge = badge, similar = similar, favouriteIds = favouriteIds, watchLaterIds = watchLaterIds,
-        overviewExpanded = overviewExpanded,
+        overviewExpanded = overviewExpanded, onWifi = onWifi,
     )
 
     private fun show(state: TitleDetailUiState, actions: TitleDetailActions = TitleDetailActions()) {
@@ -87,6 +88,11 @@ abstract class TitleDetailContentTestBase {
     }
 
     private fun assertTextExists(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().assertExists()
+
+    /** Whole-text match: "Favourite" must not be satisfied by "Add to Favourites" and so on. */
+    private fun assertLabelExists(text: String) = compose.onAllNodesWithText(text, substring = false).onFirst().assertExists()
+
+    private fun assertLabelMissing(text: String) = compose.onAllNodesWithText(text, substring = false).assertCountEquals(0)
 
     private fun assertTextMissing(text: String) =
         compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
@@ -229,17 +235,19 @@ abstract class TitleDetailContentTestBase {
     @Test
     fun `buttons show the saved state and are independent`() {
         show(stateOf(favouriteIds = setOf("tt1"), watchLaterIds = setOf("tt1")))
-        assertTextExists("Favourite")
-        assertTextExists("Saved for later")
-        assertTextMissing("Add to Favourites")
+        assertLabelExists("Favourite")
+        assertLabelExists("Saved for later")
+        assertLabelMissing("Add to Favourites")
+        assertLabelMissing("Watch later")
     }
 
     @Test
     fun `only the favourite is saved`() {
         show(stateOf(favouriteIds = setOf("tt1")))
-        assertTextExists("Favourite")
-        assertTextExists("Watch later")
-        assertTextMissing("Saved for later")
+        assertLabelExists("Favourite")
+        assertLabelExists("Watch later")
+        assertLabelMissing("Saved for later")
+        assertLabelMissing("Add to Favourites")
     }
 
     @Test
@@ -410,16 +418,51 @@ abstract class TitleDetailContentTestBase {
 
     @Test
     fun `off Wi-Fi the trailer button is visible but disabled with a note`() {
-        val details = detailsOf(trailerUrl = trailer)
         val opened = mutableListOf<String>()
-        show(
-            stateOf(details = details, load = DetailsState.Loaded(details, offlineSavedAt = Instant.parse("2026-11-02T10:00:00Z"))),
-            TitleDetailActions(onOpenTrailer = { opened += it }),
-        )
+        show(stateOf(details = detailsOf(trailerUrl = trailer), onWifi = false), TitleDetailActions(onOpenTrailer = { opened += it }))
 
         compose.onNodeWithText("Watch trailer").assertExists().assertIsNotEnabled()
         assertTextExists("Connect to Wi-Fi to watch the trailer.")
+        compose.onNodeWithText("Watch trailer").performClick()
         assertEquals(emptyList<String>(), opened)
+    }
+
+    @Test
+    fun `the trailer stays disabled off Wi-Fi even for a fresh load or a failed refresh with a saved copy`() {
+        val details = detailsOf(trailerUrl = trailer)
+        show(stateOf(details = details, load = DetailsState.Loaded(details), onWifi = false))
+        compose.onNodeWithText("Watch trailer").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a failed refresh with a saved copy off Wi-Fi keeps the trailer disabled`() {
+        val details = detailsOf(trailerUrl = trailer)
+        val saved = SavedTitleDetails(details, Instant.parse("2026-11-02T10:00:00Z"))
+        show(stateOf(details = details, load = DetailsState.Failed(saved), onWifi = false))
+        compose.onNodeWithText("Watch trailer").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `an offline saved copy on Wi-Fi again has the trailer enabled`() {
+        val details = detailsOf(trailerUrl = trailer)
+        show(stateOf(details = details, load = DetailsState.Loaded(details, offlineSavedAt = Instant.parse("2026-11-02T10:00:00Z")), onWifi = true))
+        compose.onNodeWithText("Watch trailer").assertIsEnabled()
+    }
+
+    // ---- buttons before the title is known ----
+
+    @Test
+    fun `with no title known the favourite and watch later buttons are visible but disabled`() {
+        show(stateOf(details = null, load = DetailsState.Loading(null), title = null))
+        compose.onNodeWithText("Add to Favourites").assertExists().assertIsNotEnabled()
+        compose.onNodeWithText("Watch later").assertExists().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `once the title is known the buttons are enabled while the details still load`() {
+        show(stateOf(details = null, load = DetailsState.Loading(null), title = silo))
+        compose.onNodeWithText("Add to Favourites").assertIsEnabled()
+        compose.onNodeWithText("Watch later").assertIsEnabled()
     }
 
     @Test

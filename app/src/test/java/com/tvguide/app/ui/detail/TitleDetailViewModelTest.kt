@@ -24,6 +24,7 @@ import com.tvguide.app.testutil.MutableClock
 import com.tvguide.app.testutil.title
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -60,14 +61,14 @@ class TitleDetailViewModelTest {
     private val cachedSilo = title("tt1", "Silo", genres = listOf("Drama", "Sci-Fi"))
     private val freshSilo = cachedSilo.copy(service = Service.APPLE_TV_PLUS)
 
-    private fun detailsOf(title: Title, episodes: List<Episode> = emptyList()) =
-        TitleDetails(title, overview = "Overview", runtimeMinutes = 50, episodes = episodes)
+    private fun detailsOf(title: Title, episodes: List<Episode> = emptyList(), trailerUrl: String? = null) =
+        TitleDetails(title, overview = "Overview", runtimeMinutes = 50, episodes = episodes, trailerUrl = trailerUrl)
 
     private fun savedState(id: String = "tt1", kind: TitleKind = TitleKind.TV) =
         SavedStateHandle(mapOf(TitleDetailViewModel.KEY_ID to id, TitleDetailViewModel.KEY_KIND to kind.name))
 
     private fun TestScope.start(handle: SavedStateHandle = savedState()): TitleDetailViewModel {
-        val viewModel = TitleDetailViewModel(handle, repository, favourites, watchLater, cache, clock)
+        val viewModel = TitleDetailViewModel(handle, repository, favourites, watchLater, cache, clock, network)
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -300,7 +301,7 @@ class TitleDetailViewModelTest {
 
     // ---- similar ----
 
-    private fun cacheTv(vararg titles: Title) = kotlinx.coroutines.runBlocking { cache.replaceAll(TitleKind.TV, titles.toList()) }
+    private suspend fun cacheTv(vararg titles: Title) = cache.replaceAll(TitleKind.TV, titles.toList())
 
     @Test
     fun `similar titles come from the scan cache of the same section, best overlap first`() = runTest {
@@ -309,7 +310,7 @@ class TitleDetailViewModelTest {
         val none = title("tt4", "Unrelated", genres = listOf("Comedy"))
         val movie = title("tt7", "A movie", kind = TitleKind.MOVIE, genres = listOf("Drama", "Sci-Fi"))
         cacheTv(cachedSilo, one, none, both)
-        kotlinx.coroutines.runBlocking { cache.replaceAll(TitleKind.MOVIE, listOf(movie)) }
+        cache.replaceAll(TitleKind.MOVIE, listOf(movie))
         remote.answer("tt1", detailsOf(freshSilo))
 
         val similar = start().uiState.value.similar
@@ -343,5 +344,132 @@ class TitleDetailViewModelTest {
 
         assertTrue("tt2" in viewModel.uiState.value.favouriteIds)
         assertFalse(viewModel.uiState.value.isFavourite)
+    }
+
+    // ---- badge boundaries ----
+
+    @Test
+    fun `a show episode exactly 7 days old is new and 8 days old is recent`() = runTest {
+        remote.answer("tt1", showWithEpisodes(Episode(1, 1, LocalDate.of(2026, 10, 29))))
+        assertEquals(DetailBadge.NEW_EPISODE, start().uiState.value.badge)
+
+        remote.answer("tt2", detailsOf(title("tt2", "Eight"), listOf(Episode(1, 1, LocalDate.of(2026, 10, 28)))))
+        assertEquals(DetailBadge.RECENT_EPISODE, start(savedState("tt2")).uiState.value.badge)
+    }
+
+    @Test
+    fun `a show episode exactly 30 days old is recent and 31 days old has no badge`() = runTest {
+        remote.answer("tt1", showWithEpisodes(Episode(1, 1, LocalDate.of(2026, 10, 6))))
+        assertEquals(DetailBadge.RECENT_EPISODE, start().uiState.value.badge)
+
+        remote.answer("tt2", detailsOf(title("tt2", "Thirty-one"), listOf(Episode(1, 1, LocalDate.of(2026, 10, 5)))))
+        assertNull(start(savedState("tt2")).uiState.value.badge)
+    }
+
+    @Test
+    fun `a movie released exactly 30 days ago is a new release and 31 days ago is not`() = runTest {
+        remote.answer("tt5", detailsOf(title("tt5", "Edge", kind = TitleKind.MOVIE, premiered = "2026-10-06")))
+        assertEquals(DetailBadge.NEW_RELEASE, start(savedState("tt5", TitleKind.MOVIE)).uiState.value.badge)
+
+        remote.answer("tt6", detailsOf(title("tt6", "Late", kind = TitleKind.MOVIE, premiered = "2026-10-05")))
+        assertNull(start(savedState("tt6", TitleKind.MOVIE)).uiState.value.badge)
+    }
+
+    // ---- Wi-Fi drives the trailer button ----
+
+    @Test
+    fun `on Wi-Fi the trailer is enabled`() = runTest {
+        remote.answer("tt1", detailsOf(freshSilo))
+        val state = start().uiState.value
+        assertTrue(state.onWifi)
+        assertTrue(state.trailerEnabled)
+    }
+
+    @Test
+    fun `after a mobile data load the trailer is still disabled and Wi-Fi coming back enables it`() = runTest {
+        network.onWifi = false
+        remote.answer("tt1", detailsOf(freshSilo, trailerUrl = "https://www.youtube.com/watch?v=abc"))
+        val viewModel = start()
+
+        viewModel.loadWithMobileData()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.load is DetailsState.Loaded)
+        assertFalse(viewModel.uiState.value.trailerEnabled)
+
+        network.onWifi = true
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.trailerEnabled)
+
+        network.onWifi = false
+        advanceUntilIdle()
+        assertFalse("Wi-Fi lost again", viewModel.uiState.value.trailerEnabled)
+    }
+
+    @Test
+    fun `a saved copy shown offline has the trailer disabled`() = runTest {
+        detailsStore.saved["tt1"] = SavedTitleDetails(detailsOf(freshSilo), Instant.parse("2026-11-02T10:00:00Z"))
+        network.onWifi = false
+        assertFalse(start().uiState.value.trailerEnabled)
+    }
+
+    @Test
+    fun `a failed mobile data load keeps the trailer disabled`() = runTest {
+        detailsStore.saved["tt1"] = SavedTitleDetails(detailsOf(freshSilo), Instant.parse("2026-11-02T10:00:00Z"))
+        network.onWifi = false
+        remote.failWith = IOException("down")
+        val viewModel = start()
+
+        viewModel.loadWithMobileData()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.load is DetailsState.Failed)
+        assertFalse(viewModel.uiState.value.trailerEnabled)
+    }
+
+    // ---- buttons before anything is known ----
+
+    @Test
+    fun `with no cache and nothing loaded the toggles do nothing and save nothing`() = runTest {
+        remote.answer("tt1", detailsOf(freshSilo))
+        remote.gate = CompletableDeferred()
+        val viewModel = start()
+        assertNull(viewModel.uiState.value.title)
+
+        viewModel.toggleShownFavourite()
+        viewModel.toggleShownWatchLater()
+        advanceUntilIdle()
+
+        assertTrue(favourites.observeIds().first().isEmpty())
+        assertTrue(watchLater.observeIds().first().isEmpty())
+        assertNull(viewModel.uiState.value.lastChange)
+    }
+
+    @Test
+    fun `the toggles work once the title is known`() = runTest {
+        remote.answer("tt1", detailsOf(freshSilo))
+        remote.gate = CompletableDeferred()
+        val viewModel = start()
+        remote.gate!!.complete(Unit)
+        advanceUntilIdle()
+
+        viewModel.toggleShownFavourite()
+        viewModel.toggleShownWatchLater()
+        advanceUntilIdle()
+
+        assertEquals(setOf("tt1"), favourites.observeIds().first())
+        assertEquals(setOf("tt1"), watchLater.observeIds().first())
+    }
+
+    @Test
+    fun `a title known from the scan cache can be toggled while the details still load`() = runTest {
+        cache.replaceAll(TitleKind.TV, listOf(cachedSilo))
+        remote.answer("tt1", detailsOf(freshSilo))
+        remote.gate = CompletableDeferred()
+        val viewModel = start()
+
+        viewModel.toggleShownFavourite()
+        advanceUntilIdle()
+
+        assertEquals(setOf("tt1"), favourites.observeIds().first())
     }
 }

@@ -14,13 +14,16 @@ import com.tvguide.app.testutil.title
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
 
 /**
- * Regression guard (owner rule): only Favourites get new-episode alerts, Watch later never does.
- * Expected to pass already; it protects the rule while Watch later is added next to Favourites.
+ * Owner rule: only Favourites get new-episode alerts, Watch later never does.
+ * These tests are red for now because they use the not yet written WatchLaterRepository. Once it exists they
+ * guard the rule: the behaviour test below and the wiring test that the alert path only knows Favourites.
  */
 class WatchLaterNoAlertsTest {
     private val clock = MutableClock(Instant.parse("2026-11-05T10:00:00Z"))
@@ -53,7 +56,7 @@ class WatchLaterNoAlertsTest {
         val alerted = checker.findNewAlerts().map { it.title.id }
 
         assertEquals(listOf("tt1", "tt3"), alerted.sorted())
-        assertEquals("Watch later shows are not even looked up", false, "tt2" in episodes.asked)
+        assertFalse("Watch later shows are not even looked up", "tt2" in episodes.asked)
     }
 
     @Test
@@ -63,5 +66,26 @@ class WatchLaterNoAlertsTest {
 
         assertEquals(emptyList<Any>(), checker.findNewAlerts())
         assertEquals(1, watchLater.observe(TitleKind.TV).first().size)
+    }
+
+    // ---- wiring: the notification path can only reach Favourites ----
+
+    @Test
+    fun `the checker and the job are built without any Watch later dependency`() {
+        val checkerTypes = NewEpisodeChecker::class.java.declaredConstructors.flatMap { it.parameterTypes.toList() }
+        val jobTypes = com.tvguide.app.domain.notify.NewEpisodeJob::class.java.declaredConstructors.flatMap { it.parameterTypes.toList() }
+
+        assertTrue(FavouritesRepository::class.java in checkerTypes)
+        assertFalse(WatchLaterRepository::class.java in checkerTypes)
+        assertFalse(com.tvguide.app.domain.watchlater.WatchLaterStore::class.java in checkerTypes)
+        assertFalse(WatchLaterRepository::class.java in jobTypes)
+    }
+
+    @Test
+    fun `the DI provider of the background job is given the favourites repository only`() {
+        val provider = com.tvguide.app.di.AppModule::class.java.declaredMethods.single { it.name == "newEpisodeJob" }
+
+        assertTrue(FavouritesRepository::class.java in provider.parameterTypes)
+        assertFalse(WatchLaterRepository::class.java in provider.parameterTypes)
     }
 }

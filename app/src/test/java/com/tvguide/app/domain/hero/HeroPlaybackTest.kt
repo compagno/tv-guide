@@ -31,6 +31,12 @@ class HeroPlaybackTest {
     }
 
     @Test
+    fun `next page with zero or one slide stays on the first page without crashing`() {
+        assertEquals(0, HeroPlayback.nextPage(0, 0))
+        assertEquals(0, HeroPlayback.nextPage(0, 1))
+    }
+
+    @Test
     fun `a swipe pauses auto-advance for ten seconds`() {
         assertTrue(HeroPlayback.isPaused(lastSwipeAtMillis = 1_000, nowMillis = 1_000))
         assertTrue(HeroPlayback.isPaused(lastSwipeAtMillis = 1_000, nowMillis = 10_999))

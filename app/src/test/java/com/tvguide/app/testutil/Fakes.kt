@@ -21,6 +21,7 @@ import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.domain.scan.CatalogSource
 import com.tvguide.app.domain.scan.NetworkStatus
+import com.tvguide.app.domain.scan.WifiMonitor
 import com.tvguide.app.domain.scan.ScanLog
 import com.tvguide.app.domain.scan.ScanOutcome
 import com.tvguide.app.domain.scan.ScanRequest
@@ -119,8 +120,17 @@ class InMemoryScanLog : ScanLog {
     }
 }
 
-class FakeNetwork(var onWifi: Boolean = true) : NetworkStatus {
-    override fun isOnWifi(): Boolean = onWifi
+/** Network double that can also be watched live: setting [onWifi] notifies [isOnWifi] collectors. */
+class FakeNetwork(onWifi: Boolean = true) : NetworkStatus, WifiMonitor {
+    private val state = MutableStateFlow(onWifi)
+    var onWifi: Boolean
+        get() = state.value
+        set(value) {
+            state.value = value
+        }
+
+    override fun isOnWifi(): Boolean = state.value
+    override val isOnWifi: Flow<Boolean> = state
 }
 
 class InMemoryFavouritesStore : FavouritesStore {

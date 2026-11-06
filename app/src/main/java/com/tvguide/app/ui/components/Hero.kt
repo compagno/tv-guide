@@ -72,10 +72,11 @@ fun HeroBanner(
     onToggleFavourite: (HeroItem) -> Unit,
     onClick: (HeroItem) -> Unit,
     modifier: Modifier = Modifier,
+    /** True when animations are off: no auto-advance. A parameter so tests can set it. */
+    reducedMotion: Boolean = rememberReducedMotion(),
 ) {
     if (items.isEmpty()) return
     val layout = LocalLayoutSpec.current
-    val reducedMotion = rememberReducedMotion()
     val pagerState = rememberPagerState { items.size }
 
     LaunchedEffect(items.size, reducedMotion) {

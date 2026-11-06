@@ -12,6 +12,7 @@ import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.favourites.FavouritesRepository
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.scan.TitleCache
+import com.tvguide.app.domain.scan.WifiMonitor
 import com.tvguide.app.domain.tracking.TrackingChange
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import kotlinx.coroutines.flow.StateFlow
@@ -37,7 +38,12 @@ data class TitleDetailUiState(
     val watchLaterIds: Set<String> = emptySet(),
     val overviewExpanded: Boolean = false,
     val lastChange: TrackingChange? = null,
+    /** Live: true while the device is on Wi-Fi. Drives the trailer button (it is disabled whenever this is false). */
+    val onWifi: Boolean = true,
 ) {
+    /** The trailer opens YouTube, which needs Wi-Fi: the button is shown but disabled otherwise. */
+    val trailerEnabled: Boolean get() = onWifi
+
     val isFavourite: Boolean get() = ref.id in favouriteIds
     val isWatchLater: Boolean get() = ref.id in watchLaterIds
 }
@@ -67,6 +73,7 @@ class TitleDetailViewModel(
     watchLater: WatchLaterRepository,
     titleCache: TitleCache,
     clock: Clock,
+    wifi: WifiMonitor,
 ) : ViewModel() {
     val uiState: StateFlow<TitleDetailUiState> get() = TODO("Title detail feature")
 
@@ -82,6 +89,12 @@ class TitleDetailViewModel(
     fun toggleFavourite(title: Title): Unit = TODO("Title detail feature")
 
     fun toggleWatchLater(title: Title): Unit = TODO("Title detail feature")
+
+    /** Toggles Favourite for the title on screen. Does nothing while the title is still unknown (buttons are disabled). */
+    fun toggleShownFavourite(): Unit = TODO("Title detail feature")
+
+    /** Toggles Watch later for the title on screen. Does nothing while the title is still unknown. */
+    fun toggleShownWatchLater(): Unit = TODO("Title detail feature")
 
     fun undoLastChange(): Unit = TODO("Title detail feature")
 

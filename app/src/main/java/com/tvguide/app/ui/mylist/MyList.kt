@@ -40,6 +40,10 @@ data class MyListActions(
     val onOpenTitle: (Title) -> Unit = {},
     val onRemove: (Title) -> Unit = {},
     val onBack: () -> Unit = {},
+    /** "Undo" on the snackbar that follows a removal. */
+    val onUndo: () -> Unit = {},
+    /** The snackbar went away without Undo (after 3 seconds). */
+    val onDismissChange: () -> Unit = {},
 )
 
 /**
