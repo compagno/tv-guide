@@ -73,3 +73,10 @@ Service and genre selections are stored independently and persist on device. Swi
 
 ## Search additions (docs/designs/find-any-show/)
 Search itself is unchanged (Home results grid, filter panel, heart). New only: thin 3dp accent progress line while the online search runs; no-results text variants (English-only hint, filters hint); mobile-data prompt box ("Search using mobile data for this one search?" Search / Cancel, never remembered); error box with Retry (10s timeout).
+
+## Title detail additions (proposed, docs/designs/title-detail/, not yet approved)
+- TitleDetailScreen: pushed screen with back arrow (no bottom nav / rail). Hero = blurred poster backdrop + sharp poster (104-150dp on phones, up to 230dp on tablet) + kicker, title (24-40/800), meta line (year, star rating, runtime, service pill), NEW badge. Landscape = two panes (40% identity + actions, 60% scrolling details). Sections: Overview (4 lines + More, 280ms), genre tags (non-interactive), Where to watch card, Last aired / Coming soon tiles (movie: Release tile), Similar row, data attribution. Missing fields are omitted or get a muted placeholder.
+- Detail actions: Favourite (pink fill when on) and Watch later (outline; accent tint and filled bookmark when on), 44dp pill buttons side by side, Undo snackbar.
+- Similar row: TitleCarousel with PosterCards, "Similar shows" / "Similar movies", subtitle "Because of <genres>".
+- My List list toggle: second SegmentedToggle (Favourites | Watch later, count per label) next to / above the TV Shows | Movies toggle. Watch later card button = accent bookmark (instead of pink heart). Empty state per list: icon circle, title, one sentence, primary button.
+- States: loading (known data plus skeleton and 3dp progress line), error (box with Retry), no Wi-Fi and not saved (box with one-time mobile-data action), saved copy with offline note (amber dot).

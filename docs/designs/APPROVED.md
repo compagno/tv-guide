@@ -3,3 +3,4 @@
 - search states (find-any-show: loading, no results, mobile-data prompt, error; section + filters apply) approved by owner 2026-11-05 (docs/designs/find-any-show/)
 - search inline action 'Search online with mobile data' (state 5c) approved by owner 2026-11-05 (docs/designs/find-any-show/)
 - my-list-sort: design step skipped by owner 2026-11-06 (no mockups); build approved
+- title-detail (detail screen, Similar row, Watch later list + My List toggle; episode list and TVmaze footer text removed, landscape fix) approved by owner 2026-11-06 (docs/designs/title-detail/); build approved with designer's suggested answers

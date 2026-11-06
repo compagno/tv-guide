@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TV Guide - Title detail</title><link rel="stylesheet" href="../home/assets/home.css">
+<style>body{padding:32px;max-width:1100px;margin:auto}h1{font-size:28px;margin-bottom:6px}p,li{color:#aab;line-height:1.55;font-size:14px}ul{margin:8px 0 24px 20px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;margin:16px 0}.tile{background:#141822;border:1px solid #2F3647;border-radius:16px;padding:16px;text-decoration:none;color:#F2F4F8}.tile:hover{border-color:#8B7BFF}.tile b{display:block;margin-bottom:4px}.tile span{color:#9AA3B5;font-size:13px}h2{margin-top:28px;font-size:18px}</style></head><body>
+<h1>Title detail, Similar, Watch later - revision 1</h1>
+<p>One combined design: a big title detail screen, a Similar row, a Watch later action and a Favourites / Watch later toggle on My List. Every view has a state bar (Detail states and My List states). Hearts, bookmarks, "More", season chips, similar cards, My List toggles and Undo all work. Lists are kept in the browser (localStorage) so Detail and My List agree.</p>
+<h2>Detail screen (state: TV full)</h2>
+<div class="tiles"><a class="tile" href="small-phone-portrait.html"><b>Small phone - portrait</b><span>360 x 640 dp</span></a><a class="tile" href="small-phone-landscape.html"><b>Small phone - landscape</b><span>640 x 360 dp, two panes</span></a><a class="tile" href="large-phone-portrait.html"><b>Large phone - portrait</b><span>412 x 915 dp</span></a><a class="tile" href="large-phone-landscape.html"><b>Large phone - landscape</b><span>915 x 412 dp</span></a><a class="tile" href="tablet-portrait.html"><b>Tablet - portrait</b><span>800 x 1280 dp, 2-column body</span></a><a class="tile" href="tablet-landscape.html"><b>Tablet - landscape</b><span>1280 x 800 dp</span></a></div>
+<h2>Detail states (large phone portrait)</h2>
+<div class="tiles">
+<a class="tile" href="large-phone-portrait.html?state=full"><b>TV: new episode + coming soon</b><span>Last aired (NEW) and coming soon tiles</span></a>
+<a class="tile" href="large-phone-portrait.html?state=recent"><b>TV: recent episode, nothing upcoming</b><span>RECENT badge, "No upcoming episode with a known date"</span></a>
+<a class="tile" href="large-phone-portrait.html?state=upcoming"><b>TV: upcoming only</b><span>New season announced, no NEW badge</span></a>
+<a class="tile" href="large-phone-portrait.html?state=ended"><b>TV: ended</b><span>"Show has ended"</span></a>
+<a class="tile" href="large-phone-portrait.html?state=movie"><b>Movie: new release</b><span>Service "unknown", release tile</span></a>
+<a class="tile" href="large-phone-portrait.html?state=movie-old"><b>Movie: year only</b><span>No exact date</span></a>
+<a class="tile" href="large-phone-portrait.html?state=sparse"><b>TV: fields missing</b><span>No image, rating, runtime, genres, overview, service, episodes</span></a>
+<a class="tile" href="large-phone-portrait.html?state=movie-sparse"><b>Movie: fields missing</b><span>Only title and year</span></a>
+<a class="tile" href="large-phone-portrait.html?state=offline"><b>Saved copy + offline note</b><span>Cached first, Wi-Fi only</span></a>
+<a class="tile" href="large-phone-portrait.html?state=loading"><b>Loading</b><span>Known data shown at once, skeleton for the rest</span></a>
+<a class="tile" href="large-phone-portrait.html?state=error"><b>Error</b><span>Retry</span></a>
+<a class="tile" href="large-phone-portrait.html?state=nocache"><b>No Wi-Fi, not saved</b><span>One-time mobile data load</span></a></div>
+<h2>My List (large phone portrait)</h2>
+<div class="tiles">
+<a class="tile" href="large-phone-portrait.html?v=mylist&amp;state=fav-tv"><b>Favourites - TV</b><span>Both toggles shown</span></a>
+<a class="tile" href="large-phone-portrait.html?v=mylist&amp;state=later-tv"><b>Watch later - TV</b><span>Bookmark button</span></a>
+<a class="tile" href="large-phone-portrait.html?v=mylist&amp;state=later-movies"><b>Watch later - Movies</b><span>Same layout</span></a>
+<a class="tile" href="large-phone-portrait.html?v=mylist&amp;state=empty-fav"><b>Empty Favourites</b><span>Icon, text, button</span></a>
+<a class="tile" href="large-phone-portrait.html?v=mylist&amp;state=empty-later"><b>Empty Watch later</b><span>Icon, text, button</span></a>
+<a class="tile" href="large-phone-portrait.html?v=mylist&amp;state=empty-section"><b>Empty section, other has items</b><span>Switch hint</span></a>
+<a class="tile" href="tablet-landscape.html?v=mylist&amp;state=fav-tv"><b>My List - tablet landscape</b><span>Nav rail, 2-3 columns</span></a></div>
+<h2>Layout</h2><ul>
+<li><b>Entry points:</b> any poster card (carousel, See all, search result), My List card and Similar card opens the detail screen. Pushed screen with back arrow; bottom nav / rail is hidden on it. Back returns to the exact scroll position of the previous screen (state saved).</li>
+<li><b>Compact portrait:</b> blurred poster backdrop with scrim, sharp poster left, kicker (TV show / Movie, Ongoing / Ended), title, meta line (year, rating, runtime, service), NEW badge; full-width Favourite and Watch later buttons; then Overview (4 lines + "More"), genre tags, Where to watch, Last aired / Coming soon tiles (movie: Release tile), Similar row. The top bar is transparent and turns solid with the title after about 230dp of scroll.</li>
+<li><b>Tablet portrait:</b> bigger hero (poster up to 230dp), body in two columns (Overview | Where to watch + episode tiles) and Similar full width.</li>
+<li><b>Landscape (phones and tablet):</b> two panes. Left (40%): backdrop, poster, title, meta, buttons. Right: details scroll on their own; panes keep their own scroll positions.</li>
+<li><b>Missing data:</b> only the title is guaranteed. Missing fields are omitted (no "N/A" gaps), except where a placeholder helps: gradient poster with title, "No description available yet.", "Streaming service unknown", "No episode information yet". The Similar row is hidden when it has nothing to base it on.</li>
+<li><b>Movies:</b> service is always "unknown" (Cinemeta has none). A release within 30 days gets NEW RELEASE; a year-only date never does.</li>
+<li><b>Data and freshness:</b> saved copy shows at once, refresh runs on Wi-Fi. Mobile data: saved copy plus the offline note. Not saved and no Wi-Fi: message with "Load with mobile data (this once)", never remembered (same rule as search). Failure: error box with Retry; a saved copy stays on screen.</li>
+<li><b>Similar:</b> "Similar shows" (TV) / "Similar movies" (movie), up to 10 poster cards with heart, same section only. Tap opens that title (pushed on the back stack).</li>
+<li><b>My List:</b> two toggles built from the existing TV Shows / Movies component: a list toggle (Favourites | Watch later, with the count for the selected section) and the section toggle. Side by side from about 480dp, stacked on small phones. Watch later cards use an accent bookmark button instead of the heart; a small "Also a Favourite" / "Also in Watch later" hint shows when a title is in both. Same sort as Favourites.</li></ul>
+<h2>Animations</h2><ul>
+<li><b>Open detail:</b> poster scales up from 92%, backdrop zooms out slowly (8s), content fades in 450ms. In Compose, a shared-element poster transition from the tapped card (280ms) is preferred.</li>
+<li><b>Buttons:</b> heart pop 300ms; bookmark fills with a 220ms colour change; press scale 120ms. Snackbar with Undo, 3s.</li>
+<li><b>Overview "More":</b> height expands 280ms. Toggle thumb slides 220ms (existing). Skeleton shimmer and progress line as on Home. Reduced motion turns all of it off.</li></ul>
+</body></html>
