@@ -68,5 +68,9 @@ Tapping a cast member on the title detail screen opens a new page listing everyt
 ### 11. Hide the Liked and Suggested rows when nothing is liked
 With no liked titles, both the Liked row and the Suggested row would be empty (Suggested is built from likes), so do not show either row.
 - Home shows only the rows that have content, such as Top, until the first title is liked.
-- Ask the designer whether they agree with this approach before building (owner request, 2026-11-06). Open points: whether a short hint such as "Like a title to get suggestions" is better than no row, and how the rows appear (animation) once the first like is made.
-- Not approved for building.
+- The designer agrees (2026-11-06). Owner decisions on the designer's points:
+  - Permanent hint row: **no**.
+  - One-time dismissible hint "Like a title to get suggestions" (under the hero or above Top; never returns once dismissed or after a like): **yes**.
+  - After the first like, Liked slides and fades in (about 300 ms), Suggested about 80 ms later, rows below shift down smoothly, no animation at app start: **yes**.
+  - Also hide Suggested when it has no results even though there are likes: **no** (not adopted).
+- Use the designer? Yes, for the mockup of the hint and the animation. Not approved for building.
