@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -30,7 +30,7 @@ import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 
 /**
- * The app frame: bottom bar (phones) or rail (tablets / landscape) with "Home" and "My List", hidden while
+ * The app frame: bottom bar (phones) or rail (tablets / landscape) with "Home" and "Liked", hidden while
  * [NavigationStack.showsNavigation] is false (detail screen), plus the system Back button.
  * [content] draws the current destination. Selecting a tab or pressing Back reports the new stack through
  * [onStackChange]. Which bar style is used comes from the window size class in `LocalLayoutSpec`.
@@ -70,7 +70,7 @@ fun AppShell(
             if (showNavigation && !layout.useNavRail) {
                 NavigationBar(Modifier.heightIn(min = 64.dp), containerColor = AppColors.Surface) {
                     NavItem(!onMyList, "Home", Icons.Filled.Home, goHome)
-                    NavItem(onMyList, "My List", Icons.Filled.Favorite, goMyList)
+                    NavItem(onMyList, "Liked", Icons.Filled.ThumbUp, goMyList)
                 }
             }
         },
@@ -79,7 +79,7 @@ fun AppShell(
             if (showNavigation && layout.useNavRail) {
                 NavigationRail(containerColor = AppColors.Surface) {
                     RailItem(!onMyList, "Home", Icons.Filled.Home, goHome)
-                    RailItem(onMyList, "My List", Icons.Filled.Favorite, goMyList)
+                    RailItem(onMyList, "Liked", Icons.Filled.ThumbUp, goMyList)
                 }
             }
             // Each screen keeps its own remembered state (scroll positions) while another screen is on top,

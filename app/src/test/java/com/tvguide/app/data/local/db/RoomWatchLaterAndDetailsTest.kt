@@ -7,7 +7,8 @@ import app.cash.turbine.test
 import com.tvguide.app.domain.detail.CastMember
 import com.tvguide.app.domain.detail.SavedTitleDetails
 import com.tvguide.app.domain.detail.TitleDetails
-import com.tvguide.app.domain.favourites.FavouriteEntry
+import com.tvguide.app.domain.taste.Taste
+import com.tvguide.app.domain.taste.TasteEntry
 import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.TitleKind
@@ -88,16 +89,16 @@ class RoomWatchLaterAndDetailsTest {
     }
 
     @Test
-    fun `watch later and favourites are separate tables`() = runBlocking {
+    fun `watch later and liked are separate tables`() = runBlocking {
         val later = RoomWatchLaterStore(db.watchLaterDao())
-        val favourites = RoomFavouritesStore(db.favouriteDao())
+        val liked = RoomTasteStore(db.tasteDao())
         later.upsert(WatchLaterEntry(full, Instant.EPOCH))
-        favourites.upsert(FavouriteEntry(full, Instant.EPOCH))
+        liked.upsert(TasteEntry(full, Taste.LIKED, Instant.EPOCH))
 
         later.delete("tt1")
 
         assertTrue(later.observeAll().first().isEmpty())
-        assertEquals(1, favourites.observeAll().first().size)
+        assertEquals(1, liked.observeAll().first().size)
     }
 
     // ---- saved detail copies ----

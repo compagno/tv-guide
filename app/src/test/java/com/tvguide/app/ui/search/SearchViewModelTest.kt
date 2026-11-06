@@ -8,7 +8,10 @@ import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.search.SearchRequest
 import com.tvguide.app.domain.search.SearchState
 import com.tvguide.app.domain.search.TitleSearcher
+import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.testutil.FakeUserPreferencesStore
+import com.tvguide.app.testutil.InMemoryTasteStore
+import com.tvguide.app.testutil.MutableClock
 import com.tvguide.app.testutil.InMemoryTitleCache
 import com.tvguide.app.testutil.MainDispatcherRule
 import com.tvguide.app.testutil.title
@@ -60,7 +63,7 @@ class SearchViewModelTest {
             cache.replaceAll(TitleKind.TV, listOf(savedTv))
             cache.replaceAll(TitleKind.MOVIE, listOf(savedMovie))
         }
-        val viewModel = SearchViewModel(preferences, cache, searcher, savedState)
+        val viewModel = SearchViewModel(preferences, cache, TasteRepository(InMemoryTasteStore(), MutableClock(java.time.Instant.EPOCH)), searcher, savedState)
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel

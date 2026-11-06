@@ -4,6 +4,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -21,7 +24,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The grid of "See all: Top" with lazy loading. Contract for the implementation:
- * - `SeeAllTopContent(state, favouriteIds, actions)` draws the poster grid and, below it, ONE footer:
+ * - `SeeAllTopContent(state, likedIds, actions)` draws the poster grid and, below it, ONE footer:
  *   a row of skeleton cards (test tag "loading_more_skeletons") while `isLoading`,
  *   the text "Couldn't load more titles" with a "Retry" button when `failed`,
  *   the text "Connect to Wi-Fi to load more" when `offWifi`.
@@ -38,9 +41,9 @@ abstract class SeeAllTopContentTestBase {
     private fun show(
         state: SeeAllTopUiState,
         actions: SeeAllTopActions = SeeAllTopActions(),
-        favouriteIds: Set<String> = emptySet(),
+        likedIds: Set<String> = emptySet(),
     ) {
-        compose.setContent { TvGuideTheme { SeeAllTopContent(state, favouriteIds, actions) } }
+        compose.setContent { TvGuideTheme { SeeAllTopContent(state, likedIds, actions) } }
     }
 
     private fun tagCount(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size
@@ -133,6 +136,26 @@ abstract class SeeAllTopContentTestBase {
         show(SeeAllTopUiState(titles = many, hasMore = true), SeeAllTopActions(onNearBottom = { asked++ }))
         compose.waitForIdle()
         assertEquals(0, asked)
+    }
+
+    @Test
+    fun `a disliked title is marked Disliked and a normal one is not`() {
+        show(SeeAllTopUiState(titles = few, hasMore = false, dislikedIds = setOf("tt2")))
+        assertEquals(1, compose.onAllNodesWithText("Disliked", substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `the like and dislike buttons of a card call their actions`() {
+        val liked = mutableListOf<String>()
+        val disliked = mutableListOf<String>()
+        show(
+            SeeAllTopUiState(titles = few.take(1), hasMore = false),
+            SeeAllTopActions(onToggleLike = { liked += it.id }, onToggleDislike = { disliked += it.id }),
+        )
+        compose.onAllNodesWithContentDescription("Like", substring = true).onFirst().performClick()
+        compose.onAllNodesWithContentDescription("Dislike", substring = true).onFirst().performClick()
+        assertEquals(listOf("tt1"), liked)
+        assertEquals(listOf("tt1"), disliked)
     }
 
     @Test

@@ -9,8 +9,10 @@ import com.tvguide.app.domain.favourites.FavouriteItem
 import com.tvguide.app.domain.favourites.MyListSorter
 import com.tvguide.app.domain.ranking.TitleRelevance
 import com.tvguide.app.domain.episodes.EpisodeInfoProvider
-import com.tvguide.app.domain.favourites.FavouriteChange
-import com.tvguide.app.domain.favourites.FavouritesRepository
+import com.tvguide.app.domain.taste.DislikeRules
+import com.tvguide.app.domain.taste.Taste
+import com.tvguide.app.domain.taste.TasteChange
+import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.hero.HeroSelector
 import com.tvguide.app.domain.hero.NewEpisode
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
@@ -61,7 +63,7 @@ import javax.inject.Inject
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val preferences: UserPreferencesStore,
-    private val favourites: FavouritesRepository,
+    private val taste: TasteRepository,
     private val watchLater: WatchLaterRepository,
     private val scanner: TitleScanner,
     private val episodeInfo: EpisodeInfoProvider,
@@ -81,34 +83,41 @@ class HomeViewModel @Inject constructor(
     private data class Base(
         val prefs: UserPreferences,
         val scan: ScanState,
-        val favourites: List<Title>,
+        val liked: List<Title>,
         val watchLater: List<Title>,
+        val disliked: List<Title>,
     )
 
     /** The second group: small bits of screen state. */
-    private data class Extras(val filtersExpanded: Boolean, val lastChange: FavouriteChange?, val upToDate: Boolean)
+    private data class Extras(val filtersExpanded: Boolean, val lastChange: TasteChange?, val upToDate: Boolean)
 
     private data class Inputs(val base: Base, val extras: Extras) {
         val prefs get() = base.prefs
         val scan get() = base.scan
-        val favourites get() = base.favourites
+        val liked get() = base.liked
         val watchLater get() = base.watchLater
+        val disliked get() = base.disliked
         val filtersExpanded get() = extras.filtersExpanded
         val lastChange get() = extras.lastChange
         val upToDate get() = extras.upToDate
     }
 
     private val scanState = MutableStateFlow(ScanState())
-    private val lastFavouriteChange = MutableStateFlow<FavouriteChange?>(null)
+    private val lastTasteChange = MutableStateFlow<TasteChange?>(null)
     private val upToDate = MutableStateFlow(false)
     private val preferencesLock = Mutex()
 
     private val expandedFlow = savedState.getStateFlow(KEY_FILTERS_EXPANDED, false)
 
-    private val favouritesOfSection = preferences.preferences
+    private val likedOfSection = preferences.preferences
         .map { it.kind }
         .distinctUntilChanged()
-        .flatMapLatest { favourites.observe(it) }
+        .flatMapLatest { taste.observe(it, Taste.LIKED) }
+
+    private val dislikedOfSection = preferences.preferences
+        .map { it.kind }
+        .distinctUntilChanged()
+        .flatMapLatest { taste.observe(it, Taste.DISLIKED) }
 
     private val watchLaterOfSection = preferences.preferences
         .map { it.kind }
@@ -117,8 +126,8 @@ class HomeViewModel @Inject constructor(
 
     /** Everything the screen draws. */
     val uiState: StateFlow<HomeUiState> = combine(
-        combine(preferences.preferences, scanState, favouritesOfSection, watchLaterOfSection, ::Base),
-        combine(expandedFlow, lastFavouriteChange, upToDate, ::Extras),
+        combine(preferences.preferences, scanState, likedOfSection, watchLaterOfSection, dislikedOfSection, ::Base),
+        combine(expandedFlow, lastTasteChange, upToDate, ::Extras),
         ::Inputs,
     )
         .mapLatest { build(it) }
@@ -137,7 +146,8 @@ class HomeViewModel @Inject constructor(
     private fun startScanningWhenSectionOrFiltersChange() {
         viewModelScope.launch {
             preferences.preferences
-                .map { it.kind to it.filters.forKind(it.kind) }
+                // "Show disliked" only changes what is displayed, never what is fetched, so it is left out of the scan.
+                .map { it.kind to it.filters.forScan(it.kind) }
                 .distinctUntilChanged()
                 .collectLatest { (kind, filters) -> scan(kind, filters) }
         }
@@ -172,9 +182,10 @@ class HomeViewModel @Inject constructor(
         // applied in the TV source too, but the saved cache may hold older data, so we check again here.
         val today = LocalDate.now(clock)
         val relevant = if (kind == TitleKind.TV) catalog.filter { TitleRelevance.isRelevant(it, today) } else catalog
-        val top = relevant.filter { filters.matches(it) } // Cinemeta's popularity order is kept
+        val dislikedIds = inputs.disliked.map { it.id }.toSet()
+        val top = DislikeRules.hideDisliked(relevant.filter { filters.matches(it) }, dislikedIds, filters) // Cinemeta's popularity order is kept
         val favouriteItems = MyListSorter.sort(
-            episodeInfoFor(inputs.favourites).map { (title, info) -> FavouriteItem(title, info) },
+            episodeInfoFor(inputs.liked).map { (title, info) -> FavouriteItem(title, info) },
             today,
         )
         val watchLaterItems = episodeInfoFor(inputs.watchLater)
@@ -188,12 +199,13 @@ class HomeViewModel @Inject constructor(
             filtersExpanded = inputs.filtersExpanded,
             isScanning = inputs.scan.isScanning,
             savedDataReason = inputs.scan.reason,
-            hero = HeroSelector.selectSlides(top, inputs.favourites, inputs.watchLater, newEpisodes, filters, today),
-            favourites = favouriteItems,
-            suggested = SuggestionEngine.suggest(relevant, inputs.favourites, filters),
+            hero = HeroSelector.selectSlides(top, inputs.liked, inputs.watchLater, newEpisodes, filters, today, inputs.disliked),
+            liked = favouriteItems,
+            dislikedIds = dislikedIds,
+            suggested = SuggestionEngine.suggest(relevant, inputs.liked, filters, inputs.disliked, inputs.watchLater.map { it.id }.toSet()),
             top = top,
             showUpToDate = inputs.upToDate,
-            lastFavouriteChange = inputs.lastChange,
+            lastTasteChange = inputs.lastChange,
         )
     }
 
@@ -203,7 +215,7 @@ class HomeViewModel @Inject constructor(
         return info.latestAiredDate?.let { NewEpisode(episode, it) }
     }
 
-    /** Looks up episode info for each title; a failed lookup only affects that favourite. */
+    /** Looks up episode info for each title; a failed lookup only affects that title. */
     private suspend fun episodeInfoFor(titles: List<Title>): List<Pair<Title, EpisodeInfo>> = coroutineScope {
         titles.map { title -> async { title to episodeInfo.infoFor(title) } }.awaitAll()
     }
@@ -235,14 +247,23 @@ class HomeViewModel @Inject constructor(
         savedState[KEY_FILTERS_EXPANDED] = !expandedFlow.value
     }
 
-    fun toggleFavourite(title: Title) {
-        viewModelScope.launch { lastFavouriteChange.value = favourites.toggle(title) }
+    /** Switches the "Show disliked" filter; it is saved with the other filters. */
+    fun toggleShowDisliked() = changeFilters { it.toggleShowDisliked() }
+
+    /** Likes the title, or removes the like. A dislike is cleared. */
+    fun toggleLike(title: Title) {
+        viewModelScope.launch { lastTasteChange.value = taste.toggleLike(title) }
     }
 
-    fun undoLastFavouriteChange() {
-        val change = lastFavouriteChange.value ?: return
-        lastFavouriteChange.value = null
-        viewModelScope.launch { favourites.undo(change) }
+    /** Dislikes the title, or removes the dislike. A like is cleared. */
+    fun toggleDislike(title: Title) {
+        viewModelScope.launch { lastTasteChange.value = taste.toggleDislike(title) }
+    }
+
+    fun undoLastTasteChange() {
+        val change = lastTasteChange.value ?: return
+        lastTasteChange.value = null
+        viewModelScope.launch { taste.undo(change) }
     }
 
     /** Called by the screen after it showed the "Up to date" message. */
@@ -250,8 +271,8 @@ class HomeViewModel @Inject constructor(
         upToDate.value = false
     }
 
-    fun dismissFavouriteMessage() {
-        lastFavouriteChange.value = null
+    fun dismissTasteMessage() {
+        lastTasteChange.value = null
     }
 
     private companion object {

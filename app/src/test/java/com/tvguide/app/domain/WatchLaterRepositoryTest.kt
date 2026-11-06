@@ -1,11 +1,12 @@
 package com.tvguide.app.domain
 
 import app.cash.turbine.test
-import com.tvguide.app.domain.favourites.FavouritesRepository
+import com.tvguide.app.domain.taste.Taste
+import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
-import com.tvguide.app.testutil.InMemoryFavouritesStore
+import com.tvguide.app.testutil.InMemoryTasteStore
 import com.tvguide.app.testutil.InMemoryWatchLaterStore
 import com.tvguide.app.testutil.MutableClock
 import com.tvguide.app.testutil.title
@@ -18,11 +19,11 @@ import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 
-/** Watch later follows the same rules as Favourites, but is a completely separate list. */
+/** Watch later follows the same rules as Liked, but is a completely separate list. */
 class WatchLaterRepositoryTest {
     private val clock = MutableClock(Instant.parse("2026-11-05T10:00:00Z"))
     private val watchLater = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
-    private val favourites = FavouritesRepository(InMemoryFavouritesStore(), clock)
+    private val taste = TasteRepository(InMemoryTasteStore(), clock)
 
     private val a = title("tt1", "A")
     private val b = title("tt2", "B")
@@ -114,28 +115,28 @@ class WatchLaterRepositoryTest {
         assertEquals(listOf("A"), names())
     }
 
-    // ---- independence from Favourites ----
+    // ---- independence from Liked ----
 
     @Test
-    fun `adding to watch later does not add to favourites`() = runTest {
+    fun `adding to watch later does not add to liked`() = runTest {
         watchLater.toggle(a)
-        assertTrue(favourites.observe(TitleKind.TV).first().isEmpty())
-        assertTrue(favourites.observeIds().first().isEmpty())
+        assertTrue(taste.observe(TitleKind.TV, Taste.LIKED).first().isEmpty())
+        assertTrue(taste.observeIds(Taste.LIKED).first().isEmpty())
     }
 
     @Test
     fun `a title can be on both lists and leaving one keeps the other`() = runTest {
         watchLater.toggle(a)
-        favourites.toggle(a)
+        taste.toggleLike(a)
         assertEquals(listOf("A"), names())
-        assertEquals(setOf("tt1"), favourites.observeIds().first())
+        assertEquals(setOf("tt1"), taste.observeIds(Taste.LIKED).first())
 
-        favourites.toggle(a) // un-favourite
+        taste.toggleLike(a) // unlike
         assertEquals("watch later keeps it", listOf("A"), names())
 
-        favourites.toggle(a)
+        taste.toggleLike(a)
         watchLater.toggle(a) // leave watch later
-        assertEquals("favourites keeps it", setOf("tt1"), favourites.observeIds().first())
+        assertEquals("liked keeps it", setOf("tt1"), taste.observeIds(Taste.LIKED).first())
         assertTrue(watchLater.observeIds().first().isEmpty())
     }
 }

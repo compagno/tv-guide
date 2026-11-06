@@ -12,7 +12,8 @@ import com.tvguide.app.data.local.db.AppDatabase
 import com.tvguide.app.data.local.db.MIGRATION_1_2
 import com.tvguide.app.data.local.db.MIGRATION_2_3
 import com.tvguide.app.data.local.db.MIGRATION_3_4
-import com.tvguide.app.data.local.db.RoomFavouritesStore
+import com.tvguide.app.data.local.db.RoomTasteStore
+import com.tvguide.app.data.local.db.MIGRATION_4_5
 import com.tvguide.app.data.local.db.RoomScanLog
 import com.tvguide.app.data.local.db.RoomServiceCache
 import com.tvguide.app.data.local.db.RoomTitleCache
@@ -40,7 +41,7 @@ import com.tvguide.app.data.remote.wikidata.WikidataService
 import com.tvguide.app.data.system.AndroidNetworkStatus
 import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.domain.episodes.EpisodeSource
-import com.tvguide.app.domain.favourites.FavouritesRepository
+import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.notify.NewEpisodeChecker
 import com.tvguide.app.domain.notify.NewEpisodeJob
 import com.tvguide.app.domain.notify.NotifiedEpisodes
@@ -101,12 +102,12 @@ object AppModule {
     @Provides @Singleton
     fun database(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "tv_guide.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
 
     @Provides @Singleton
-    fun favourites(db: AppDatabase, clock: Clock): FavouritesRepository =
-        FavouritesRepository(RoomFavouritesStore(db.favouriteDao()), clock)
+    fun taste(db: AppDatabase, clock: Clock): TasteRepository =
+        TasteRepository(RoomTasteStore(db.tasteDao()), clock)
 
     @Provides @Singleton
     fun watchLater(db: AppDatabase, clock: Clock): WatchLaterRepository =
@@ -222,10 +223,10 @@ object AppModule {
 
     @Provides
     fun newEpisodeJob(
-        favourites: FavouritesRepository,
+        taste: TasteRepository,
         episodes: EpisodeSource,
         notified: NotifiedEpisodes,
         network: NetworkStatus,
         clock: Clock,
-    ) = NewEpisodeJob(NewEpisodeChecker(favourites, episodes, notified, clock), network)
+    ) = NewEpisodeJob(NewEpisodeChecker(taste, episodes, notified, clock), network)
 }

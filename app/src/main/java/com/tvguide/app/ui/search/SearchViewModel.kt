@@ -10,12 +10,16 @@ import com.tvguide.app.domain.scan.TitleCache
 import com.tvguide.app.domain.search.SearchRequest
 import com.tvguide.app.domain.search.SearchState
 import com.tvguide.app.domain.search.TitleSearcher
+import com.tvguide.app.domain.taste.Taste
+import com.tvguide.app.domain.taste.TasteRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -33,6 +37,9 @@ data class SearchUiState(
     val state: SearchState = SearchState.Idle,
     /** True after the user answered "Cancel" to the mobile-data question (design state "skipped"). */
     val mobileDeclined: Boolean = false,
+    /** Ids of liked and disliked titles, so result cards can be marked. Search never hides disliked titles. */
+    val likedIds: Set<String> = emptySet(),
+    val dislikedIds: Set<String> = emptySet(),
 )
 
 /**
@@ -45,6 +52,7 @@ data class SearchUiState(
 class SearchViewModel @Inject constructor(
     private val preferences: UserPreferencesStore,
     private val cache: TitleCache,
+    taste: TasteRepository,
     private val searcher: TitleSearcher,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -57,13 +65,17 @@ class SearchViewModel @Inject constructor(
     private val commands = MutableSharedFlow<Command>(extraBufferCapacity = COMMAND_BUFFER)
     private val _uiState = MutableStateFlow(SearchUiState(query = queryFlow.value))
 
-    /** Everything the search UI draws. */
-    val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
+    /** Everything the search UI draws: the search state plus the like / dislike marks (which can change at any time). */
+    val uiState: StateFlow<SearchUiState> = combine(
+        _uiState, taste.observeIds(Taste.LIKED), taste.observeIds(Taste.DISLIKED),
+    ) { state, liked, disliked -> state.copy(likedIds = liked, dislikedIds = disliked) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SearchUiState(query = queryFlow.value))
 
     init {
         val inputs = combine(
             queryFlow,
-            preferences.preferences.map { it.kind to it.filters.forKind(it.kind) }.distinctUntilChanged(),
+            // "Show disliked" is dropped (forScan): searching ignores dislikes, so toggling it must not restart the search.
+            preferences.preferences.map { it.kind to it.filters.forScan(it.kind) }.distinctUntilChanged(),
         ) { query, (kind, filters) -> Input(query, kind, filters) }
         viewModelScope.launch { inputs.collectLatest { handle(it) } }
     }

@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Background check (always on): once a day, on unmetered networks (Wi-Fi), looks for new episodes of
- * favourites and posts one notification per new episode. Users can switch notifications off in Android settings.
+ * liked shows and posts one notification per new episode. Users can switch notifications off in Android settings.
  */
 @HiltWorker
 class NewEpisodeWorker @AssistedInject constructor(
@@ -60,7 +60,7 @@ object NewEpisodeNotifier {
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(CHANNEL_ID, "New episodes", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Tells you when a favourite show has a new episode"
+            description = "Tells you when a liked show has a new episode"
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }

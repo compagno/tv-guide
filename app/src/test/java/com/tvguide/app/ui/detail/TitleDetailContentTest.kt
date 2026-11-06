@@ -76,13 +76,14 @@ abstract class TitleDetailContentTestBase {
         tiles: EpisodeTiles? = null,
         badge: DetailBadge? = null,
         similar: List<Title> = emptyList(),
-        favouriteIds: Set<String> = emptySet(),
+        likedIds: Set<String> = emptySet(),
+        dislikedIds: Set<String> = emptySet(),
         watchLaterIds: Set<String> = emptySet(),
         overviewExpanded: Boolean = false,
         onWifi: Boolean = true,
     ) = TitleDetailUiState(
         ref = TitleRef(title?.id ?: "tt1", kind), title = title, load = load, details = details, episodeTiles = tiles,
-        badge = badge, similar = similar, favouriteIds = favouriteIds, watchLaterIds = watchLaterIds,
+        badge = badge, similar = similar, likedIds = likedIds, dislikedIds = dislikedIds, watchLaterIds = watchLaterIds,
         overviewExpanded = overviewExpanded, onWifi = onWifi,
     )
 
@@ -97,7 +98,7 @@ abstract class TitleDetailContentTestBase {
 
     private fun assertTextExists(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().assertExists()
 
-    /** Whole-text match: "Favourite" must not be satisfied by "Add to Favourites" and so on. */
+    /** Whole-text match: "Like" must not be satisfied by "Liked" and so on. */
     private fun assertLabelExists(text: String) = compose.onAllNodesWithText(text, substring = false).onFirst().assertExists()
 
     private fun assertLabelMissing(text: String) = compose.onAllNodesWithText(text, substring = false).assertCountEquals(0)
@@ -231,9 +232,9 @@ abstract class TitleDetailContentTestBase {
     fun `buttons offer to add when the title is on no list and ask to toggle`() {
         val favourites = mutableListOf<Title>()
         val later = mutableListOf<Title>()
-        show(stateOf(), TitleDetailActions(onToggleFavourite = { favourites += it }, onToggleWatchLater = { later += it }))
+        show(stateOf(), TitleDetailActions(onToggleLike = { favourites += it }, onToggleWatchLater = { later += it }))
 
-        compose.onNodeWithText("Add to Favourites").performClick()
+        compose.onNodeWithText("Like").performClick()
         compose.onNodeWithText("Watch later").performClick()
 
         assertEquals(listOf(silo), favourites)
@@ -242,20 +243,59 @@ abstract class TitleDetailContentTestBase {
 
     @Test
     fun `buttons show the saved state and are independent`() {
-        show(stateOf(favouriteIds = setOf("tt1"), watchLaterIds = setOf("tt1")))
-        assertLabelExists("Favourite")
+        show(stateOf(likedIds = setOf("tt1"), watchLaterIds = setOf("tt1")))
+        assertLabelExists("Liked")
         assertLabelExists("Saved for later")
-        assertLabelMissing("Add to Favourites")
+        assertLabelMissing("Like")
         assertLabelMissing("Watch later")
     }
 
     @Test
-    fun `only the favourite is saved`() {
-        show(stateOf(favouriteIds = setOf("tt1")))
-        assertLabelExists("Favourite")
+    fun `only the like is saved`() {
+        show(stateOf(likedIds = setOf("tt1")))
+        assertLabelExists("Liked")
         assertLabelExists("Watch later")
         assertLabelMissing("Saved for later")
-        assertLabelMissing("Add to Favourites")
+        assertLabelMissing("Like")
+    }
+
+    @Test
+    fun `the Dislike button asks to toggle the dislike and not the like`() {
+        val liked = mutableListOf<Title>()
+        val disliked = mutableListOf<Title>()
+        show(stateOf(), TitleDetailActions(onToggleLike = { liked += it }, onToggleDislike = { disliked += it }))
+
+        compose.onNodeWithText("Dislike").performClick()
+
+        assertEquals(listOf(silo), disliked)
+        assertEquals(emptyList<Title>(), liked)
+    }
+
+    @Test
+    fun `a disliked title says Disliked and offers Move to Liked`() {
+        val liked = mutableListOf<Title>()
+        val disliked = mutableListOf<Title>()
+        show(stateOf(dislikedIds = setOf("tt1")), TitleDetailActions(onToggleLike = { liked += it }, onToggleDislike = { disliked += it }))
+
+        assertLabelExists("Disliked")
+        assertLabelExists("Move to Liked")
+        assertLabelMissing("Like")
+
+        compose.onNodeWithText("Move to Liked").performClick()
+        compose.onNodeWithText("Disliked").performClick() // tapping the active Disliked button removes the dislike
+
+        assertEquals(listOf(silo), liked)
+        assertEquals(listOf(silo), disliked)
+    }
+
+    @Test
+    fun `the thumbs on a Similar card are marked when that title is disliked`() {
+        val other = Title(id = "tt2", kind = TitleKind.TV, name = "Severance", service = null, genres = listOf("Drama"), imageUrl = null,
+            year = null, rating = null, popularity = null, premiered = "2020-01-01", isEnded = false)
+        show(stateOf(similar = listOf(other), dislikedIds = setOf("tt2")))
+        scrollBodyTo("Severance")
+        compose.onNodeWithContentDescription("Remove dislike from Severance").assertExists()
+        compose.onNodeWithContentDescription("Move Severance to Liked").assertExists()
     }
 
     @Test
@@ -355,9 +395,9 @@ abstract class TitleDetailContentTestBase {
     fun `a heart on a similar card toggles that title`() {
         val other = title("tt2", "Severance", genres = listOf("Drama"))
         val toggled = mutableListOf<Title>()
-        show(stateOf(similar = listOf(other)), TitleDetailActions(onToggleFavourite = { toggled += it }))
+        show(stateOf(similar = listOf(other)), TitleDetailActions(onToggleLike = { toggled += it }))
         scrollBodyTo("Severance")
-        compose.onAllNodesWithContentDescription("Add Severance to favourites").onFirst().performClick()
+        compose.onAllNodesWithContentDescription("Like Severance").onFirst().performClick()
         assertEquals(listOf(other), toggled)
     }
 
@@ -482,16 +522,16 @@ abstract class TitleDetailContentTestBase {
     // ---- buttons before the title is known ----
 
     @Test
-    fun `with no title known the favourite and watch later buttons are visible but disabled`() {
+    fun `with no title known the like and watch later buttons are visible but disabled`() {
         show(stateOf(details = null, load = DetailsState.Loading(null), title = null))
-        compose.onNodeWithText("Add to Favourites").assertExists().assertIsNotEnabled()
+        compose.onNodeWithText("Like").assertExists().assertIsNotEnabled()
         compose.onNodeWithText("Watch later").assertExists().assertIsNotEnabled()
     }
 
     @Test
     fun `once the title is known the buttons are enabled while the details still load`() {
         show(stateOf(details = null, load = DetailsState.Loading(null), title = silo))
-        compose.onNodeWithText("Add to Favourites").assertIsEnabled()
+        compose.onNodeWithText("Like").assertIsEnabled()
         compose.onNodeWithText("Watch later").assertIsEnabled()
     }
 

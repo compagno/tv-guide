@@ -3,6 +3,7 @@ package com.tvguide.app.ui.search
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -39,12 +40,16 @@ abstract class SearchContentTestBase {
         query: String = "dark",
         kind: TitleKind = TitleKind.TV,
         mobileDeclined: Boolean = false,
-        favouriteIds: Set<String> = emptySet(),
+        likedIds: Set<String> = emptySet(),
+        dislikedIds: Set<String> = emptySet(),
         actions: SearchActions = SearchActions(),
     ) {
         compose.setContent {
             TvGuideTheme {
-                SearchContent(SearchUiState(query = query, kind = kind, state = state, mobileDeclined = mobileDeclined), favouriteIds, actions)
+                SearchContent(
+                    SearchUiState(query = query, kind = kind, state = state, mobileDeclined = mobileDeclined, likedIds = likedIds, dislikedIds = dislikedIds),
+                    actions,
+                )
             }
         }
     }
@@ -160,19 +165,44 @@ abstract class SearchContentTestBase {
     }
 
     @Test
+    fun `a disliked result is shown and marked as disliked`() {
+        show(SearchState.Results(listOf(darkWinds, darkAngel)), dislikedIds = setOf("tt2"))
+
+        assertTitleShown("Dark Angel")
+        compose.onNodeWithContentDescription("Remove dislike from Dark Angel").assertExists()
+        compose.onAllNodesWithText("Disliked").assertCountEquals(1)
+    }
+
+    @Test
+    fun `the dislike and move to liked actions on a result reach the caller`() {
+        val disliked = mutableListOf<Title>()
+        val liked = mutableListOf<Title>()
+        show(
+            SearchState.Results(listOf(darkWinds, darkAngel)), dislikedIds = setOf("tt2"),
+            actions = SearchActions(onToggleLike = { liked += it }, onToggleDislike = { disliked += it }),
+        )
+
+        compose.onNodeWithContentDescription("Remove dislike from Dark Angel").performClick()
+        compose.onNodeWithContentDescription("Move Dark Angel to Liked").performClick()
+
+        assertEquals(listOf(darkAngel), disliked)
+        assertEquals(listOf(darkAngel), liked)
+    }
+
+    @Test
     fun `idle shows nothing`() {
         show(SearchState.Idle, query = "")
         assertTrue(compose.onAllNodesWithText("Results for", substring = true).fetchSemanticsNodes().isEmpty())
     }
 
     @Test
-    fun `tapping the first heart toggles the first title`() {
+    fun `tapping the thumbs up of the first result likes that title`() {
         val toggled = mutableListOf<Title>()
         show(
             SearchState.Results(listOf(darkWinds, darkAngel)),
-            actions = SearchActions(onToggleFavourite = { toggled += it }),
+            actions = SearchActions(onToggleLike = { toggled += it }),
         )
-        compose.onAllNodesWithContentDescription("to favourites", substring = true, ignoreCase = true).onFirst().performClick()
+        compose.onNodeWithContentDescription("Like Dark Winds").performClick()
         assertEquals(listOf(darkWinds), toggled)
     }
 }

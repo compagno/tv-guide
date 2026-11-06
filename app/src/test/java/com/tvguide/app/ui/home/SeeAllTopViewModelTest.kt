@@ -10,6 +10,8 @@ import com.tvguide.app.domain.scan.CatalogPageSource
 import com.tvguide.app.domain.scan.ScanRequest
 import com.tvguide.app.domain.scan.TopPage
 import com.tvguide.app.domain.scan.TopPager
+import com.tvguide.app.domain.taste.TasteRepository
+import com.tvguide.app.testutil.InMemoryTasteStore
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeUserPreferencesStore
 import com.tvguide.app.testutil.InMemoryTitleCache
@@ -71,8 +73,10 @@ class SeeAllTopViewModelTest {
     private val cache = InMemoryTitleCache()
     private val clock = MutableClock(Instant.parse("2026-11-05T10:00:00Z"))
 
+    private val taste = TasteRepository(InMemoryTasteStore(), clock)
+
     private fun viewModel(savedState: SavedStateHandle = SavedStateHandle()) =
-        SeeAllTopViewModel(preferences, TopPager(pages, null, cache, network, clock), cache, network, savedState)
+        SeeAllTopViewModel(preferences, TopPager(pages, null, cache, network, clock), cache, taste, network, savedState)
 
     @Test
     fun `nothing is loaded until the screen is near the bottom`() = runTest {
@@ -430,7 +434,7 @@ class SeeAllTopViewModelTest {
         }
         pages.page(TitleKind.TV, FIRST, shows(0..29))
         pages.page(TitleKind.MOVIE, FIRST, shows(500..529, TitleKind.MOVIE))
-        val viewModel = SeeAllTopViewModel(preferences, TopPager(pages, null, cache, network, clock), slowCache, network, SavedStateHandle())
+        val viewModel = SeeAllTopViewModel(preferences, TopPager(pages, null, cache, network, clock), slowCache, taste, network, SavedStateHandle())
         advanceUntilIdle()
 
         preferences.setKind(TitleKind.MOVIE)
@@ -440,5 +444,69 @@ class SeeAllTopViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(TitleKind.MOVIE to FIRST), pages.calls)
+    }
+
+    // ---- disliked titles: same rule as the Top row (DislikeRules.hideDisliked) ----
+
+    @Test
+    fun `a disliked lazily loaded title is hidden by default`() = runTest {
+        pages.page(TitleKind.TV, FIRST, shows(0..29))
+        taste.toggleDislike(title("tt5"))
+        val viewModel = viewModel()
+        viewModel.onNearBottom()
+        advanceUntilIdle()
+        assertEquals(29, viewModel.uiState.value.titles.size)
+        assertFalse("tt5" in viewModel.uiState.value.titles.map { it.id })
+    }
+
+    @Test
+    fun `a disliked saved scan title is hidden by default`() = runTest {
+        cache.replaceAll(TitleKind.TV, shows(0..9))
+        taste.toggleDislike(title("tt3"))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertFalse("tt3" in viewModel.uiState.value.titles.map { it.id })
+        assertEquals(9, viewModel.uiState.value.titles.size)
+    }
+
+    @Test
+    fun `with Show disliked on disliked titles are shown and listed as disliked`() = runTest {
+        pages.page(TitleKind.TV, FIRST, shows(0..29))
+        taste.toggleDislike(title("tt5"))
+        preferences.setFilters(Filters(showDisliked = true))
+        val viewModel = viewModel()
+        viewModel.onNearBottom()
+        advanceUntilIdle()
+        assertTrue("tt5" in viewModel.uiState.value.titles.map { it.id })
+        assertEquals(setOf("tt5"), viewModel.uiState.value.dislikedIds)
+    }
+
+    @Test
+    fun `toggling Show disliked changes what is shown without starting over`() = runTest {
+        pages.page(TitleKind.TV, FIRST, shows(0..29))
+        taste.toggleDislike(title("tt5"))
+        val savedState = SavedStateHandle()
+        val viewModel = viewModel(savedState)
+        viewModel.onNearBottom()
+        advanceUntilIdle()
+        assertEquals(29, viewModel.uiState.value.titles.size)
+
+        preferences.setFilters(Filters(showDisliked = true))
+        advanceUntilIdle()
+
+        assertEquals(30, viewModel.uiState.value.titles.size)
+        assertEquals(FIRST + 1, savedState.get<Int>("top_next_page")) // pagination was not reset
+        assertEquals(1, pages.calls.size)
+    }
+
+    @Test
+    fun `disliking a title while the list is open hides it at once`() = runTest {
+        pages.page(TitleKind.TV, FIRST, shows(0..29))
+        val viewModel = viewModel()
+        viewModel.onNearBottom()
+        advanceUntilIdle()
+        taste.toggleDislike(title("tt7"))
+        advanceUntilIdle()
+        assertFalse("tt7" in viewModel.uiState.value.titles.map { it.id })
     }
 }

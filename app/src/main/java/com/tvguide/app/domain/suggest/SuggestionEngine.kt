@@ -2,6 +2,7 @@ package com.tvguide.app.domain.suggest
 
 import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Title
+import com.tvguide.app.domain.taste.DislikeRules
 
 /** A suggested title and the favourite that explains it ("Because you like ..."). */
 data class Suggestion(val title: Title, val becauseOf: Title)
@@ -13,15 +14,29 @@ object SuggestionEngine {
     /**
      * Candidates that are not favourites, pass [filters] and share at least one genre (ignoring case)
      * with a favourite. Best first: more shared genres, then higher rating, then name.
+     * Dislike rules (lifted by [Filters.showDisliked]): a disliked title is never suggested, and neither is a title
+     * related to a disliked one (see [DislikeRules.isRelated]) unless its id is in [watchLaterIds].
      * The reason is the favourite sharing the most genres (earliest in [favourites] on a tie).
      */
-    fun suggest(catalog: List<Title>, favourites: List<Title>, filters: Filters): List<Suggestion> {
+    fun suggest(
+        catalog: List<Title>,
+        favourites: List<Title>,
+        filters: Filters,
+        disliked: List<Title> = emptyList(),
+        watchLaterIds: Set<String> = emptySet(),
+    ): List<Suggestion> {
         val favouriteIds = favourites.map { it.id }.toSet()
         return catalog
-            .filter { it.id !in favouriteIds && filters.matches(it) }
+            .filter { it.id !in favouriteIds && filters.matches(it) && !hiddenByDislike(it, filters, disliked, watchLaterIds) }
             .mapNotNull { score(it, favourites) }
             .sortedWith(BEST_FIRST)
             .map { it.suggestion }
+    }
+
+    private fun hiddenByDislike(candidate: Title, filters: Filters, disliked: List<Title>, watchLaterIds: Set<String>): Boolean {
+        if (filters.showDisliked || disliked.isEmpty()) return false
+        if (disliked.any { it.id == candidate.id }) return true
+        return candidate.id !in watchLaterIds && disliked.any { DislikeRules.isRelated(candidate, it) }
     }
 
     /** Finds the favourite sharing the most genres with [candidate]; null if none shares any. */

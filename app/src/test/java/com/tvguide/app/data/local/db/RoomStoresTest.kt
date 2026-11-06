@@ -4,7 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
-import com.tvguide.app.domain.favourites.FavouriteEntry
+import com.tvguide.app.domain.taste.Taste
+import com.tvguide.app.domain.taste.TasteEntry
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.ScanRequest
@@ -71,15 +72,15 @@ class RoomStoresTest {
     }
 
     @Test
-    fun `popularity premiere date and ended flag survive in the cache and in favourites`() = runBlocking {
+    fun `popularity premiere date and ended flag survive in the cache and in the taste list`() = runBlocking {
         val show = title("tv7", "Paradise", popularity = 100, premiered = "2025-01-26", isEnded = true, rating = 7.4)
         val cache = RoomTitleCache(db.cachedTitleDao())
         cache.replaceAll(TitleKind.TV, listOf(show))
         assertEquals(listOf(show), cache.load(TitleKind.TV))
 
-        val favourites = RoomFavouritesStore(db.favouriteDao())
-        favourites.upsert(FavouriteEntry(show, Instant.EPOCH))
-        assertEquals(show, favourites.observeAll().first().single().title)
+        val liked = RoomTasteStore(db.tasteDao())
+        liked.upsert(TasteEntry(show, Taste.LIKED, Instant.EPOCH))
+        assertEquals(show, liked.observeAll().first().single().title)
     }
 
     @Test
@@ -113,52 +114,6 @@ class RoomStoresTest {
         log.record(TitleKind.TV, setOf(hulu, hbo), early)
         log.record(TitleKind.TV, setOf(hulu), late)
         assertEquals(mapOf<ScanRequest, Instant>(hulu to late, hbo to early), log.lastScans(TitleKind.TV))
-    }
-
-    // ---- favourites ----
-
-    @Test
-    fun `favourites keep the full title snapshot and the added time`() = runBlocking {
-        val store = RoomFavouritesStore(db.favouriteDao())
-        val entry = FavouriteEntry(fullTitle, Instant.parse("2026-11-05T10:00:00Z"))
-        store.upsert(entry)
-        assertEquals(listOf(entry), store.observeAll().first())
-    }
-
-    @Test
-    fun `favourite with null fields round trips`() = runBlocking {
-        val store = RoomFavouritesStore(db.favouriteDao())
-        val entry = FavouriteEntry(bareTitle, Instant.EPOCH)
-        store.upsert(entry)
-        assertEquals(listOf(entry), store.observeAll().first())
-    }
-
-    @Test
-    fun `upserting the same id twice keeps one row`() = runBlocking {
-        val store = RoomFavouritesStore(db.favouriteDao())
-        store.upsert(FavouriteEntry(fullTitle, Instant.parse("2026-11-05T10:00:00Z")))
-        store.upsert(FavouriteEntry(fullTitle, Instant.parse("2026-11-06T10:00:00Z")))
-        assertEquals(1, store.observeAll().first().size)
-    }
-
-    @Test
-    fun `delete removes only that favourite and observers are told`() = runBlocking {
-        val store = RoomFavouritesStore(db.favouriteDao())
-        store.upsert(FavouriteEntry(fullTitle, Instant.EPOCH))
-        store.upsert(FavouriteEntry(bareTitle, Instant.EPOCH))
-        store.observeAll().test {
-            assertEquals(2, awaitItem().size)
-            store.delete("tv1")
-            assertEquals(listOf("tt1"), awaitItem().map { it.title.id })
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `deleting an unknown favourite is harmless`() = runBlocking {
-        val store = RoomFavouritesStore(db.favouriteDao())
-        store.delete("nope")
-        assertTrue(store.observeAll().first().isEmpty())
     }
 
     // ---- request keys ----

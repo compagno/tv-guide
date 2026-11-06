@@ -1,7 +1,7 @@
 package com.tvguide.app.ui.mylist
 
 import com.tvguide.app.data.local.UserPreferences
-import com.tvguide.app.domain.favourites.FavouritesRepository
+import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Service
@@ -12,7 +12,7 @@ import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.testutil.FakeEpisodeSource
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeUserPreferencesStore
-import com.tvguide.app.testutil.InMemoryFavouritesStore
+import com.tvguide.app.testutil.InMemoryTasteStore
 import com.tvguide.app.testutil.InMemoryWatchLaterStore
 import com.tvguide.app.testutil.MainDispatcherRule
 import com.tvguide.app.testutil.MutableClock
@@ -42,7 +42,7 @@ class MyListViewModelTest {
 
     private val clock = MutableClock(Instant.parse("2026-11-05T10:00:00Z"))
     private val network = FakeNetwork()
-    private val favourites = FavouritesRepository(InMemoryFavouritesStore(), clock)
+    private val taste = TasteRepository(InMemoryTasteStore(), clock)
     private val watchLater = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
 
     private val oldShow = title("tt1", "Old show", service = Service.NETFLIX)
@@ -59,7 +59,7 @@ class MyListViewModelTest {
 
     private suspend fun add(vararg titles: com.tvguide.app.domain.model.Title, to: TrackingList) {
         titles.forEach {
-            if (to == TrackingList.FAVOURITES) favourites.toggle(it) else watchLater.toggle(it)
+            if (to == TrackingList.FAVOURITES) taste.toggleLike(it) else watchLater.toggle(it)
             clock.advance(Duration.ofSeconds(1))
         }
     }
@@ -68,7 +68,7 @@ class MyListViewModelTest {
         preferences: FakeUserPreferencesStore = FakeUserPreferencesStore(),
         episodeSource: FakeEpisodeSource = FakeEpisodeSource(episodes),
     ): MyListViewModel {
-        val viewModel = MyListViewModel(preferences, favourites, watchLater, EpisodeInfoProvider(episodeSource, network, clock), clock)
+        val viewModel = MyListViewModel(preferences, taste, watchLater, EpisodeInfoProvider(episodeSource, network, clock), clock)
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -83,7 +83,7 @@ class MyListViewModelTest {
         assertEquals(TitleKind.TV, state.kind)
         assertEquals(TrackingList.FAVOURITES, state.mode)
         assertTrue(state.entries.isEmpty())
-        assertEquals(0, state.favouritesCount)
+        assertEquals(0, state.likedCount)
         assertEquals(0, state.watchLaterCount)
     }
 
@@ -133,13 +133,13 @@ class MyListViewModelTest {
         add(thirdShow, to = TrackingList.WATCH_LATER)
         val viewModel = start()
 
-        assertEquals(2, viewModel.uiState.value.favouritesCount)
+        assertEquals(2, viewModel.uiState.value.likedCount)
         assertEquals(1, viewModel.uiState.value.watchLaterCount)
 
         viewModel.selectKind(TitleKind.MOVIE)
         advanceUntilIdle()
 
-        assertEquals(1, viewModel.uiState.value.favouritesCount)
+        assertEquals(1, viewModel.uiState.value.likedCount)
         assertEquals(0, viewModel.uiState.value.watchLaterCount)
         assertEquals(listOf("Coraline"), viewModel.names())
     }

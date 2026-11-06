@@ -6,7 +6,8 @@ import com.tvguide.app.domain.detail.SavedTitleDetails
 import com.tvguide.app.domain.detail.TitleDetails
 import com.tvguide.app.domain.detail.TitleDetailsRepository
 import com.tvguide.app.domain.detail.TitleRef
-import com.tvguide.app.domain.favourites.FavouritesRepository
+import com.tvguide.app.domain.taste.Taste
+import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
@@ -15,7 +16,7 @@ import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeTitleDetailsRemote
-import com.tvguide.app.testutil.InMemoryFavouritesStore
+import com.tvguide.app.testutil.InMemoryTasteStore
 import com.tvguide.app.testutil.InMemoryTitleCache
 import com.tvguide.app.testutil.InMemoryTitleDetailsStore
 import com.tvguide.app.testutil.InMemoryWatchLaterStore
@@ -54,7 +55,7 @@ class TitleDetailViewModelTest {
     private val remote = FakeTitleDetailsRemote()
     private val detailsStore = InMemoryTitleDetailsStore()
     private val cache = InMemoryTitleCache()
-    private val favourites = FavouritesRepository(InMemoryFavouritesStore(), clock)
+    private val taste = TasteRepository(InMemoryTasteStore(), clock)
     private val watchLater = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
     private val repository = TitleDetailsRepository(remote, detailsStore, network, clock)
 
@@ -68,7 +69,7 @@ class TitleDetailViewModelTest {
         SavedStateHandle(mapOf(TitleDetailViewModel.KEY_ID to id, TitleDetailViewModel.KEY_KIND to kind.name))
 
     private fun TestScope.start(handle: SavedStateHandle = savedState()): TitleDetailViewModel {
-        val viewModel = TitleDetailViewModel(handle, repository, favourites, watchLater, cache, clock, network)
+        val viewModel = TitleDetailViewModel(handle, repository, taste, watchLater, cache, clock, network)
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -175,25 +176,74 @@ class TitleDetailViewModelTest {
     fun `favourite and watch later are independent and reported`() = runTest {
         remote.answer("tt1", detailsOf(freshSilo))
         val viewModel = start()
-        assertFalse(viewModel.uiState.value.isFavourite)
+        assertFalse(viewModel.uiState.value.isLiked)
         assertFalse(viewModel.uiState.value.isWatchLater)
 
         viewModel.toggleWatchLater(freshSilo)
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.isWatchLater)
-        assertFalse(viewModel.uiState.value.isFavourite)
+        assertFalse(viewModel.uiState.value.isLiked)
         assertEquals(TrackingList.WATCH_LATER, viewModel.uiState.value.lastChange?.list)
         assertEquals(true, viewModel.uiState.value.lastChange?.added)
 
-        viewModel.toggleFavourite(freshSilo)
+        viewModel.toggleLike(freshSilo)
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.isFavourite)
+        assertTrue(viewModel.uiState.value.isLiked)
         assertTrue(viewModel.uiState.value.isWatchLater)
 
-        viewModel.toggleFavourite(freshSilo)
+        viewModel.toggleLike(freshSilo)
         advanceUntilIdle()
-        assertFalse(viewModel.uiState.value.isFavourite)
+        assertFalse(viewModel.uiState.value.isLiked)
         assertTrue("watch later is untouched", viewModel.uiState.value.isWatchLater)
+    }
+
+    @Test
+    fun `disliking a liked title clears the like and leaves Watch later alone`() = runTest {
+        remote.answer("tt1", detailsOf(freshSilo))
+        val viewModel = start()
+        viewModel.toggleWatchLater(freshSilo)
+        viewModel.toggleLike(freshSilo)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isLiked)
+
+        viewModel.toggleDislike(freshSilo)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isDisliked)
+        assertFalse(viewModel.uiState.value.isLiked)
+        assertTrue(viewModel.uiState.value.isWatchLater)
+    }
+
+    @Test
+    fun `liking a disliked title clears the dislike`() = runTest {
+        taste.toggleDislike(freshSilo)
+        remote.answer("tt1", detailsOf(freshSilo))
+        val viewModel = start()
+        assertTrue(viewModel.uiState.value.isDisliked)
+
+        viewModel.toggleLike(freshSilo)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isLiked)
+        assertFalse(viewModel.uiState.value.isDisliked)
+        assertEquals(setOf("tt1"), viewModel.uiState.value.likedIds)
+        assertTrue(viewModel.uiState.value.dislikedIds.isEmpty())
+    }
+
+    @Test
+    fun `undo of a dislike on a liked title brings the like back`() = runTest {
+        remote.answer("tt1", detailsOf(freshSilo))
+        val viewModel = start()
+        viewModel.toggleLike(freshSilo)
+        advanceUntilIdle()
+
+        viewModel.toggleDislike(freshSilo)
+        advanceUntilIdle()
+        viewModel.undoLastChange()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isLiked)
+        assertFalse(viewModel.uiState.value.isDisliked)
     }
 
     @Test
@@ -201,11 +251,11 @@ class TitleDetailViewModelTest {
         remote.answer("tt1", detailsOf(freshSilo))
         val viewModel = start()
 
-        viewModel.toggleFavourite(freshSilo)
+        viewModel.toggleLike(freshSilo)
         advanceUntilIdle()
         viewModel.undoLastChange()
         advanceUntilIdle()
-        assertFalse(viewModel.uiState.value.isFavourite)
+        assertFalse(viewModel.uiState.value.isLiked)
 
         viewModel.toggleWatchLater(freshSilo)
         advanceUntilIdle()
@@ -217,9 +267,9 @@ class TitleDetailViewModelTest {
 
     @Test
     fun `already favourite titles open as favourite`() = runTest {
-        favourites.toggle(freshSilo)
+        taste.toggleLike(freshSilo)
         remote.answer("tt1", detailsOf(freshSilo))
-        assertTrue(start().uiState.value.isFavourite)
+        assertTrue(start().uiState.value.isLiked)
     }
 
     // ---- overview state restore ----
@@ -339,11 +389,11 @@ class TitleDetailViewModelTest {
         remote.answer("tt1", detailsOf(freshSilo))
         val viewModel = start()
 
-        viewModel.toggleFavourite(other)
+        viewModel.toggleLike(other)
         advanceUntilIdle()
 
-        assertTrue("tt2" in viewModel.uiState.value.favouriteIds)
-        assertFalse(viewModel.uiState.value.isFavourite)
+        assertTrue("tt2" in viewModel.uiState.value.likedIds)
+        assertFalse(viewModel.uiState.value.isLiked)
     }
 
     // ---- badge boundaries ----
@@ -435,11 +485,11 @@ class TitleDetailViewModelTest {
         val viewModel = start()
         assertNull(viewModel.uiState.value.title)
 
-        viewModel.toggleShownFavourite()
+        viewModel.toggleShownLike()
         viewModel.toggleShownWatchLater()
         advanceUntilIdle()
 
-        assertTrue(favourites.observeIds().first().isEmpty())
+        assertTrue(taste.observeIds(Taste.LIKED).first().isEmpty())
         assertTrue(watchLater.observeIds().first().isEmpty())
         assertNull(viewModel.uiState.value.lastChange)
     }
@@ -452,11 +502,11 @@ class TitleDetailViewModelTest {
         remote.gate!!.complete(Unit)
         advanceUntilIdle()
 
-        viewModel.toggleShownFavourite()
+        viewModel.toggleShownLike()
         viewModel.toggleShownWatchLater()
         advanceUntilIdle()
 
-        assertEquals(setOf("tt1"), favourites.observeIds().first())
+        assertEquals(setOf("tt1"), taste.observeIds(Taste.LIKED).first())
         assertEquals(setOf("tt1"), watchLater.observeIds().first())
     }
 
@@ -467,10 +517,10 @@ class TitleDetailViewModelTest {
         remote.gate = CompletableDeferred()
         val viewModel = start()
 
-        viewModel.toggleShownFavourite()
+        viewModel.toggleShownLike()
         advanceUntilIdle()
 
-        assertEquals(setOf("tt1"), favourites.observeIds().first())
+        assertEquals(setOf("tt1"), taste.observeIds(Taste.LIKED).first())
     }
 
     @Test

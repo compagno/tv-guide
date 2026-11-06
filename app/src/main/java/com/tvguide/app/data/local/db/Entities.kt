@@ -7,6 +7,7 @@ import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.ScanRequest
+import com.tvguide.app.domain.taste.Taste
 
 /** A title saved by the scan, so the app has data offline. [position] keeps the scan's order. */
 @Entity(tableName = "cached_titles")
@@ -25,9 +26,12 @@ data class CachedTitleEntity(
     @ColumnInfo(defaultValue = "0") val isEnded: Boolean,
 )
 
-/** A favourite: a full snapshot of the title (it must survive the scan cache changing) plus when it was added. */
-@Entity(tableName = "favourites")
-data class FavouriteTitleEntity(
+/**
+ * A liked or disliked title: a full snapshot of the title (it must survive the scan cache changing), when it was
+ * added and the opinion ([taste] = "LIKED" or "DISLIKED"). One table for both, so the primary key makes them exclusive.
+ */
+@Entity(tableName = "taste_titles")
+data class TasteTitleEntity(
     @PrimaryKey val id: String,
     val kind: String,
     val name: String,
@@ -40,6 +44,7 @@ data class FavouriteTitleEntity(
     val premiered: String?,
     @ColumnInfo(defaultValue = "0") val isEnded: Boolean,
     val addedAtMillis: Long,
+    val taste: String,
 )
 
 /** When one scan request was last fetched successfully. [requestKey] comes from [requestKey]. */
@@ -59,6 +64,8 @@ internal fun List<String>.joinGenres(): String = joinToString(GENRE_SEPARATOR)
 
 internal fun String.splitGenres(): List<String> = if (isEmpty()) emptyList() else split(GENRE_SEPARATOR)
 
+internal fun tasteFromName(name: String): Taste = Taste.entries.firstOrNull { it.name == name } ?: Taste.LIKED
+
 internal fun serviceFromName(name: String?): Service? = Service.entries.firstOrNull { it.name == name }
 
 private fun kindFromName(name: String): TitleKind = TitleKind.entries.firstOrNull { it.name == name } ?: TitleKind.TV
@@ -75,13 +82,13 @@ internal fun CachedTitleEntity.toTitle() = Title(
     popularity = popularity, premiered = premiered, isEnded = isEnded,
 )
 
-internal fun Title.toFavouriteEntity(addedAtMillis: Long) = FavouriteTitleEntity(
+internal fun Title.toTasteEntity(taste: Taste, addedAtMillis: Long) = TasteTitleEntity(
     id = id, kind = kind.name, name = name, service = service?.name, genres = genres.joinGenres(),
     imageUrl = imageUrl, year = year, rating = rating, popularity = popularity, premiered = premiered,
-    isEnded = isEnded, addedAtMillis = addedAtMillis,
+    isEnded = isEnded, addedAtMillis = addedAtMillis, taste = taste.name,
 )
 
-internal fun FavouriteTitleEntity.toTitle() = Title(
+internal fun TasteTitleEntity.toTitle() = Title(
     id = id, kind = kindFromName(kind), name = name, service = serviceFromName(service),
     genres = genres.splitGenres(), imageUrl = imageUrl, year = year, rating = rating,
     popularity = popularity, premiered = premiered, isEnded = isEnded,

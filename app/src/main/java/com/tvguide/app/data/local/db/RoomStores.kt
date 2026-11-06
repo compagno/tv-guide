@@ -2,10 +2,10 @@ package com.tvguide.app.data.local.db
 
 import com.tvguide.app.domain.detail.SavedTitleDetails
 import com.tvguide.app.domain.detail.TitleDetailsStore
-import com.tvguide.app.domain.favourites.FavouriteEntry
 import com.tvguide.app.domain.watchlater.WatchLaterEntry
 import com.tvguide.app.domain.watchlater.WatchLaterStore
-import com.tvguide.app.domain.favourites.FavouritesStore
+import com.tvguide.app.domain.taste.TasteEntry
+import com.tvguide.app.domain.taste.TasteStore
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
@@ -53,14 +53,14 @@ class RoomServiceCache(private val dao: ServiceLookupDao) : ServiceCache {
     }
 }
 
-/** [FavouritesStore] on top of Room. */
-class RoomFavouritesStore(private val dao: FavouriteDao) : FavouritesStore {
-    override fun observeAll(): Flow<List<FavouriteEntry>> = dao.observeAll().map { rows ->
-        rows.map { FavouriteEntry(it.toTitle(), Instant.ofEpochMilli(it.addedAtMillis)) }
+/** [TasteStore] on top of Room. The shared primary key makes an upsert replace the other opinion. */
+class RoomTasteStore(private val dao: TasteDao) : TasteStore {
+    override fun observeAll(): Flow<List<TasteEntry>> = dao.observeAll().map { rows ->
+        rows.map { TasteEntry(it.toTitle(), tasteFromName(it.taste), Instant.ofEpochMilli(it.addedAtMillis)) }
     }
 
-    override suspend fun upsert(entry: FavouriteEntry) {
-        dao.upsert(entry.title.toFavouriteEntity(entry.addedAt.toEpochMilli()))
+    override suspend fun upsert(entry: TasteEntry) {
+        dao.upsert(entry.title.toTasteEntity(entry.taste, entry.addedAt.toEpochMilli()))
     }
 
     override suspend fun delete(id: String) = dao.delete(id)

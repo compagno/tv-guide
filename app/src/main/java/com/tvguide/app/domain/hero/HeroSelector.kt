@@ -6,6 +6,7 @@ import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.suggest.SuggestionEngine
+import com.tvguide.app.domain.taste.DislikeRules
 import java.time.LocalDate
 
 /** A show's newest aired episode within the new window, and the day it aired (used to order the slides). */
@@ -53,23 +54,35 @@ object HeroSelector {
         newEpisodes: Map<String, NewEpisode>,
         filters: Filters,
         today: LocalDate,
+        disliked: List<Title> = emptyList(),
     ): List<HeroItem> {
+        val dislikedIds = disliked.map { it.id }.toSet()
         val newFavourites = newOnes(favourites, HeroSource.FAVOURITE, newEpisodes, filters, today)
         val favouriteIds = newFavourites.map { it.title.id }.toSet()
-        val newWatchLater = newOnes(watchLater.filter { it.id !in favouriteIds }, HeroSource.WATCH_LATER, newEpisodes, filters, today)
+        val newWatchLater = newOnes(DislikeRules.hideDisliked(watchLater, dislikedIds, filters).filter { it.id !in favouriteIds }, HeroSource.WATCH_LATER, newEpisodes, filters, today)
 
         val slides = (newFavourites + newWatchLater).take(MAX_SLIDES)
         val usedIds = slides.map { it.title.id }.toSet()
         val room = MAX_SLIDES - slides.size
-        val trending = trendingTitles(top, favourites, filters).filter { it.id !in usedIds }
+        val trending = trendingTitles(top, favourites, watchLater, disliked, filters).filter { it.id !in usedIds }
         val limit = if (favourites.isEmpty()) minOf(room, NO_FAVOURITES_TOP_TITLES) else room
         return slides + trending.take(limit).map { HeroItem(it, newEpisode = null, source = HeroSource.TRENDING) }
     }
 
     /** What the owner would want from the top list: suggestions, or (fresh install) the filtered top titles. */
-    private fun trendingTitles(top: List<Title>, favourites: List<Title>, filters: Filters): List<Title> =
-        if (favourites.isEmpty()) top.filter { filters.matches(it) }
-        else SuggestionEngine.suggest(top, favourites, filters).map { it.title }
+    private fun trendingTitles(
+        top: List<Title>,
+        favourites: List<Title>,
+        watchLater: List<Title>,
+        disliked: List<Title>,
+        filters: Filters,
+    ): List<Title> =
+        if (favourites.isEmpty()) {
+            // No taste to follow: titles related to a disliked one are fine here, only the disliked ones are hidden.
+            DislikeRules.hideDisliked(top, disliked.map { it.id }.toSet(), filters).filter { filters.matches(it) }
+        } else {
+            SuggestionEngine.suggest(top, favourites, filters, disliked, watchLater.map { it.id }.toSet()).map { it.title }
+        }
 
     private fun newOnes(
         titles: List<Title>,

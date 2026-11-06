@@ -13,6 +13,9 @@ import com.tvguide.app.domain.scan.PagerStatus
 import com.tvguide.app.domain.scan.TitleCache
 import com.tvguide.app.domain.scan.TopPager
 import com.tvguide.app.domain.scan.WifiMonitor
+import com.tvguide.app.domain.taste.DislikeRules
+import com.tvguide.app.domain.taste.Taste
+import com.tvguide.app.domain.taste.TasteRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -39,6 +42,8 @@ data class SeeAllTopUiState(
     val failed: Boolean = false,
     /** Not on Wi-Fi, so nothing is loaded: the screen shows a small note. */
     val offWifi: Boolean = false,
+    /** Ids of disliked titles, so cards can be marked when "Show disliked" is on. */
+    val dislikedIds: Set<String> = emptySet(),
 )
 
 /**
@@ -51,6 +56,7 @@ class SeeAllTopViewModel @Inject constructor(
     private val preferences: UserPreferencesStore,
     private val pager: TopPager,
     private val cache: TitleCache,
+    taste: TasteRepository,
     network: WifiMonitor,
     private val savedState: SavedStateHandle,
     private val clock: Clock = Clock.systemDefaultZone(),
@@ -74,9 +80,17 @@ class SeeAllTopViewModel @Inject constructor(
     private val ready = CompletableDeferred<Unit>()
 
     /** Everything the screen draws. */
-    val uiState: StateFlow<SeeAllTopUiState> = combine(session, network.wifiChanges) { state, onWifi ->
+    val uiState: StateFlow<SeeAllTopUiState> = combine(
+        session,
+        network.wifiChanges,
+        preferences.preferences.map { it.filters.showDisliked }.distinctUntilChanged(),
+        taste.observeIds(Taste.DISLIKED),
+    ) { state, onWifi, showDisliked, dislikedIds ->
+        // Same rule as the Top row on Home: disliked titles are hidden unless "Show disliked" is on.
+        val all = (state.scanTitles + state.loadedTitles).distinctBy { it.id }
         SeeAllTopUiState(
-            titles = (state.scanTitles + state.loadedTitles).distinctBy { it.id },
+            titles = DislikeRules.hideDisliked(all, dislikedIds, Filters(showDisliked = showDisliked)),
+            dislikedIds = dislikedIds,
             isLoading = state.isLoading,
             hasMore = hasMore(state),
             failed = state.failed,
@@ -88,7 +102,7 @@ class SeeAllTopViewModel @Inject constructor(
         viewModelScope.launch {
             var first = true
             preferences.preferences
-                .map { it.kind to it.filters.forKind(it.kind) }
+                .map { it.kind to it.filters.forScan(it.kind) } // "Show disliked" only changes the display, not the loading
                 .distinctUntilChanged()
                 .collect { (kind, filters) ->
                     startOver(kind, filters, isFirst = first)

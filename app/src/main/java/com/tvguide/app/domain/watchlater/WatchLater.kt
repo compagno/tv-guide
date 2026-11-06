@@ -21,7 +21,7 @@ interface WatchLaterStore {
     suspend fun delete(id: String)
 }
 
-/** Watch later rules: no duplicates, newest first, undo. Independent of Favourites (own store, no alerts). */
+/** Watch later rules: no duplicates, newest first, undo. Independent of Liked / Disliked (own store, no alerts). */
 class WatchLaterRepository(
     private val store: WatchLaterStore,
     private val clock: Clock,

@@ -40,7 +40,8 @@ data class SeeAllTopActions(
     val onNearBottom: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onTitleClick: (Title) -> Unit = {},
-    val onToggleFavourite: (Title) -> Unit = {},
+    val onToggleLike: (Title) -> Unit = {},
+    val onToggleDislike: (Title) -> Unit = {},
 )
 
 /** How many skeleton cards the loading row shows. */
@@ -59,7 +60,7 @@ fun SeeAllTopScreen(
     viewModel: SeeAllTopViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val favouriteIds = home.favourites.map { it.title.id }.toSet()
+    val likedIds = home.liked.map { it.title.id }.toSet()
     val filters = home.filters.forKind(home.kind)
     val filterNames = filters.services.map { it.displayName } + filters.genres
 
@@ -67,8 +68,8 @@ fun SeeAllTopScreen(
         ScreenBar("Top ${home.kind.plural()}", "${state.titles.size} ${home.kind.plural()}", onBack)
         FilterSummary(filterNames)
         SeeAllTopContent(
-            state, favouriteIds,
-            SeeAllTopActions(viewModel::onNearBottom, viewModel::retry, actions.onTitleClick, actions.onToggleFavourite),
+            state, likedIds,
+            SeeAllTopActions(viewModel::onNearBottom, viewModel::retry, actions.onTitleClick, actions.onToggleLike, actions.onToggleDislike),
         )
     }
 }
@@ -77,7 +78,7 @@ fun SeeAllTopScreen(
 @Composable
 fun SeeAllTopContent(
     state: SeeAllTopUiState,
-    favouriteIds: Set<String>,
+    likedIds: Set<String>,
     actions: SeeAllTopActions,
     modifier: Modifier = Modifier,
 ) {
@@ -107,9 +108,10 @@ fun SeeAllTopContent(
     ) {
         items(state.titles, key = { it.id }) { item ->
             PosterCard(
-                item, item.id in favouriteIds, null, item.caption(), false,
+                item, item.id in likedIds, item.id in state.dislikedIds, null, item.caption(), false,
                 onClick = { actions.onTitleClick(item) },
-                onToggleFavourite = { actions.onToggleFavourite(item) },
+                onToggleLike = { actions.onToggleLike(item) },
+                onToggleDislike = { actions.onToggleDislike(item) },
             )
         }
         item(span = { GridItemSpan(maxLineSpan) }, key = "footer") { Footer(state, actions.onRetry) }
