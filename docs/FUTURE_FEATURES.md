@@ -7,11 +7,9 @@ Ideas the owner may want later. **Nothing here is approved.** A feature is only 
 ### 1. Home screen widget for new and upcoming episodes
 A home screen widget that shows only **favourited** titles with a **new episode** or an **upcoming episode**. Nothing else.
 
-### 2. Genre chips in the detail header and star rating alignment
-Two small fixes on the title detail screen:
-- **Genre chips:** move the genre chips to the top section of the detail screen, near the title name and the rating/reviews.
-- **Star rating alignment:** the review star rating is not vertically aligned with the elements on its sides. Align it.
-- Use the designer? Not yet answered (ask when it starts). Not approved for building.
+### 2. Star rating alignment on the detail screen
+The review star rating on the title detail screen is not vertically aligned with the elements on its sides. Align it. (The genre chips stay where they are: owner decision 2026-11-07.)
+- Use the designer? Yes (owner 2026-11-07), combined with ideas 4 and 6 as one task. Not approved for building.
 
 ### 3. Back-to-top arrow on See all
 The See all (Top) screen also shows the back-to-top arrow (top right) when scrolled far down, the same as the Home page.
