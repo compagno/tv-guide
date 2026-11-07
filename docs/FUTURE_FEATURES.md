@@ -42,3 +42,13 @@ With no liked titles the Liked row would be empty, so do not show it (the "Becau
   - One-time dismissible hint "Like a title to get suggestions" (under the hero or above Top; never returns once dismissed or after a like): **yes**.
   - After the first like, the Liked row and the first "Because you liked" row slide and fade in (about 300 ms, the second about 80 ms later), rows below shift down smoothly, no animation at app start: **yes**.
 - Use the designer? Yes, for the mockup of the hint and the animation. Not approved for building.
+
+### 7. Named collections (albums)
+The owner can group titles into named collections (albums).
+- **Menu:** the existing "More" menu gets a "Collections" entry that opens a dedicated Collections page.
+- **CRUD:** on that page the owner can create, view, rename and delete collections, and add or remove titles.
+- **Rows:** each collection is a row showing its name, how many TV shows and movies it holds, and the genres it contains.
+- **Sorting:** default is last added at the top. The owner can change the order easily, and the choice is remembered on the device.
+- **Details page:** tapping a row opens a details page for that collection showing all the titles in it.
+- **Export / import:** collections must be handled by the existing export/import functionality too.
+- Use the designer? Yes (owner 2026-11-07). Not approved for building.
