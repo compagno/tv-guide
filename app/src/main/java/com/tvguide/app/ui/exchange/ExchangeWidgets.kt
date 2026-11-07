@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tvguide.app.domain.exchange.TickState
 import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.Motion
 import com.tvguide.app.ui.theme.Sizes
@@ -50,7 +51,7 @@ import com.tvguide.app.ui.theme.Spacing
 
 // ---- icons the core icon set does not have (path data copied from the approved mockups, viewBox 24) ----
 
-private fun vectorIcon(name: String, pathData: String): ImageVector = ImageVector.Builder(
+internal fun vectorIcon(name: String, pathData: String): ImageVector = ImageVector.Builder(
     name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
 ).addPath(
     pathData = PathParser().parsePathString(pathData).toNodes(),
@@ -158,12 +159,25 @@ fun TickBox(checked: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
+/** Tick box for a parent row: empty, a dash when only some children are ticked, or a tick. */
+@Composable
+fun TriStateTickBox(state: TickState, modifier: Modifier = Modifier) {
+    if (state != TickState.SOME) return TickBox(state == TickState.ALL, modifier)
+    Box(
+        modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(AppColors.Accent),
+        contentAlignment = Alignment.Center,
+    ) { Box(Modifier.size(width = 12.dp, height = 2.dp).background(AppColors.OnAccent)) }
+}
+
 /** On / off switch drawn like the mockup (52x32). The row around it is the clickable, semantic part. */
 @Composable
-fun SwitchTrack(on: Boolean, modifier: Modifier = Modifier) {
-    val track by animateColorAsState(if (on) AppColors.Accent else AppColors.SurfaceHighest, tween(Motion.STATE_CHANGE), label = "swTrack")
+fun SwitchTrack(on: Boolean, modifier: Modifier = Modifier, middle: Boolean = false) {
+    // [middle] is the position of a parent switch when only some of its children are on.
+    val track by animateColorAsState(
+        if (middle) AppColors.AccentMiddle else if (on) AppColors.Accent else AppColors.SurfaceHighest, tween(Motion.STATE_CHANGE), label = "swTrack",
+    )
     val knob by animateColorAsState(if (on) AppColors.OnAccent else AppColors.ControlOff, tween(Motion.STATE_CHANGE), label = "swKnob")
-    val knobOffset by animateDpAsState(if (on) 26.dp else 6.dp, tween(Motion.STATE_CHANGE), label = "swOffset")
+    val knobOffset by animateDpAsState(if (middle) 16.dp else if (on) 26.dp else 6.dp, tween(Motion.STATE_CHANGE), label = "swOffset")
     Box(modifier.width(52.dp).height(32.dp).clip(CircleShape).background(track)) {
         Box(Modifier.offset(x = knobOffset, y = 6.dp).size(20.dp).clip(CircleShape).background(knob))
     }

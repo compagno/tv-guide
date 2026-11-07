@@ -113,13 +113,19 @@ private val SOLID_BAR_AFTER = Sizes.DetailBarSolidAfter
  * that scroll on their own. Missing data is simply left out, except for a few helpful placeholders.
  */
 @Composable
-fun TitleDetailContent(state: TitleDetailUiState, actions: TitleDetailActions, modifier: Modifier = Modifier) {
+fun TitleDetailContent(
+    state: TitleDetailUiState,
+    actions: TitleDetailActions,
+    modifier: Modifier = Modifier,
+    /** The "Add to collection" button shown under Watch later; null leaves it out (the screen supplies it). */
+    collectionButton: (@Composable () -> Unit)? = null,
+) {
     val reveal = rememberReveal()
     BoxWithConstraints(modifier.fillMaxSize().background(AppColors.Background)) {
         if (maxWidth > maxHeight) {
-            LandscapePanes(state, actions, reveal)
+            LandscapePanes(state, actions, reveal, collectionButton)
         } else {
-            PortraitPage(state, actions, reveal)
+            PortraitPage(state, actions, reveal, collectionButton)
         }
     }
 }
@@ -136,7 +142,7 @@ private fun rememberReveal(): Float {
 // ---- page layouts ---------------------------------------------------------------------------------------
 
 @Composable
-private fun PortraitPage(state: TitleDetailUiState, actions: TitleDetailActions, reveal: Float) {
+private fun PortraitPage(state: TitleDetailUiState, actions: TitleDetailActions, reveal: Float, collectionButton: (@Composable () -> Unit)?) {
     val layout = LocalLayoutSpec.current
     val scroll = rememberScrollState()
     val solidAfterPx = with(LocalDensity.current) { SOLID_BAR_AFTER.toPx() }
@@ -145,7 +151,7 @@ private fun PortraitPage(state: TitleDetailUiState, actions: TitleDetailActions,
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().testTag(BODY_TAG).verticalScroll(scroll).alpha(reveal)) {
             Hero(state, posterWidth = layout.detailPosterWidth(landscape = false), reveal = reveal)
-            Buttons(state, actions, Modifier.padding(horizontal = layout.gutter, vertical = Spacing.Lg))
+            Buttons(state, actions, Modifier.padding(horizontal = layout.gutter, vertical = Spacing.Lg), collectionButton)
             Body(state, actions, twoColumns = wide, Modifier.padding(horizontal = layout.gutter))
         }
         TopBar(title = if (solid) state.title?.name else null, solid = solid, onBack = actions.onBack)
@@ -153,13 +159,13 @@ private fun PortraitPage(state: TitleDetailUiState, actions: TitleDetailActions,
 }
 
 @Composable
-private fun LandscapePanes(state: TitleDetailUiState, actions: TitleDetailActions, reveal: Float) {
+private fun LandscapePanes(state: TitleDetailUiState, actions: TitleDetailActions, reveal: Float, collectionButton: (@Composable () -> Unit)?) {
     val layout = LocalLayoutSpec.current
     Box(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize().alpha(reveal)) {
             Column(Modifier.weight(LEFT_PANE_WEIGHT).fillMaxSize().verticalScroll(rememberScrollState())) {
                 Hero(state, posterWidth = layout.detailPosterWidth(landscape = true), reveal = reveal)
-                Buttons(state, actions, Modifier.padding(horizontal = layout.gutter, vertical = Spacing.Md))
+                Buttons(state, actions, Modifier.padding(horizontal = layout.gutter, vertical = Spacing.Md), collectionButton)
             }
             Column(
                 Modifier.weight(1f - LEFT_PANE_WEIGHT).fillMaxSize().testTag(BODY_TAG).verticalScroll(rememberScrollState())
@@ -340,7 +346,7 @@ private fun Badge(text: String, isRecent: Boolean) {
 // ---- Like / Dislike / Watch later buttons ------------------------------------------------------------------------
 
 @Composable
-private fun Buttons(state: TitleDetailUiState, actions: TitleDetailActions, modifier: Modifier) {
+private fun Buttons(state: TitleDetailUiState, actions: TitleDetailActions, modifier: Modifier, collectionButton: (@Composable () -> Unit)?) {
     val title = state.title
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
         // Thumbs up and down sit side by side, like on the cards; Watch later has its own row below.
@@ -369,6 +375,7 @@ private fun Buttons(state: TitleDetailUiState, actions: TitleDetailActions, modi
             active = state.isWatchLater, activeColor = AppColors.Accent, enabled = title != null,
             onClick = { title?.let(actions.onToggleWatchLater) },
         )
+        collectionButton?.invoke()
     }
 }
 

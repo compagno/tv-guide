@@ -2,6 +2,7 @@ package com.tvguide.app.ui.exchange
 
 import com.tvguide.app.data.system.PickedFile
 import com.tvguide.app.data.system.PickedFileReader
+import com.tvguide.app.domain.collections.CollectionRepository
 import com.tvguide.app.domain.exchange.ExportFileWriter
 import com.tvguide.app.domain.exchange.ExportedFile
 import com.tvguide.app.domain.exchange.ImportMode
@@ -18,6 +19,13 @@ import com.tvguide.app.domain.taste.TasteEntry
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.taste.TasteStore
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
+import com.tvguide.app.testutil.InMemoryCollectionStore
+import com.tvguide.app.testutil.InMemoryLastExportStore
+import com.tvguide.app.domain.collections.CollectionResult
+import com.tvguide.app.domain.exchange.CollectionFile
+import com.tvguide.app.domain.exchange.CollectionImportResult
+import com.tvguide.app.domain.exchange.TickState
+import kotlinx.coroutines.flow.first
 import com.tvguide.app.testutil.InMemoryTasteStore
 import com.tvguide.app.testutil.InMemoryWatchLaterStore
 import com.tvguide.app.testutil.MainDispatcherRule
@@ -28,6 +36,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -43,12 +52,16 @@ class ExportImportViewModelTest {
     private val clock = MutableClock(Instant.parse("2026-11-06T10:00:00Z"))
     private val tasteStore = CountingTasteStore(InMemoryTasteStore())
     private val taste = TasteRepository(tasteStore, clock)
-    private val transfer = ListsTransfer(taste, WatchLaterRepository(InMemoryWatchLaterStore(), clock), clock)
+    private val collections = CollectionRepository(InMemoryCollectionStore(), clock)
+    private val transfer = ListsTransfer(taste, WatchLaterRepository(InMemoryWatchLaterStore(), clock), collections, clock)
+    private val earlierExport = LastExport(Instant.parse("2026-11-01T08:00:00Z"), 4)
+    private val lastExportStore = InMemoryLastExportStore(earlierExport)
     private val reader = FakeReader()
 
     private val a = title("tt1", "A")
     private val b = title("tt2", "B")
     private val old = title("tt9", "Old")
+    private val c = title("tt3", "C")
 
     private class FakeReader : PickedFileReader {
         var text: String = ""
@@ -70,17 +83,12 @@ class ExportImportViewModelTest {
         }
     }
 
-    private class NoLastExport : LastExportStore {
-        override val lastExport = MutableStateFlow<LastExport?>(null)
-        override suspend fun record(export: LastExport) = Unit
-    }
-
     private class NoWriter : ExportFileWriter {
         override suspend fun write(fileName: String, text: String) = ExportedFile(fileName, "content://x")
     }
 
     private fun viewModel() = ExportImportViewModel(
-        transfer, ListsExporter(transfer, NoWriter(), NoLastExport(), clock), NoLastExport(), reader, mainRule.dispatcher,
+        transfer, ListsExporter(transfer, NoWriter(), lastExportStore, clock), lastExportStore, reader, mainRule.dispatcher,
     )
 
     private fun fileText(liked: List<Title>) =
@@ -198,5 +206,190 @@ class ExportImportViewModelTest {
         vm.closeImport()
         assertEquals(ExchangeMessage(ExportImportViewModel.IMPORTED_MESSAGE, canUndo = true), vm.uiState.value.message)
         assertEquals(Taste.LIKED, taste.snapshot().single().taste)
+    }
+
+    // --- Disliked and collections (feature collections) ---
+
+    private suspend fun makeCollection(name: String, vararg titles: Title): Long {
+        val id = (collections.create(name) as CollectionResult.Saved).collection.id
+        collections.addTitles(id, titles.toList())
+        return id
+    }
+
+    private fun mixedFileText(
+        disliked: List<Title> = emptyList(),
+        liked: List<Title> = emptyList(),
+        cols: List<CollectionFile> = emptyList(),
+        version: Int = ListsFile.CURRENT_VERSION,
+    ) = ListsFileCodec.encode(
+        ListsFile(version, mapOf(TransferList.LIKED to liked, TransferList.DISLIKED to disliked), collections = cols),
+    )
+
+    private suspend fun collectionIds(name: String) =
+        collections.observeAll().first().first { it.name == name }.titles.map { it.id }
+
+    @Test
+    fun `export ticks start with Disliked and every collection that has titles, but not empty collections`() = runTest {
+        taste.toggleDislike(a)
+        val full = makeCollection("Full", b)
+        val empty = makeCollection("Empty")
+        val vm = viewModel()
+        vm.refresh()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        val selection = vm.uiState.value.selection
+        assertTrue(selection.isTicked(TransferList.DISLIKED))
+        assertTrue(selection.isCollectionTicked(full))
+        assertFalse(selection.canTickCollection(empty))
+        assertFalse(selection.isCollectionTicked(empty))
+    }
+
+    @Test
+    fun `collection ticks the user switched off stay off when the page reopens after rotation`() = runTest {
+        val first = makeCollection("First", a)
+        val second = makeCollection("Second", b)
+        val vm = viewModel()
+        vm.refresh()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        vm.toggleExportCollection(first)
+        vm.refresh()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        val selection = vm.uiState.value.selection
+        assertFalse(selection.isCollectionTicked(first))
+        assertTrue(selection.isCollectionTicked(second))
+        assertEquals(TickState.SOME, selection.collectionsState)
+    }
+
+    @Test
+    fun `the parent tick switches all collections off and on`() = runTest {
+        makeCollection("First", a)
+        makeCollection("Second", b)
+        val vm = viewModel()
+        vm.refresh()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        vm.toggleAllExportCollections()
+        assertEquals(TickState.NONE, vm.uiState.value.selection.collectionsState)
+        vm.toggleAllExportCollections()
+        assertEquals(TickState.ALL, vm.uiState.value.selection.collectionsState)
+    }
+
+    @Test
+    fun `a collection created after the page was opened is ticked when the page refreshes`() = runTest {
+        val vm = viewModel()
+        vm.refresh()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        val later = makeCollection("Later", a)
+        vm.refresh()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(vm.uiState.value.selection.isCollectionTicked(later))
+    }
+
+    @Test
+    fun `the open Import sheet keeps collection switches, modes and title ticks when the page reopens`() = runTest {
+        makeCollection("Sunday night", old)
+        reader.text = mixedFileText(cols = listOf(
+            CollectionFile("Sunday night", listOf(a, b)), CollectionFile("Road trip", listOf(a, b)),
+        ))
+        val vm = viewModel()
+        vm.pick()
+        vm.updateSession {
+            it.setCollectionMode("Sunday night", ImportMode.REPLACE)
+                .setCollectionEnabled("Road trip", false)
+                .toggleCollectionTitle("Sunday night", "tt2")
+        }
+        val before = (vm.uiState.value.import as ImportUi.Review).session
+        vm.refresh()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        val after = (vm.uiState.value.import as ImportUi.Review).session
+        assertEquals(before, after)
+        assertEquals(ImportMode.REPLACE, after.collectionModeOf("Sunday night"))
+        assertFalse(after.isCollectionEnabled("Road trip"))
+        assertFalse(after.isCollectionTitleTicked("Sunday night", "tt2"))
+    }
+
+    @Test
+    fun `the result lists Disliked and the collections with created, added and removed counts`() = runTest {
+        taste.toggleLike(a)
+        makeCollection("Sunday night", old, b)
+        reader.text = mixedFileText(
+            disliked = listOf(a),
+            cols = listOf(CollectionFile("sunday night", listOf(b, c)), CollectionFile("Road trip", listOf(a, c))),
+        )
+        val vm = viewModel()
+        vm.pick()
+        vm.updateSession { it.setCollectionMode("sunday night", ImportMode.REPLACE) }
+        vm.confirmImport()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        val result = vm.uiState.value.import as ImportUi.Result
+        assertEquals(listOf(ResultLine(TransferList.DISLIKED, ImportMode.MERGE, added = 1, removed = 0)), result.lines)
+        assertEquals(
+            listOf(
+                CollectionImportResult("sunday night", created = false, added = 1, removed = 1),
+                CollectionImportResult("Road trip", created = true, added = 2, removed = 0),
+            ),
+            result.collections,
+        )
+        assertEquals(setOf("tt2", "tt3"), collectionIds("Sunday night").toSet())
+        assertEquals(setOf("tt1", "tt3"), collectionIds("Road trip").toSet())
+    }
+
+    @Test
+    fun `undo brings back the collections and the likes the import changed`() = runTest {
+        taste.toggleLike(a)
+        makeCollection("Sunday night", old)
+        val before = collections.observeAll().first().toSet()
+        reader.text = mixedFileText(
+            disliked = listOf(a),
+            cols = listOf(CollectionFile("Sunday night", listOf(b)), CollectionFile("Road trip", listOf(c))),
+        )
+        val vm = viewModel()
+        vm.pick()
+        vm.updateSession { it.setCollectionMode("Sunday night", ImportMode.REPLACE) }
+        vm.confirmImport()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        vm.undoImport()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(before, collections.observeAll().first().toSet())
+        assertEquals(listOf("tt1"), likedIds())
+        assertEquals(ImportUi.None, vm.uiState.value.import)
+    }
+
+    @Test
+    fun `a file with collections from a newer version is refused`() = runTest {
+        reader.text = mixedFileText(cols = listOf(CollectionFile("A", listOf(a))), version = 2)
+        assertEquals(ImportUi.Problem(ImportProblem.NEWER_VERSION), viewModel().pick())
+    }
+
+    @Test
+    fun `a file with only collections opens the review with the parent`() = runTest {
+        reader.text = mixedFileText(cols = listOf(CollectionFile("A", listOf(a)), CollectionFile("B", listOf(b))))
+        val review = viewModel().pick() as ImportUi.Review
+        assertEquals(2, review.session.preview.collections.size)
+        assertEquals(TickState.ALL, review.session.collectionsState)
+        assertEquals(2, review.session.addCount)
+    }
+
+    @Test
+    fun `a single collection file still has the parent with one child`() = runTest {
+        reader.text = mixedFileText(cols = listOf(CollectionFile("Solo", listOf(a))))
+        val review = viewModel().pick() as ImportUi.Review
+        assertEquals(1, review.session.preview.collections.size)
+        assertEquals(TickState.ALL, review.session.collectionsState)
+    }
+
+    @Test
+    fun `a file whose collections have no titles is reported as empty`() = runTest {
+        reader.text = mixedFileText(cols = listOf(CollectionFile("A", emptyList())))
+        assertEquals(ImportUi.Problem(ImportProblem.EMPTY), viewModel().pick())
+    }
+
+    @Test
+    fun `an import does not change Last export`() = runTest {
+        reader.text = mixedFileText(disliked = listOf(a), cols = listOf(CollectionFile("A", listOf(b))))
+        val vm = viewModel()
+        vm.pick()
+        vm.confirmImport()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(earlierExport, lastExportStore.lastExport.first())
+        assertEquals(earlierExport, vm.uiState.value.lastExport)
     }
 }

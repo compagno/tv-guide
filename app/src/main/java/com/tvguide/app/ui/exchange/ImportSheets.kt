@@ -63,7 +63,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import androidx.compose.ui.graphics.graphicsLayer
+import com.tvguide.app.domain.exchange.CollectionImportResult
 import com.tvguide.app.domain.exchange.ImportMode
+import com.tvguide.app.ui.collections.CollectionsIcon
 import com.tvguide.app.domain.exchange.ImportSession
 import com.tvguide.app.domain.exchange.ListPreview
 import com.tvguide.app.domain.exchange.TransferList
@@ -102,6 +105,7 @@ fun ImportOverlay(
     onUndo: () -> Unit,
     onUpdateSession: ((ImportSession) -> ImportSession) -> Unit,
     onToggleExpanded: (TransferList) -> Unit,
+    onToggleCollectionExpanded: (String) -> Unit,
 ) {
     if (import is ImportUi.None) return
     // One frame for all states, so the sheet stays open while its content changes (review, then result).
@@ -109,12 +113,12 @@ fun ImportOverlay(
         when (import) {
             ImportUi.None -> Unit
             is ImportUi.Review -> {
-                SheetHeader("Import lists", onClose)
-                ReviewBody(import, onUpdateSession, onToggleExpanded, Modifier.weight(1f))
+                SheetHeader("Import", onClose)
+                ReviewBody(import, onUpdateSession, onToggleExpanded, onToggleCollectionExpanded, Modifier.weight(1f))
                 ReviewFooter(import.session, onConfirm)
             }
             is ImportUi.Problem -> {
-                SheetHeader("Import lists", onClose)
+                SheetHeader("Import", onClose)
                 ProblemBody(import.problem)
                 SheetFooter {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
@@ -124,7 +128,7 @@ fun ImportOverlay(
                 }
             }
             is ImportUi.Result -> {
-                ResultBody(import.lines)
+                ResultBody(import.lines, import.collections)
                 SheetFooter {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
                         ExchangeButton("Undo import", onUndo, Modifier.weight(1f), style = ButtonStyle.SECONDARY)
@@ -142,7 +146,7 @@ fun ImportOverlay(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SheetFrame(onDismiss: () -> Unit, fillsHeight: Boolean, content: @Composable ColumnScope.() -> Unit) {
+internal fun SheetFrame(onDismiss: () -> Unit, fillsHeight: Boolean, content: @Composable ColumnScope.() -> Unit) {
     val layout = LocalLayoutSpec.current
     when (currentSheetKind()) {
         SheetKind.BOTTOM -> ModalBottomSheet(
@@ -179,7 +183,7 @@ private fun SheetFrame(onDismiss: () -> Unit, fillsHeight: Boolean, content: @Co
 }
 
 @Composable
-private fun SheetHeader(title: String, onClose: () -> Unit) {
+internal fun SheetHeader(title: String, onClose: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = Spacing.Sm, top = Spacing.Sm, bottom = Spacing.Sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -194,7 +198,7 @@ private fun SheetHeader(title: String, onClose: () -> Unit) {
 
 /** Bottom strip of a sheet: a divider line and room for the summary and buttons. */
 @Composable
-private fun SheetFooter(content: @Composable ColumnScope.() -> Unit) {
+internal fun SheetFooter(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().background(AppColors.Surface)) {
         Box(Modifier.fillMaxWidth().size(1.dp).background(AppColors.Outline))
         Column(
@@ -208,14 +212,21 @@ private fun SheetFooter(content: @Composable ColumnScope.() -> Unit) {
 // ---- review ----
 
 @Composable
-private fun ReviewBody(review: ImportUi.Review, onUpdateSession: ((ImportSession) -> ImportSession) -> Unit, onToggleExpanded: (TransferList) -> Unit, modifier: Modifier) {
+private fun ReviewBody(
+    review: ImportUi.Review,
+    onUpdateSession: ((ImportSession) -> ImportSession) -> Unit,
+    onToggleExpanded: (TransferList) -> Unit,
+    onToggleCollectionExpanded: (String) -> Unit,
+    modifier: Modifier,
+) {
     val clock = Clock.systemDefaultZone()
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.Lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.Md),
     ) {
         FileRow(review.fileName, ExchangeText.fileDetails(review.exportedAt, review.file.titleCount, clock.zone))
-        Text("Switch off any list you do not want. For the others choose Merge or Replace.", style = MaterialTheme.typography.bodyMedium, color = AppColors.OnMuted)
+        Text("Switch off anything you do not want. For the rest choose Merge or Replace.", style = MaterialTheme.typography.bodyMedium, color = AppColors.OnMuted)
+        ImportSectionLabel("Lists")
         TransferList.entries.forEach { list ->
             val preview = review.session.preview.lists.firstOrNull { it.list == list }
             if (preview == null) {
@@ -224,7 +235,17 @@ private fun ReviewBody(review: ImportUi.Review, onUpdateSession: ((ImportSession
                 ListCard(preview, review.session, list in review.expanded, onUpdateSession) { onToggleExpanded(list) }
             }
         }
+        if (review.session.preview.collections.isNotEmpty()) {
+            ImportSectionLabel("Collections")
+            CollectionsImportCard(review, onUpdateSession, onToggleCollectionExpanded)
+        }
     }
+}
+
+/** Small upper-case heading in the review ("LISTS", "COLLECTIONS"). */
+@Composable
+internal fun ImportSectionLabel(text: String) {
+    Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = AppColors.OnMuted, modifier = Modifier.padding(top = Spacing.Xs))
 }
 
 @Composable
@@ -242,7 +263,7 @@ private fun FileRow(name: String, details: String) {
     }
 }
 
-private val ListCardShape = RoundedCornerShape(20.dp)
+internal val ListCardShape = RoundedCornerShape(20.dp)
 
 /** A list that has no titles in the file: shown dimmed, switched off, so the user sees why it cannot be chosen. */
 @Composable
@@ -259,7 +280,7 @@ private fun EmptyListCard(list: TransferList) {
 }
 
 @Composable
-private fun ListTitleBlock(name: String, subtitle: String, modifier: Modifier = Modifier, dimmed: Boolean = false) {
+internal fun ListTitleBlock(name: String, subtitle: String, modifier: Modifier = Modifier, dimmed: Boolean = false) {
     Column(modifier) {
         Text(name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = if (dimmed) AppColors.OnMuted else AppColors.OnBackground)
         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
@@ -293,6 +314,7 @@ private fun ListCard(
         if (on) {
             Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(Spacing.Md)) {
                 ModeSwitch(session.modeOf(list)) { mode -> onUpdateSession { s -> s.setMode(list, mode) } }
+                ClashNote(list, preview.clashCount)
                 when {
                     session.modeOf(list) == ImportMode.REPLACE -> ReplaceDetails(preview)
                     preview.newTitles.isEmpty() -> NoteBox(NoteTone.INFO, Icons.Filled.Info) {
@@ -306,9 +328,21 @@ private fun ListCard(
     }
 }
 
+/** Amber note: titles that move between Liked and Disliked because a title cannot be both. */
+@Composable
+private fun ClashNote(list: TransferList, clashCount: Int) {
+    if (clashCount == 0) return
+    val text = when (list) {
+        TransferList.LIKED -> "${titlesText(clashCount)} in the file ${if (clashCount == 1) "is" else "are"} Disliked on this phone. ${if (clashCount == 1) "It" else "They"} will be Liked instead (a title cannot be both)."
+        TransferList.DISLIKED -> "$clashCount of these ${if (clashCount == 1) "is" else "are"} in your Liked list. ${if (clashCount == 1) "It" else "They"} will be removed from Liked (a title cannot be both)."
+        TransferList.WATCH_LATER -> return
+    }
+    NoteBox(NoteTone.WARNING, Icons.Filled.Warning) { Text(text) }
+}
+
 /** The Merge | Replace choice. Replace is amber because it can remove titles. */
 @Composable
-private fun ModeSwitch(mode: ImportMode, onSelect: (ImportMode) -> Unit) {
+internal fun ModeSwitch(mode: ImportMode, onSelect: (ImportMode) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(AppColors.SurfaceVariant).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -349,7 +383,7 @@ private fun ReplaceDetails(preview: ListPreview) {
 }
 
 @Composable
-private fun DeltaChip(text: String, fill: Color, textColor: Color) {
+internal fun DeltaChip(text: String, fill: Color, textColor: Color) {
     Box(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(16.dp)).background(fill).padding(horizontal = Spacing.Md), contentAlignment = Alignment.Center) {
         Text(text, style = MaterialTheme.typography.labelLarge, color = textColor)
     }
@@ -390,7 +424,7 @@ private fun MergeDetails(
 
 /** One new title: small poster, name, "TV - 2022", tick box. Unticked titles are dimmed. */
 @Composable
-private fun TitleRow(title: Title, ticked: Boolean, onToggle: () -> Unit) {
+internal fun TitleRow(title: Title, ticked: Boolean, onToggle: () -> Unit) {
     val dim = if (ticked) 1f else 0.5f
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp)
@@ -422,26 +456,32 @@ private fun titleFacts(title: Title): String {
 /** Summary line and the one confirm button; the button says what will happen. */
 @Composable
 private fun ReviewFooter(session: ImportSession, onConfirm: () -> Unit) {
-    val enabledLists = session.preview.lists.count { session.isEnabled(it.list) }
+    val enabledItems = session.preview.lists.count { session.isEnabled(it.list) } +
+        session.preview.collections.count { session.isCollectionEnabled(it.name) }
     val add = session.addCount
     val remove = session.removeCount
+    val created = session.createdCount
     val summary: String?
     val label: String
     var style = ButtonStyle.PRIMARY
     when {
-        enabledLists == 0 -> {
+        enabledItems == 0 -> {
             summary = null
-            label = "Choose at least one list"
+            label = "Choose at least one item"
             style = ButtonStyle.DISABLED
         }
         add == 0 && remove == 0 -> {
-            summary = if (session.preview.nothingNew) "Every title in this file is already in your lists." else "No titles selected."
+            summary = if (session.preview.nothingNew) "Every title in this file is already on this phone." else "No titles selected."
             label = "Nothing to import"
             style = ButtonStyle.DISABLED
         }
         else -> {
-            val parts = listOfNotNull(if (add > 0) "add ${titlesText(add)}" else null, if (remove > 0) "remove ${titlesText(remove)}" else null)
-            summary = "This will ${parts.joinToString(" and ")}."
+            val parts = listOfNotNull(
+                if (add > 0) "add ${titlesText(add)}" else null,
+                if (remove > 0) "remove ${titlesText(remove)}" else null,
+                if (created > 0) "create $created ${if (created == 1) "collection" else "collections"}" else null,
+            )
+            summary = "This will ${joinWithAnd(parts)}."
             label = if (remove > 0) "Import and remove $remove" else "Import ${titlesText(add)}"
             if (remove > 0) style = ButtonStyle.WARNING
         }
@@ -453,6 +493,10 @@ private fun ReviewFooter(session: ImportSession, onConfirm: () -> Unit) {
         ExchangeButton(label, onConfirm, Modifier.fillMaxWidth(), style = style)
     }
 }
+
+/** "a", "a and b", "a, b and c". */
+private fun joinWithAnd(parts: List<String>): String =
+    if (parts.size <= 1) parts.joinToString("") else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
 
 // ---- problem and result ----
 
@@ -475,31 +519,50 @@ private fun ProblemBody(problem: ImportProblem) {
 }
 
 @Composable
-private fun ResultBody(lines: List<ResultLine>) {
+private fun ResultBody(lines: List<ResultLine>, collections: List<CollectionImportResult>) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.Lg, vertical = Spacing.Md),
         verticalArrangement = Arrangement.spacedBy(Spacing.Md),
     ) {
-        BigState(CircleTone.SUCCESS, Icons.Filled.Check, "Import complete", "Your lists are updated. Liked shows will get new-episode alerts.")
+        BigState(CircleTone.SUCCESS, Icons.Filled.Check, "Import complete", "Your lists and collections are updated. Liked shows will get new-episode alerts.")
         lines.forEach { ResultRow(it) }
+        if (collections.isNotEmpty()) {
+            val created = collections.count { it.created }
+            val summary = "${collections.size} ${if (collections.size == 1) "collection" else "collections"} imported" +
+                if (created > 0) ", $created created" else ""
+            ResultRow(CollectionsIcon, "Collections", summary)
+            collections.forEach { result ->
+                val text = when {
+                    result.created -> "Created with ${titlesText(result.added)}"
+                    result.removed > 0 -> "Replaced: ${titlesText(result.removed)} removed, ${result.added} added"
+                    else -> "${titlesText(result.added)} added"
+                }
+                ResultRow(CollectionsIcon, result.name, text, Modifier.padding(start = Spacing.Lg))
+            }
+        }
     }
 }
 
 @Composable
 private fun ResultRow(line: ResultLine) {
-    val icon: ImageVector = if (line.list == TransferList.LIKED) Icons.Filled.ThumbUp else BookmarkFilled
     val text = when (line.mode) {
         ImportMode.MERGE -> "${titlesText(line.added)} added"
         ImportMode.REPLACE -> "Replaced: ${titlesText(line.removed)} removed, ${line.added} added"
     }
+    val icon: ImageVector = if (line.list == TransferList.WATCH_LATER) BookmarkFilled else Icons.Filled.ThumbUp
+    ResultRow(icon, line.list.displayName, text, iconModifier = if (line.list == TransferList.DISLIKED) Modifier.graphicsLayer { scaleY = -1f } else Modifier)
+}
+
+@Composable
+private fun ResultRow(icon: ImageVector, name: String, text: String, modifier: Modifier = Modifier, iconModifier: Modifier = Modifier) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceVariant).padding(Spacing.Md),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceVariant).padding(Spacing.Md),
         horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = AppColors.OnBackground, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = AppColors.OnBackground, modifier = iconModifier.size(22.dp))
         Column {
-            Text(line.list.displayName, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground)
+            Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground)
             Text(text, style = MaterialTheme.typography.bodyMedium, color = AppColors.OnMuted)
         }
     }

@@ -28,4 +28,17 @@ object ExchangeText {
     fun fileDetails(exportedAt: Instant?, titleCount: Int, zone: ZoneId): String =
         if (exportedAt == null) titlesText(titleCount)
         else "Exported ${exportedAt.atZone(zone).format(dayFormat)} - ${titlesText(titleCount)}"
+
+    /** "3 lists and 2 collections selected": a part with zero is left out. */
+    fun selectionSummary(lists: Int, collections: Int): String {
+        val parts = listOfNotNull(
+            if (lists > 0) "$lists ${if (lists == 1) "list" else "lists"}" else null,
+            if (collections > 0) "$collections ${if (collections == 1) "collection" else "collections"}" else null,
+        )
+        return parts.joinToString(" and ") + " selected"
+    }
+
+    /** Subtitle of the "Collections" parent row: "All 4 collections" or "2 of 4 selected". */
+    fun collectionsParentSubtitle(selected: Int, total: Int): String =
+        if (selected == total) "All $total ${if (total == 1) "collection" else "collections"}" else "$selected of $total selected"
 }

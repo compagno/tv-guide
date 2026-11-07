@@ -18,6 +18,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.tracking.TrackingList
+import com.tvguide.app.ui.collections.CollectionDetailScreen
+import com.tvguide.app.ui.collections.CollectionsAppViewModel
+import com.tvguide.app.ui.collections.CollectionsScreen
 import com.tvguide.app.ui.components.AppSnackbar
 import com.tvguide.app.ui.components.tasteMessage
 import com.tvguide.app.ui.detail.TitleDetailScreen
@@ -43,6 +46,8 @@ import kotlinx.coroutines.launch
 fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: SearchViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val dislikedCount by viewModel.dislikedCount.collectAsStateWithLifecycle()
+    val collectionsApp: CollectionsAppViewModel = hiltViewModel()
+    val collections by collectionsApp.collections.collectAsStateWithLifecycle()
     val search by searchViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHost = remember { SnackbarHostState() }
     val scrollDistance = com.tvguide.app.ui.home.rememberScrollDistanceState() // survives rotation and other screens
@@ -113,6 +118,8 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         stack = stack,
         onStackChange = ::show,
         dislikedCount = dislikedCount,
+        collectionCount = collections?.size ?: 0,
+        existingCollectionIds = collections?.map { it.id }?.toSet(),
         snackbarHost = { SnackbarHost(snackbarHost) { data -> AppSnackbar(data) } },
     ) { destination ->
         when (destination) {
@@ -121,6 +128,12 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
             AppDestination.WatchLater -> MyListScreen(TrackingList.WATCH_LATER, onOpenTitle = ::openDetail, onBrowse = goHome)
             AppDestination.Disliked -> MyListScreen(TrackingList.DISLIKED, onOpenTitle = ::openDetail, onBrowse = goHome, onBack = goBack)
             AppDestination.ExportImport -> ExportImportScreen(snackbarHost)
+            AppDestination.Collections -> CollectionsScreen(onOpenCollection = { id -> show(stack.open(AppDestination.CollectionDetail(id))) })
+            is AppDestination.CollectionDetail -> CollectionDetailScreen(
+                collectionId = destination.collectionId,
+                onBack = goBack,
+                onOpenTitle = ::openDetail,
+            )
             AppDestination.SeeAllTop -> SeeAllTopScreen(state, actions, onBack = goBack)
             is AppDestination.SeeAllBecause -> SeeAllScreen(state, destination.likedId, actions, onBack = goBack)
             is AppDestination.Detail -> TitleDetailScreen(

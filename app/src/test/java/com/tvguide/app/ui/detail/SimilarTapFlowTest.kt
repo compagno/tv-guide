@@ -31,6 +31,9 @@ import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
+import com.tvguide.app.domain.collections.CollectionRepository
+import com.tvguide.app.testutil.InMemoryCollectionStore
+import com.tvguide.app.ui.collections.AddToCollectionViewModel
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeTitleDetailsRemote
 import com.tvguide.app.testutil.InMemoryTasteStore
@@ -79,6 +82,7 @@ class SimilarTapFlowTest {
         val watchLater = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
         val factory = viewModelFactory {
             initializer { TitleDetailViewModel(createSavedStateHandle(), repository, taste, watchLater, cache, clock, network) }
+            initializer { AddToCollectionViewModel(CollectionRepository(InMemoryCollectionStore(), clock)) }
         }
         return object : ViewModelStoreOwner, HasDefaultViewModelProviderFactory {
             override val viewModelStore: ViewModelStore = activity.viewModelStore
