@@ -45,15 +45,31 @@ class ListsExporter(
     private val lastExportStore: LastExportStore,
     private val clock: Clock,
 ) {
-    /** Writes the ticked lists to a file. */
+    /** Writes the ticked lists and collections to a file and records "Last export". */
     suspend fun export(selection: ExportSelection): ExportResult {
         if (!selection.canExport) return ExportResult.Blocked
+        val result = writeFile({ transfer.buildFile(selection) }, ExportFileName::forDate)
+        if (result is ExportResult.Success) lastExportStore.record(LastExport(clock.instant(), result.titleCount))
+        return result
+    }
+
+    /** Quick share of one collection. Never touches "Last export". Blocked when it is empty or gone. */
+    suspend fun exportCollection(id: Long): ExportResult {
+        val name = transfer.currentCollections().firstOrNull { it.id == id }?.name ?: return ExportResult.Blocked
+        return writeFile({ transfer.buildCollectionsFile(id) }) { date -> ExportFileName.forCollection(name, date) }
+    }
+
+    /** Quick share of all collections that have titles. Never touches "Last export". */
+    suspend fun exportAllCollections(): ExportResult =
+        writeFile({ transfer.buildCollectionsFile(null) }, ExportFileName::forAllCollections)
+
+    /** Builds the file, writes it, and turns every failure into a result. A file without titles is [ExportResult.Blocked]. */
+    private suspend fun writeFile(build: suspend () -> ListsFile, fileName: (LocalDate) -> String): ExportResult {
         return try {
-            val file = transfer.buildFile(selection)
-            if (file.isEmpty) return ExportResult.Blocked // the lists emptied after the user ticked them
-            val name = ExportFileName.forDate(LocalDate.ofInstant(clock.instant(), clock.zone))
+            val file = build()
+            if (file.isEmpty) return ExportResult.Blocked // nothing ticked, or everything emptied meanwhile
+            val name = fileName(LocalDate.ofInstant(clock.instant(), clock.zone))
             val written = writer.write(name, ListsFileCodec.encode(file))
-            lastExportStore.record(LastExport(clock.instant(), file.titleCount))
             ExportResult.Success(written, file.titleCount)
         } catch (cancelled: CancellationException) {
             throw cancelled

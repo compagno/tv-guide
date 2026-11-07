@@ -1,11 +1,13 @@
 package com.tvguide.app.domain.exchange
 
+import com.tvguide.app.domain.collections.CollectionRepository
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.taste.Taste
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
+import com.tvguide.app.testutil.InMemoryCollectionStore
 import com.tvguide.app.testutil.InMemoryTasteStore
 import com.tvguide.app.testutil.InMemoryWatchLaterStore
 import com.tvguide.app.testutil.MutableClock
@@ -23,7 +25,7 @@ class ListsTransferTest {
     private val clock = MutableClock(Instant.parse("2026-11-06T10:00:00Z"))
     private val taste = TasteRepository(InMemoryTasteStore(), clock)
     private val watchLater = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
-    private val transfer = ListsTransfer(taste, watchLater, clock)
+    private val transfer = ListsTransfer(taste, watchLater, CollectionRepository(InMemoryCollectionStore(), clock), clock)
 
     private val show = title("tv1", "Severance", genres = listOf("Drama", "Sci-Fi"), service = Service.APPLE_TV_PLUS, year = 2022)
     private val movie = title("tt2", "Coraline", kind = TitleKind.MOVIE, genres = listOf("Animation"), year = 2009)
@@ -51,16 +53,16 @@ class ListsTransferTest {
     // --- export ---
 
     @Test
-    fun `counts cover both sections of each list and ignore disliked titles`() = runTest {
+    fun `counts cover both sections of each list, disliked titles have their own count`() = runTest {
         like(show, movie)
         dislike(a)
         later(b)
-        assertEquals(mapOf(TransferList.LIKED to 2, TransferList.WATCH_LATER to 1), transfer.counts())
+        assertEquals(mapOf(TransferList.LIKED to 2, TransferList.WATCH_LATER to 1, TransferList.DISLIKED to 1), transfer.counts())
     }
 
     @Test
     fun `counts are zero for empty lists`() = runTest {
-        assertEquals(mapOf(TransferList.LIKED to 0, TransferList.WATCH_LATER to 0), transfer.counts())
+        assertEquals(mapOf(TransferList.LIKED to 0, TransferList.WATCH_LATER to 0, TransferList.DISLIKED to 0), transfer.counts())
     }
 
     @Test
@@ -295,7 +297,7 @@ class ListsTransferTest {
 
         val freshTaste = TasteRepository(InMemoryTasteStore(), clock)
         val freshLater = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
-        val fresh = ListsTransfer(freshTaste, freshLater, clock)
+        val fresh = ListsTransfer(freshTaste, freshLater, CollectionRepository(InMemoryCollectionStore(), clock), clock)
         val file = (ListsFileCodec.decode(text) as DecodeResult.Valid).file
         val preview = ImportPreview.build(file, fresh.currentLists())
         fresh.import(file, ImportSession.start(preview).toRequest())

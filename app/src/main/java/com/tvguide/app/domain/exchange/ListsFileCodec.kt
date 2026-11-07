@@ -26,12 +26,17 @@ import java.time.Instant
  */
 object ListsFileCodec {
     private const val VERSION = "version"
+
+    /** Same limit as the name dialog; longer names in a file are cut. */
+    private const val MAX_COLLECTION_NAME = 40
     private const val EXPORTED_AT = "exportedAt"
+    private const val COLLECTIONS = "collections"
 
     /** The JSON key of each list. Never change an existing key: old files would stop working. */
     private fun keyOf(list: TransferList): String = when (list) {
         TransferList.LIKED -> "liked"
         TransferList.WATCH_LATER -> "watch_later"
+        TransferList.DISLIKED -> "disliked"
     }
 
     /** JSON text for [file]. Empty lists are left out. */
@@ -43,6 +48,8 @@ object ListsFileCodec {
                 val titles = file.lists[list].orEmpty()
                 if (titles.isNotEmpty()) put(keyOf(list), buildJsonArray { titles.forEach { add(titleToJson(it)) } })
             }
+            val withTitles = file.collections.filter { it.titles.isNotEmpty() }
+            if (withTitles.isNotEmpty()) put(COLLECTIONS, buildJsonArray { withTitles.forEach { add(collectionToJson(it)) } })
         }
         return root.toString()
     }
@@ -68,7 +75,29 @@ object ListsFileCodec {
             val array = element as? JsonArray ?: return DecodeResult.Invalid
             lists[list] = array.mapNotNull { titleFromJson(it) }.distinctBy { it.id }
         }
-        return DecodeResult.Valid(ListsFile(version, lists, exportedAtOf(root)))
+        val collections = root[COLLECTIONS]?.let { element ->
+            val array = element as? JsonArray ?: return DecodeResult.Invalid
+            readCollections(array)
+        }.orEmpty()
+        return DecodeResult.Valid(ListsFile(version, lists, exportedAtOf(root), collections))
+    }
+
+    /** Collections that have a usable name; a repeated name (ignoring case) keeps the first. */
+    private fun readCollections(array: JsonArray): List<CollectionFile> {
+        val result = mutableListOf<CollectionFile>()
+        array.forEach { element ->
+            val json = element as? JsonObject ?: return@forEach
+            val name = json.text("name")?.trim()?.take(MAX_COLLECTION_NAME)?.trimEnd().orEmpty()
+            if (name.isEmpty() || result.any { it.name.equals(name, ignoreCase = true) }) return@forEach
+            val titles = (json["titles"] as? JsonArray).orEmpty().mapNotNull { titleFromJson(it) }.distinctBy { it.id }
+            result += CollectionFile(name, titles)
+        }
+        return result
+    }
+
+    private fun collectionToJson(collection: CollectionFile): JsonObject = buildJsonObject {
+        put("name", collection.name)
+        put("titles", buildJsonArray { collection.titles.forEach { add(titleToJson(it)) } })
     }
 
     private fun exportedAtOf(root: JsonObject): Instant? =

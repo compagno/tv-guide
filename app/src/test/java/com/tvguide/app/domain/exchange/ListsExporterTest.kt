@@ -1,7 +1,9 @@
 package com.tvguide.app.domain.exchange
 
+import com.tvguide.app.domain.collections.CollectionRepository
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
+import com.tvguide.app.testutil.InMemoryCollectionStore
 import com.tvguide.app.testutil.InMemoryTasteStore
 import com.tvguide.app.testutil.InMemoryWatchLaterStore
 import com.tvguide.app.testutil.MutableClock
@@ -23,7 +25,7 @@ class ListsExporterTest {
     private val clock = MutableClock(Instant.parse("2026-11-06T14:32:00Z"))
     private val taste = TasteRepository(InMemoryTasteStore(), clock)
     private val watchLater = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
-    private val transfer = ListsTransfer(taste, watchLater, clock)
+    private val transfer = ListsTransfer(taste, watchLater, CollectionRepository(InMemoryCollectionStore(), clock), clock)
     private val writer = RecordingFileWriter()
     private val lastExportStore = InMemoryLastExportStore()
     private val exporter = ListsExporter(transfer, writer, lastExportStore, clock)
@@ -53,8 +55,8 @@ class ListsExporterTest {
     fun `a successful export writes the file under the dated name and returns it`() = runTest {
         taste.toggleLike(title("tt1", "A"))
         val result = exporter.export(fullSelection()) as ExportResult.Success
-        assertEquals("tv-guide-lists-2026-11-06.json", result.file.fileName)
-        assertEquals("tv-guide-lists-2026-11-06.json", writer.written.single().first)
+        assertEquals("tv-guide-export-2026-11-06.json", result.file.fileName)
+        assertEquals("tv-guide-export-2026-11-06.json", writer.written.single().first)
         assertEquals(1, result.titleCount)
     }
 
