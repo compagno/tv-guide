@@ -65,10 +65,10 @@ class HomeRowTitlesTest {
     }
 
     @Test
-    fun `an empty Your picks row keeps its hint`() {
+    fun `with nothing liked the Your picks row is hidden, not shown empty`() {
         showHome(HomeUiState(isScanning = false))
-        compose.onNodeWithText("Your picks").assertExists()
-        compose.onNodeWithText("Tap the thumbs up on any title to add it here.").assertExists()
+        compose.onAllNodesWithText("Your picks").assertCountEquals(0)
+        compose.onAllNodesWithText("Tap the thumbs up on any title to add it here.").assertCountEquals(0)
     }
 
     @Test

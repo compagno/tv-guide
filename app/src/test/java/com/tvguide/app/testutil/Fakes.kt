@@ -161,6 +161,9 @@ class FakeUserPreferencesStore(initial: UserPreferences = UserPreferences()) : U
         state.value = state.value.copy(filters = filters)
     }
 
+    override suspend fun markLikeHintDone() {
+        state.value = state.value.copy(likeHintDone = true)
+    }
 }
 
 /** Scanner whose answer is scripted by the test; records every call. */
