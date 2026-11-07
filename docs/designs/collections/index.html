@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Collections - mockups</title><link rel="stylesheet" href="assets/base.css">
+<style>body{padding:32px;max-width:1100px;margin:auto}h1{font-size:28px;margin-bottom:6px}h2{margin-top:28px;font-size:18px}p,li{color:#aab;line-height:1.55;font-size:14px}ul{margin:8px 0 24px 20px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin:16px 0}.tile{background:#141822;border:1px solid #2F3647;border-radius:16px;padding:16px;text-decoration:none;color:#F2F4F8}.tile:hover{border-color:#8B7BFF}.tile b{display:block;margin-bottom:4px}.tile span{color:#9AA3B5;font-size:13px}</style></head><body>
+<h1>Named collections</h1>
+<p>Interactive mockups (proposal, not approved). Tap everything: sort menu, row menu, create / rename / delete (with validation and Undo), add titles picker, remove with Undo, add to collection from the detail screen, quick share, export ticks, import Merge / Replace. The grey bar at the top of each page jumps between states.</p>
+<h2>Flow</h2>
+<ul>
+<li><b>More menu</b> gets "Collections" (below Disliked, above Export and import). The page keeps More highlighted and the bottom bar / rail visible.</li>
+<li><b>Collections page</b>: rows (2x2 poster mosaic, name, "3 TV shows - 4 movies", up to 3 genre chips + "+N"), share icon and overflow (Rename, Share, Delete) per row, sort chip (Last added default, Name A to Z, Most titles; remembered), top-bar share for all collections, "New collection" extended FAB, empty state with a Create button.</li>
+<li><b>Collection details</b>: back, name, share, overflow (Rename, Delete). Counts + genre chips, TV Shows | Movies toggle (in the top bar on wide windows), cards like the Liked page plus an X to remove (Undo snackbar), "Add titles" FAB opening a picker sheet (saved titles with search, filter Liked / Watch later, ticks, one confirm button).</li>
+<li><b>Entry point from a title</b>: one new button on the detail screen, "Add to collection", beside Like / Dislike / Watch later. It opens a sheet with ticks per collection (instant, Undo toast) and "New collection". The button turns accent and reads "In Sunday night" / "In 2 collections" when the title is already in one. Cards get no new button (they stay uncluttered).</li>
+<li><b>Export / import</b>: Disliked is now a third list. Collections are ONE parent item ("Collections") with the individual collections nested below it (and, on import, their titles below that). The parent ticks or unticks all children and shows a partial state when only some are ticked. The export file is <code>tv-guide-export-YYYY-MM-DD.json</code>. On import, a collection not on the phone is badged "New" and is simply created. A file from quick share holds one collection (still shown under the parent).</li>
+</ul>
+<h2>Devices</h2><div class="tiles">
+<a class="tile" href="small-phone-portrait.html"><b>Small phone - portrait</b><span>360 x 640 dp</span></a>
+<a class="tile" href="small-phone-landscape.html"><b>Small phone - landscape</b><span>640 x 360 dp</span></a>
+<a class="tile" href="large-phone-portrait.html"><b>Large phone - portrait</b><span>412 x 915 dp</span></a>
+<a class="tile" href="large-phone-landscape.html"><b>Large phone - landscape</b><span>915 x 412 dp</span></a>
+<a class="tile" href="tablet-portrait.html"><b>Tablet - portrait</b><span>800 x 1280 dp</span></a>
+<a class="tile" href="tablet-landscape.html"><b>Tablet - landscape</b><span>1280 x 800 dp</span></a></div>
+<h2>Direct links</h2><div class="tiles">
+<a class="tile" href="small-phone-portrait.html?state=more"><b>More menu</b><span>With Collections entry</span></a>
+<a class="tile" href="small-phone-portrait.html?state=cols"><b>Collections page</b><span>Default sort</span></a>
+<a class="tile" href="small-phone-portrait.html?state=cols-sort"><b>Sort menu</b><span>Choice remembered</span></a>
+<a class="tile" href="small-phone-portrait.html?state=cols-menu"><b>Row menu</b><span>Rename, Share, Delete</span></a>
+<a class="tile" href="small-phone-portrait.html?state=cols-new-dup"><b>Create: duplicate name</b><span>Validation</span></a>
+<a class="tile" href="small-phone-portrait.html?state=cols-delete"><b>Delete confirm</b><span>Then Undo snackbar</span></a>
+<a class="tile" href="small-phone-portrait.html?state=cols-empty"><b>Empty state</b><span>No collections</span></a>
+<a class="tile" href="small-phone-portrait.html?state=cols-share"><b>Quick share (all)</b><span>Creating, then share sheet</span></a>
+<a class="tile" href="small-phone-portrait.html?state=det"><b>Collection details</b><span>TV Shows</span></a>
+<a class="tile" href="small-phone-portrait.html?state=det-picker"><b>Add titles picker</b><span>Sheet</span></a>
+<a class="tile" href="small-phone-portrait.html?state=det-empty"><b>Empty collection</b><span>Add titles button</span></a>
+<a class="tile" href="small-phone-portrait.html?state=det-removed"><b>Title removed</b><span>Undo snackbar</span></a>
+<a class="tile" href="small-phone-portrait.html?state=title"><b>Title detail with new button</b><span>In one collection</span></a>
+<a class="tile" href="small-phone-portrait.html?state=title-add"><b>Add to collection sheet</b><span>Ticks per collection</span></a>
+<a class="tile" href="small-phone-portrait.html?state=title-add-empty"><b>Add sheet, no collections</b><span>Create the first</span></a>
+<a class="tile" href="small-phone-portrait.html?state=hub"><b>Export and import page</b><span>Lists + Collections</span></a>
+<a class="tile" href="small-phone-portrait.html?state=import"><b>Import (merge default)</b><span>Lists and collections</span></a>
+<a class="tile" href="small-phone-portrait.html?state=import-replace"><b>Import: Replace</b><span>Numbers + warnings</span></a>
+<a class="tile" href="small-phone-portrait.html?state=import-cols"><b>Import: Collections part</b><span>New and existing</span></a>
+<a class="tile" href="tablet-landscape.html?state=import-one"><b>Single collection file</b><span>From quick share</span></a>
+<a class="tile" href="small-phone-portrait.html?state=import-result"><b>Import result + Undo</b><span>Small phone</span></a>
+<a class="tile" href="tablet-landscape.html?state=det"><b>Details on tablet</b><span>Toggle in top bar</span></a>
+<a class="tile" href="small-phone-landscape.html?state=title-add"><b>Add sheet, phone landscape</b><span>Full screen</span></a>
+</div></body></html>
