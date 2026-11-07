@@ -51,4 +51,6 @@ The owner can group titles into named collections (albums).
 - **Sorting:** default is last added at the top. The owner can change the order easily, and the choice is remembered on the device.
 - **Details page:** tapping a row opens a details page for that collection showing all the titles in it.
 - **Export / import:** collections must be handled by the existing export/import functionality too.
+  - **Quick share:** the Collections page and each collection's details page have a quick share option that exports just that collection (or collections) through the share sheet.
+  - **Main export/import (More menu):** the owner can pick which collections to include, in addition to the lists (Liked, Watch later). Import follows the same pick, replace or merge approach.
 - Use the designer? Yes (owner 2026-11-07). Not approved for building.
