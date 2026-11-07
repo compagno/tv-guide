@@ -188,7 +188,8 @@ fun HomeScreen(
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Adaptive(layout.posterWidth - 8.dp),
-                    contentPadding = PaddingValues(bottom = Spacing.Xl),
+                    // Every row already carries a Lg gap below it, so only the rest of the old bottom space is added.
+                    contentPadding = PaddingValues(bottom = Spacing.Xl - Spacing.Lg),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
                     // No vertical spacing here: every row carries its own bottom gap, so a row that is animating in or
                     // out brings its gap with it and nothing jumps.
@@ -250,8 +251,10 @@ private class HomeRows(
 
 @Composable
 private fun rememberHomeRows(state: HomeUiState, reducedMotion: Boolean): HomeRows {
-    val likedWanted = state.likedPreview.isNotEmpty()
+    // While the rows of a new section are loading (rowsLoaded is false) the rows keep their state: no collapse flicker.
+    val likedWanted = rememberSettled(state.likedPreview.isNotEmpty(), settled = state.rowsLoaded)
     val firstBecause = state.becauseRowsPreview.firstOrNull()
+    val becauseWanted = rememberSettled(firstBecause != null, settled = state.rowsLoaded)
     // Values from before the change: only a change after the rows were loaded animates (not app start, not a section switch).
     val rowsLoadedBefore = rememberPrevious(state.rowsLoaded)
     val likedWantedBefore = rememberPrevious(likedWanted)
@@ -259,7 +262,7 @@ private fun rememberHomeRows(state: HomeUiState, reducedMotion: Boolean): HomeRo
         likedReveal = rememberRowReveal(likedWanted, animateIn = rowsLoadedBefore),
         shownLiked = rememberLastNonEmpty(state.likedPreview),
         // The Because row animates only together with "Your picks" (the first like); later on it just appears.
-        becauseReveal = rememberRowReveal(firstBecause != null, animateIn = rowsLoadedBefore && !likedWantedBefore),
+        becauseReveal = rememberRowReveal(becauseWanted, animateIn = rowsLoadedBefore && !likedWantedBefore),
         shownFirstBecause = rememberLastNonEmpty(listOfNotNull(firstBecause)).firstOrNull(),
         reducedMotion = reducedMotion,
     )

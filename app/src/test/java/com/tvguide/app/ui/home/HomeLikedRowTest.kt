@@ -233,6 +233,22 @@ class HomeLikedRowTest {
         assertTrue("Top moves up in steps: $full > $middle > ${topRowY()}", full > middle && middle > topRowY())
     }
 
+    // ---- section switch ----
+
+    @Test
+    fun `while a new section loads Your picks does not collapse, and then nothing animates`() {
+        show(nothingLiked.copy(liked = likedSilo, becauseRows = becauseSilo))
+        val before = topRowY()
+        // The state of a section switch: nothing known yet, rows not loaded.
+        compose.runOnIdle { state = HomeUiState(isScanning = true, rowsLoaded = false, top = listOf(andor)) }
+        advance(400) // longer than a collapse (220 ms)
+        compose.onNodeWithText("Your picks").assertExists() // not collapsed, the placeholders only replace the other rows
+        // The new section has liked titles too: the row stays, nothing animates.
+        compose.runOnIdle { state = nothingLiked.copy(liked = likedSilo, becauseRows = becauseSilo) }
+        advance(1_000)
+        assertEquals(before, topRowY(), 0.5f)
+    }
+
     // ---- removing the last like ----
 
     @Test

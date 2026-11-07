@@ -66,6 +66,17 @@ fun <T> rememberPrevious(current: T): T {
     return previous
 }
 
+/**
+ * [value] while [settled], otherwise the last value returned. While the screen is between two states (a section switch)
+ * a row keeps what it was doing instead of collapsing and coming back.
+ */
+@Composable
+fun rememberSettled(value: Boolean, settled: Boolean): Boolean {
+    val holder = remember { PreviousHolder(value) }
+    if (settled) holder.value = value
+    return holder.value
+}
+
 private class PreviousHolder<T>(var value: T)
 
 /**

@@ -41,6 +41,15 @@ import com.tvguide.app.ui.theme.Sizes
 /** Corner radius of the hint bubble. */
 private val BubbleCorner = 12.dp
 
+/** Space left of the text; the close button on the right already has its own 48dp touch area. */
+private val BubbleStartPadding = 12.dp
+
+/** Space above and below the text. */
+private val BubbleTextPadding = 6.dp
+
+/** Size of the close icon inside its 48dp touch target. */
+private val CloseIconSize = 18.dp
+
 /** Side of the little square that forms the tail of the bubble. */
 private val TailSize = 12.dp
 
@@ -80,14 +89,14 @@ fun LikeHintBubble(
                 .clip(shape)
                 .background(AppColors.InfoNoteFill)
                 .border(1.dp, AppColors.InfoNoteBorder, shape)
-                .padding(start = 12.dp),
+                .padding(start = BubbleStartPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 "Like a title to get suggestions",
                 style = MaterialTheme.typography.bodySmall,
                 color = AppColors.InfoNoteText,
-                modifier = Modifier.weight(1f, fill = false).padding(vertical = 6.dp),
+                modifier = Modifier.weight(1f, fill = false).padding(vertical = BubbleTextPadding),
             )
             // 48dp touch target around an 18dp icon.
             Box(
@@ -97,7 +106,7 @@ fun LikeHintBubble(
                     .clickable(role = Role.Button, onClick = onDismiss),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Close, contentDescription = null, tint = AppColors.InfoNoteText, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Close, contentDescription = null, tint = AppColors.InfoNoteText, modifier = Modifier.size(CloseIconSize))
             }
         }
     }

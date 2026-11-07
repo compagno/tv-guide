@@ -220,7 +220,7 @@ private fun HeroSlide(
     // The slide is clickable, the hint bubble is NOT inside that clickable (its text stays a node of its own, and a tap
     // on its close button never opens the title).
     Box(modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize().clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxSize().clickable(onClick = onClick)) {
             // Backdrop: the poster, soft and zoomed (see the tiny decode below), on a gradient while it loads.
             Box(Modifier.fillMaxSize().background(fallbackGradient(title.name)))
             if (title.imageUrl != null) {
@@ -317,11 +317,12 @@ private fun HeroSlide(
                     )
                 }
             }
-    }
+        }
         // The hint is an overlay above the buttons (no layout space). Its left edge is 8dp from the hero edge; the tail
         // points at the middle of the Like button, which starts one padding in.
         val density = LocalDensity.current
-        val hintGap = Spacing.Sm
+        // The gap is larger than the tail (about 8.5dp) so the tip never touches the Like button.
+        val hintGap = Spacing.Md
         val hintStart = Spacing.Sm
         LikeHintBubble(
             visible = likeHint,

@@ -105,7 +105,13 @@ private fun MoreHeading(small: Boolean) {
 private fun MoreItems(dislikedCount: Int, onOpenDisliked: () -> Unit, onOpenExportImport: () -> Unit) {
     if (dislikedCount > 0) {
         // The core icon set has only thumb up, so the tile is flipped upside down (as on the Disliked button).
-        MoreItem("Disliked", onOpenDisliked, subtitle = titleCountText(dislikedCount), iconModifier = Modifier.graphicsLayer { scaleY = -1f }, icon = Icons.Filled.ThumbUp)
+        MoreItem(
+            label = "Disliked",
+            onClick = onOpenDisliked,
+            subtitle = titleCountText(dislikedCount),
+            icon = Icons.Filled.ThumbUp,
+            iconModifier = Modifier.graphicsLayer { scaleY = -1f },
+        )
     }
     MoreItem("Export and import lists", onOpenExportImport)
 }

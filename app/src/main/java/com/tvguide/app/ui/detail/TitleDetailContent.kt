@@ -300,11 +300,11 @@ private fun MetaLine(state: TitleDetailUiState) {
 /** Same-height box that centres its content, so all meta items share one centre line. */
 @Composable
 private fun MetaItem(tag: String, content: @Composable () -> Unit) {
-    Box(Modifier.height(META_ITEM_HEIGHT).testTag(tag), contentAlignment = Alignment.Center) { content() }
+    Box(Modifier.height(MetaItemHeight).testTag(tag), contentAlignment = Alignment.Center) { content() }
 }
 
 /** Height of every item of the meta line. */
-private val META_ITEM_HEIGHT = 24.dp
+private val MetaItemHeight = 24.dp
 
 /** Puts the text exactly in the middle of its line (no extra font padding above or below the digits). */
 private val CenteredLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
