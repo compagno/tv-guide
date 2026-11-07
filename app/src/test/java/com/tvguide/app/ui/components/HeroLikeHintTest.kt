@@ -63,7 +63,7 @@ abstract class HeroLikeHintTestBase {
                 }
             }
         }
-        compose.mainClock.advanceTimeByFrame()
+        advance(0)
     }
 
     private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
@@ -73,6 +73,15 @@ abstract class HeroLikeHintTestBase {
     private fun hintBounds() = compose.onNodeWithText(hintText).fetchSemanticsNode().boundsInRoot
 
     private fun likeButtonBounds() = compose.onNodeWithText("Like").fetchSemanticsNode().boundsInRoot
+
+    /**
+     * Steps the manual clock frame by frame and lets the UI thread catch up after each frame (recomposition, layout):
+     * advanceTimeBy in one go can skip the recompositions in between.
+     */
+    private fun advance(millis: Int) = repeat(millis / FRAME_MS + 1) {
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+    }
 
     @Test
     fun `the hint is shown at once with its text and a close button, no waiting for an animation`() {
@@ -92,8 +101,8 @@ abstract class HeroLikeHintTestBase {
         show()
         val heroWithHint = bounds("hero_banner")
         val belowWithHint = belowTop()
-        hintOn = false
-        compose.mainClock.advanceTimeBy(500)
+        compose.runOnIdle { hintOn = false }
+        advance(500)
         assertEquals(heroWithHint, bounds("hero_banner"))
         assertEquals(belowWithHint, belowTop(), 0.5f)
     }
@@ -104,7 +113,7 @@ abstract class HeroLikeHintTestBase {
         val hero = bounds("hero_banner")
         val hint = hintBounds()
         assertTrue("hint $hint must lie inside hero $hero", hint.left >= hero.left && hint.right <= hero.right && hint.top >= hero.top && hint.bottom <= hero.bottom)
-        assertFalse("hint must not overlap the Like button", hint.overlaps(likeButtonBounds()))
+        assertFalse("hint $hint must not overlap the Like button ${likeButtonBounds()}", hint.overlaps(likeButtonBounds()))
     }
 
     @Test
@@ -112,7 +121,7 @@ abstract class HeroLikeHintTestBase {
         show()
         val hint = hintBounds()
         val like = likeButtonBounds()
-        assertTrue("hint must end above the button", hint.bottom <= like.top)
+        assertTrue("hint $hint must end above the button $like", hint.bottom <= like.top)
         assertTrue("hint $hint must be over the button centre ${like.center.x}", hint.left <= like.center.x && like.center.x <= hint.right)
     }
 
@@ -135,9 +144,8 @@ abstract class HeroLikeHintTestBase {
         show(reducedMotion = true)
         compose.onNodeWithContentDescription("Dismiss hint").performClick()
         assertEquals(1, dismissCount)
-        hintOn = false
-        compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { hintOn = false }
+        advance(100)
         compose.onAllNodesWithText(hintText).assertCountEquals(0)
     }
 
@@ -151,10 +159,10 @@ abstract class HeroLikeHintTestBase {
     @Test
     fun `when the state turns off the hint fades for 150 ms and then leaves no trace`() {
         show()
-        hintOn = false
-        compose.mainClock.advanceTimeBy(60)
+        compose.runOnIdle { hintOn = false }
+        advance(60)
         compose.onNodeWithText(hintText).assertExists() // still fading out
-        compose.mainClock.advanceTimeBy(200)
+        advance(200)
         compose.onAllNodesWithText(hintText).assertCountEquals(0)
         compose.onAllNodesWithText("Dismiss hint").assertCountEquals(0)
     }
@@ -169,9 +177,9 @@ abstract class HeroLikeHintTestBase {
     @Test
     fun `the hint never returns by itself once it is off`() {
         show()
-        hintOn = false
-        compose.mainClock.advanceTimeBy(500)
-        compose.mainClock.advanceTimeBy(5_000)
+        compose.runOnIdle { hintOn = false }
+        advance(500)
+        advance(5_000)
         compose.onAllNodesWithText(hintText).assertCountEquals(0)
     }
 
@@ -195,3 +203,6 @@ class HeroLikeHintLandscapeTest : HeroLikeHintTestBase()
 /** Tablet portrait. */
 @Config(sdk = [34], qualifiers = "w800dp-h1280dp-port")
 class HeroLikeHintTabletTest : HeroLikeHintTestBase()
+
+/** One frame of the test clock. */
+private const val FRAME_MS = 16

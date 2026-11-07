@@ -39,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import com.tvguide.app.domain.hero.HeroPlayback
@@ -96,6 +98,9 @@ fun HeroBanner(
     reducedMotion: Boolean = rememberReducedMotion(),
     /** True while the page under the hero scrolls: the hero then stands still so scrolling gets all the frame time. */
     isListScrolling: () -> Boolean = { false },
+    /** Show the one-time "Like a title to get suggestions" bubble on the Like button of the visible slide. */
+    likeHint: Boolean = false,
+    onDismissLikeHint: () -> Unit = {},
 ) {
     if (items.isEmpty()) return
     val layout = LocalLayoutSpec.current
@@ -138,6 +143,8 @@ fun HeroBanner(
                     heroWidth = heroWidth,
                     active = pagerState.currentPage == page,
                     reducedMotion = reducedMotion,
+                    likeHint = likeHint && pagerState.currentPage == page,
+                    onDismissLikeHint = onDismissLikeHint,
                     onToggleLike = { onToggleLike(items[page]) },
                     onToggleDislike = { onToggleDislike(items[page]) },
                     onClick = { onClick(items[page]) },
@@ -190,6 +197,8 @@ private fun HeroSlide(
     heroWidth: Dp,
     active: Boolean,
     reducedMotion: Boolean,
+    likeHint: Boolean,
+    onDismissLikeHint: () -> Unit,
     onToggleLike: () -> Unit,
     onToggleDislike: () -> Unit,
     onClick: () -> Unit,
@@ -197,6 +206,8 @@ private fun HeroSlide(
 ) {
     val layout = LocalLayoutSpec.current
     val title = item.title
+    // Width of the Like button, to point the hint's tail at its middle. Read only while drawing the tail.
+    val likeWidthPx = remember { mutableIntStateOf(0) }
     val wide = layout.useNavRail
     // Slow zoom: the active slide's backdrop eases from 110% down to 100% over 6 seconds.
     // The animated value is only READ inside graphicsLayer below (draw phase), so each animation frame redraws the
@@ -206,112 +217,137 @@ private fun HeroSlide(
         animationSpec = tween(if (reducedMotion) 0 else 6_000),
         label = "heroZoom",
     )
-    Box(modifier.fillMaxSize().clickable(onClick = onClick)) {
-        // Backdrop: the poster, soft and zoomed (see the tiny decode below), on a gradient while it loads.
-        Box(Modifier.fillMaxSize().background(fallbackGradient(title.name)))
-        if (title.imageUrl != null) {
-            // The backdrop is decoded at a tiny size and stretched: that IS the blur. A real blur (RenderEffect) is
-            // recomputed by the GPU every frame while the hero moves, which made scrolling Home jittery.
-            val backdropRequest = ImageRequest.Builder(LocalContext.current)
-                .data(title.imageUrl)
-                .size(BACKDROP_WIDTH_PX, BACKDROP_HEIGHT_PX)
-                .build()
-            AsyncImage(
-                model = backdropRequest,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Low, // smooth upscaling of the tiny picture = the blur
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val scale = 1.1f * zoom.value
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = 0.9f
-                    },
-            )
-        }
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to AppColors.HeroScrimTop, 0.45f to AppColors.HeroScrimMid, 1f to AppColors.HeroScrimBottom,
+    // The slide is clickable, the hint bubble is NOT inside that clickable (its text stays a node of its own, and a tap
+    // on its close button never opens the title).
+    Box(modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().clickable(onClick = onClick)) {
+            // Backdrop: the poster, soft and zoomed (see the tiny decode below), on a gradient while it loads.
+            Box(Modifier.fillMaxSize().background(fallbackGradient(title.name)))
+            if (title.imageUrl != null) {
+                // The backdrop is decoded at a tiny size and stretched: that IS the blur. A real blur (RenderEffect) is
+                // recomputed by the GPU every frame while the hero moves, which made scrolling Home jittery.
+                val backdropRequest = ImageRequest.Builder(LocalContext.current)
+                    .data(title.imageUrl)
+                    .size(BACKDROP_WIDTH_PX, BACKDROP_HEIGHT_PX)
+                    .build()
+                AsyncImage(
+                    model = backdropRequest,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    filterQuality = FilterQuality.Low, // smooth upscaling of the tiny picture = the blur
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val scale = 1.1f * zoom.value
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 0.9f
+                        },
+                )
+            }
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to AppColors.HeroScrimTop, 0.45f to AppColors.HeroScrimMid, 1f to AppColors.HeroScrimBottom,
+                    ),
                 ),
-            ),
-        )
-        // Sharp poster: top right on phones (34% of the width, at most 132dp), centred right on wide windows.
-        PosterImage(
-            title,
-            Modifier
-                .align(if (wide) Alignment.CenterEnd else Alignment.TopEnd)
-                .padding(if (wide) Spacing.Xl else Spacing.Lg)
-                .then(if (wide) Modifier.fillMaxHeight(0.78f) else Modifier.width(layout.heroPosterWidth(heroWidth)))
-                .aspectRatio(2f / 3f)
-                .clip(MaterialTheme.shapes.medium),
-            showScrim = false,
-        )
-        // The text is narrower than the space left of the poster, so the two never overlap. The buttons sit at the
-        // bottom, below the poster, so their row may use the full width: that keeps "Liked" and "Disliked"
-        // on one line even on small phones.
-        val textWidthFraction = if (wide) 0.55f else 0.6f
-        Column(
-            Modifier
-                .align(Alignment.BottomStart)
-                .padding(Spacing.Lg)
-                .fillMaxWidth(),
-        ) {
-            Text(
-                kicker(item),
-                modifier = Modifier.fillMaxWidth(textWidthFraction),
-                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.sp),
-                color = AppColors.AccentSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
-            val titleSize = layout.heroTitleSize(heroWidth)
-            Text(
-                title.name,
-                style = MaterialTheme.typography.headlineLarge.copy(fontSize = titleSize, lineHeight = titleSize * 1.1f),
-                color = AppColors.OnBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(textWidthFraction).padding(vertical = if (layout.isShort) Spacing.Xs else Spacing.Sm),
+            // Sharp poster: top right on phones (34% of the width, at most 132dp), centred right on wide windows.
+            PosterImage(
+                title,
+                Modifier
+                    .align(if (wide) Alignment.CenterEnd else Alignment.TopEnd)
+                    .padding(if (wide) Spacing.Xl else Spacing.Lg)
+                    .then(if (wide) Modifier.fillMaxHeight(0.78f) else Modifier.width(layout.heroPosterWidth(heroWidth)))
+                    .aspectRatio(2f / 3f)
+                    .clip(MaterialTheme.shapes.medium),
+                showScrim = false,
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth(textWidthFraction).padding(bottom = if (layout.isShort) Spacing.Sm else Spacing.Md),
+            // The text is narrower than the space left of the poster, so the two never overlap. The buttons sit at the
+            // bottom, below the poster, so their row may use the full width: that keeps "Liked" and "Disliked"
+            // on one line even on small phones.
+            val textWidthFraction = if (wide) 0.55f else 0.6f
+            Column(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(Spacing.Lg)
+                    .fillMaxWidth(),
             ) {
-                title.genres.firstOrNull()?.let { genre ->
-                    Text(
-                        genre,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.clip(PillShape).background(AppColors.GlassFill).padding(horizontal = 8.dp, vertical = 2.dp),
+                Text(
+                    kicker(item),
+                    modifier = Modifier.fillMaxWidth(textWidthFraction),
+                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.sp),
+                    color = AppColors.AccentSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val titleSize = layout.heroTitleSize(heroWidth)
+                Text(
+                    title.name,
+                    style = MaterialTheme.typography.headlineLarge.copy(fontSize = titleSize, lineHeight = titleSize * 1.1f),
+                    color = AppColors.OnBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(textWidthFraction).padding(vertical = if (layout.isShort) Spacing.Xs else Spacing.Sm),
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(textWidthFraction).padding(bottom = if (layout.isShort) Spacing.Sm else Spacing.Md),
+                ) {
+                    title.genres.firstOrNull()?.let { genre ->
+                        Text(
+                            genre,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.clip(PillShape).background(AppColors.GlassFill).padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                    title.year?.let { Text(it.toString(), style = MaterialTheme.typography.bodySmall, color = AppColors.OnHeroMuted) }
+                    title.rating?.let { Text("★ $it", style = MaterialTheme.typography.bodySmall, color = AppColors.OnHeroMuted) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Sm), verticalAlignment = Alignment.CenterVertically) {
+                    HeroPill(
+                        label = if (isLiked) "Liked" else "Like",
+                        active = isLiked, activeColor = AppColors.Liked, facesDown = false, onClick = onToggleLike,
+                        modifier = Modifier.onSizeChanged { likeWidthPx.intValue = it.width },
+                    )
+                    HeroPill(
+                        label = if (isDisliked) "Disliked" else "Dislike",
+                        active = isDisliked, activeColor = AppColors.Disliked, facesDown = true, onClick = onToggleDislike,
                     )
                 }
-                title.year?.let { Text(it.toString(), style = MaterialTheme.typography.bodySmall, color = AppColors.OnHeroMuted) }
-                title.rating?.let { Text("★ $it", style = MaterialTheme.typography.bodySmall, color = AppColors.OnHeroMuted) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Sm), verticalAlignment = Alignment.CenterVertically) {
-                HeroPill(
-                    label = if (isLiked) "Liked" else "Like",
-                    active = isLiked, activeColor = AppColors.Liked, facesDown = false, onClick = onToggleLike,
-                )
-                HeroPill(
-                    label = if (isDisliked) "Disliked" else "Dislike",
-                    active = isDisliked, activeColor = AppColors.Disliked, facesDown = true, onClick = onToggleDislike,
-                )
-            }
-        }
+    }
+        // The hint is an overlay above the buttons (no layout space). Its left edge is 8dp from the hero edge; the tail
+        // points at the middle of the Like button, which starts one padding in.
+        val density = LocalDensity.current
+        val hintGap = Spacing.Sm
+        val hintStart = Spacing.Sm
+        LikeHintBubble(
+            visible = likeHint,
+            reducedMotion = reducedMotion,
+            onDismiss = onDismissLikeHint,
+            tailCenterX = { with(density) { (Spacing.Lg - hintStart).toPx() } + likeWidthPx.intValue / 2f },
+            maxWidth = minOf(HINT_MAX_WIDTH, heroWidth - hintStart * 2),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = hintStart, bottom = Spacing.Lg + Sizes.HeroButtonHeight + hintGap),
+        )
     }
 }
 
+/** The hint bubble is at most this wide (it also stays inside narrow heroes). */
+private val HINT_MAX_WIDTH = 250.dp
+
 /** A pill button of the hero: thumb icon plus text. The core icon set has no Thumb down, so it is drawn upside down. */
 @Composable
-private fun HeroPill(label: String, active: Boolean, activeColor: Color, facesDown: Boolean, onClick: () -> Unit) {
+private fun HeroPill(
+    label: String, active: Boolean, activeColor: Color, facesDown: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+) {
     // Slimmer buttons on phones in portrait, where the width is tight.
     val pillPadding = if (LocalLayoutSpec.current.useNavRail) Spacing.Lg else Spacing.Md
     Row(
-        Modifier
+        modifier
             .height(Sizes.HeroButtonHeight)
             .clip(PillShape)
             .background(if (active) activeColor else AppColors.GlassFillStrong)

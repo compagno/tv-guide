@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: SearchViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val dislikedCount by viewModel.dislikedCount.collectAsStateWithLifecycle()
     val search by searchViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHost = remember { SnackbarHostState() }
     val scrollDistance = com.tvguide.app.ui.home.rememberScrollDistanceState() // survives rotation and other screens
@@ -88,6 +89,7 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         onToggleLike = viewModel::toggleLike,
         onToggleDislike = viewModel::toggleDislike,
         onToggleShowDisliked = viewModel::toggleShowDisliked,
+        onDismissLikeHint = viewModel::dismissLikeHint,
         onTitleClick = ::openDetail,
         onSeeAllBecause = { liked -> show(stack.open(AppDestination.SeeAllBecause(liked.id))) },
         onSeeAll = { list ->
@@ -110,12 +112,14 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
     AppShell(
         stack = stack,
         onStackChange = ::show,
+        dislikedCount = dislikedCount,
         snackbarHost = { SnackbarHost(snackbarHost) { data -> AppSnackbar(data) } },
     ) { destination ->
         when (destination) {
             AppDestination.Home -> HomeScreen(state, search, actions, searchActions, gridState, scrollDistance)
             AppDestination.Liked -> MyListScreen(TrackingList.FAVOURITES, onOpenTitle = ::openDetail, onBrowse = goHome)
             AppDestination.WatchLater -> MyListScreen(TrackingList.WATCH_LATER, onOpenTitle = ::openDetail, onBrowse = goHome)
+            AppDestination.Disliked -> MyListScreen(TrackingList.DISLIKED, onOpenTitle = ::openDetail, onBrowse = goHome, onBack = goBack)
             AppDestination.ExportImport -> ExportImportScreen(snackbarHost)
             AppDestination.SeeAllTop -> SeeAllTopScreen(state, actions, onBack = goBack)
             is AppDestination.SeeAllBecause -> SeeAllScreen(state, destination.likedId, actions, onBack = goBack)

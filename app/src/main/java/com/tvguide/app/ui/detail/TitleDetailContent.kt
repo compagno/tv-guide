@@ -33,6 +33,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -255,25 +257,61 @@ private fun kickerText(state: TitleDetailUiState, title: Title?): String {
     return "TV show · " + if (title?.isEnded == true) "Ended" else "Ongoing"
 }
 
+/**
+ * Year, star + rating, runtime and service pill on ONE vertical centre line: every item is a box of the same height with
+ * its content centred, and the row aligns its items by their centres. The star is the core Star icon, not a text glyph
+ * (a glyph comes from another font with another baseline and sat above the line).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MetaLine(state: TitleDetailUiState) {
     val title = state.title ?: return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Md), verticalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
-        title.year?.let { MetaText(it.toString()) }
-        title.rating?.let { MetaText("★ " + String.format(Locale.ENGLISH, "%.1f", it)) }
-        state.details?.runtimeMinutes?.let { MetaText(runtimeText(it)) }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.Xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        title.year?.let { MetaItem("meta-year") { MetaText(it.toString()) } }
+        title.rating?.let {
+            MetaItem("meta-rating") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
+                    Icon(Icons.Filled.Star, contentDescription = null, tint = AppColors.Rating, modifier = Modifier.size(16.dp).testTag("meta-star"))
+                    Text(
+                        String.format(Locale.ENGLISH, "%.1f", it),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, lineHeightStyle = CenteredLines),
+                        color = AppColors.OnBackground,
+                    )
+                }
+            }
+        }
+        state.details?.runtimeMinutes?.let { MetaItem("meta-runtime") { MetaText(runtimeText(it)) } }
         title.service?.let {
-            Text(
-                it.displayName, style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.clip(PillShape).background(AppColors.GlassFill).padding(horizontal = 8.dp, vertical = 2.dp),
-            )
+            MetaItem("meta-service") {
+                Text(
+                    it.displayName,
+                    style = MaterialTheme.typography.labelMedium.copy(lineHeightStyle = CenteredLines),
+                    modifier = Modifier.clip(PillShape).background(AppColors.GlassFill).padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
         }
     }
 }
 
+/** Same-height box that centres its content, so all meta items share one centre line. */
 @Composable
-private fun MetaText(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = AppColors.OnHeroMuted)
+private fun MetaItem(tag: String, content: @Composable () -> Unit) {
+    Box(Modifier.height(META_ITEM_HEIGHT).testTag(tag), contentAlignment = Alignment.Center) { content() }
+}
+
+/** Height of every item of the meta line. */
+private val META_ITEM_HEIGHT = 24.dp
+
+/** Puts the text exactly in the middle of its line (no extra font padding above or below the digits). */
+private val CenteredLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
+
+@Composable
+private fun MetaText(text: String) =
+    Text(text, style = MaterialTheme.typography.bodySmall.copy(lineHeightStyle = CenteredLines), color = AppColors.OnHeroMuted)
 
 private fun runtimeText(minutes: Int): String =
     if (minutes >= 60) "${minutes / 60}h" + (minutes % 60).takeIf { it > 0 }?.let { " ${it}m" }.orEmpty() else "$minutes min"

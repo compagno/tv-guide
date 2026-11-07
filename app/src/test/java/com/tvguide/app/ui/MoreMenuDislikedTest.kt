@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import com.tvguide.app.ui.theme.TvGuideTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -29,6 +30,8 @@ abstract class MoreMenuDislikedTestBase {
 
     /** True for the layout that shows the menu as a popup beside the rail. */
     protected abstract val asPopup: Boolean
+
+    private fun tap(text: String) = compose.tapItem(text)
 
     private fun showMenu(dislikedCount: Int, onOpenDisliked: () -> Unit = {}, onOpenExportImport: () -> Unit = {}) {
         compose.setContent {
@@ -74,7 +77,7 @@ abstract class MoreMenuDislikedTestBase {
         var disliked = 0
         var export = 0
         showMenu(dislikedCount = 2, onOpenDisliked = { disliked++ }, onOpenExportImport = { export++ })
-        compose.onNodeWithText("Disliked").performClick()
+        tap("Disliked")
         assertEquals(1, disliked)
         assertEquals(0, export)
     }
@@ -83,7 +86,7 @@ abstract class MoreMenuDislikedTestBase {
     fun `tapping Export and import still opens that page`() {
         var export = 0
         showMenu(dislikedCount = 2, onOpenExportImport = { export++ })
-        compose.onNodeWithText("Export and import lists").performClick()
+        tap("Export and import lists")
         assertEquals(1, export)
     }
 }
@@ -114,6 +117,8 @@ abstract class AppShellDislikedTestBase {
         }
     }
 
+    private fun tap(text: String) = compose.tapItem(text)
+
     private fun openMore() = compose.onAllNodesWithText("More").onFirst().performClick()
 
     @Test
@@ -122,7 +127,7 @@ abstract class AppShellDislikedTestBase {
         show(NavigationStack(), dislikedCount = 3) { changes += it }
         openMore()
         compose.onNodeWithText("3 titles").assertExists()
-        compose.onNodeWithText("Disliked").performClick()
+        tap("Disliked")
         assertEquals(listOf(AppDestination.Home, AppDestination.Disliked), changes.single().entries)
     }
 
@@ -197,3 +202,11 @@ class AppShellDislikedPhoneTest : AppShellDislikedTestBase()
 /** Tablet landscape (rail). */
 @Config(sdk = [34], qualifiers = "w1280dp-h800dp-land")
 class AppShellDislikedTabletTest : AppShellDislikedTestBase()
+
+/**
+ * Activates the menu item through its click action. A real touch does not reach the bottom sheet's separate window
+ * in the Robolectric test environment (the popup works), so the semantic click action is used for both menus.
+ */
+private fun androidx.compose.ui.test.SemanticsNodeInteractionsProvider.tapItem(text: String) {
+    onNodeWithText(text).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+}

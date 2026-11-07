@@ -75,7 +75,7 @@ abstract class DislikedPageContentTestBase {
     }
 
     @Test
-    fun `cards are plain: title, no thumb, no bookmark, no subtitle and no Disliked marker`() {
+    fun `cards are plain, with title, no thumb, no bookmark, no subtitle and no Disliked marker`() {
         show(page(entries = listOf(entry(emily))))
         compose.onNodeWithText("Emily in Paris").assertExists()
         compose.onAllNodesWithContentDescription("Like", substring = true).assertCountEquals(0)

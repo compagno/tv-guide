@@ -9,7 +9,7 @@ import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.tracking.TrackingList
 
 /**
- * The Liked page ([TrackingList.FAVOURITES]) or the Watch later page ([TrackingList.WATCH_LATER]) with its ViewModel.
+ * The Liked page ([TrackingList.FAVOURITES]), the Watch later page ([TrackingList.WATCH_LATER]) or the Disliked page ([TrackingList.DISLIKED]) with its ViewModel.
  * Each page gets its own ViewModel (the key is the list name) so they never share state.
  */
 @Composable
@@ -18,6 +18,8 @@ fun MyListScreen(
     onOpenTitle: (Title) -> Unit,
     onBrowse: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Back arrow of the Disliked page; null for Liked and Watch later. */
+    onBack: (() -> Unit)? = null,
     viewModel: MyListViewModel = hiltViewModel<MyListViewModel, MyListViewModel.Factory>(
         key = list.name,
         creationCallback = { factory -> factory.create(list) },
@@ -30,6 +32,7 @@ fun MyListScreen(
             onSelectKind = viewModel::selectKind,
             onOpenTitle = onOpenTitle,
             onBrowse = onBrowse,
+            onBack = onBack,
         ),
         modifier = modifier,
     )

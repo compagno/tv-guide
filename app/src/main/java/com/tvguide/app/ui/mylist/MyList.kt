@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -99,6 +102,8 @@ data class MyListActions(
     val onOpenTitle: (Title) -> Unit = {},
     /** The "Browse ..." button of the empty state: goes to Home. */
     val onBrowse: () -> Unit = {},
+    /** The back arrow of the Disliked page (opened from More). Null: the page has no back arrow (Liked, Watch later). */
+    val onBack: (() -> Unit)? = null,
 )
 
 /**
@@ -129,17 +134,22 @@ class MyListViewModel @AssistedInject constructor(
         val favouriteMovies: List<Title>,
         val watchLaterShows: List<Title>,
         val watchLaterMovies: List<Title>,
+        val dislikedShows: List<Title>,
+        val dislikedMovies: List<Title>,
     ) {
         fun of(list: TrackingList, kind: TitleKind): List<Title> = when (list) {
             TrackingList.FAVOURITES -> if (kind == TitleKind.TV) favouriteShows else favouriteMovies
             TrackingList.WATCH_LATER -> if (kind == TitleKind.TV) watchLaterShows else watchLaterMovies
+            TrackingList.DISLIKED -> if (kind == TitleKind.TV) dislikedShows else dislikedMovies
         }
     }
 
     private val saved = combine(
         taste.observe(TitleKind.TV, Taste.LIKED), taste.observe(TitleKind.MOVIE, Taste.LIKED),
         watchLater.observe(TitleKind.TV), watchLater.observe(TitleKind.MOVIE),
-    ) { favShows, favMovies, laterShows, laterMovies -> Saved(favShows, favMovies, laterShows, laterMovies) }
+    ) { favShows, favMovies, laterShows, laterMovies -> Saved(favShows, favMovies, laterShows, laterMovies, emptyList(), emptyList()) }
+        .combine(taste.observe(TitleKind.TV, Taste.DISLIKED)) { saved, shows -> saved.copy(dislikedShows = shows) }
+        .combine(taste.observe(TitleKind.MOVIE, Taste.DISLIKED)) { saved, movies -> saved.copy(dislikedMovies = movies) }
 
     /** Everything the screen draws. */
     val uiState: StateFlow<MyListUiState> = combine(preferences.preferences, saved) { prefs, saved -> prefs to saved }
@@ -148,8 +158,13 @@ class MyListViewModel @AssistedInject constructor(
 
     private suspend fun build(prefs: UserPreferences, saved: Saved): MyListUiState {
         val kind = prefs.kind
-        val otherList = if (list == TrackingList.FAVOURITES) TrackingList.WATCH_LATER else TrackingList.FAVOURITES
-        val otherIds = saved.of(otherList, kind).map { it.id }.toSet()
+        // The "Also in ..." hint only exists between Liked and Watch later; the Disliked page marks nothing.
+        val otherList = when (list) {
+            TrackingList.FAVOURITES -> TrackingList.WATCH_LATER
+            TrackingList.WATCH_LATER -> TrackingList.FAVOURITES
+            TrackingList.DISLIKED -> null
+        }
+        val otherIds = otherList?.let { other -> saved.of(other, kind).map { it.id }.toSet() }.orEmpty()
         val today = LocalDate.now(clock)
         val items = MyListSorter.sort(
             episodeInfoFor(saved.of(list, kind)).map { (title, info) -> FavouriteItem(title, info) },
@@ -179,7 +194,11 @@ class MyListViewModel @AssistedInject constructor(
 
 // ---- screen -------------------------------------------------------------------------------------------------
 
-private fun TrackingList.label() = if (this == TrackingList.FAVOURITES) "Liked" else "Watch later"
+private fun TrackingList.label() = when (this) {
+    TrackingList.FAVOURITES -> "Liked"
+    TrackingList.WATCH_LATER -> "Watch later"
+    TrackingList.DISLIKED -> "Disliked"
+}
 
 /** "TV shows" / "movies" (lower case, plural) used inside sentences. */
 private fun TitleKind.words() = if (this == TitleKind.TV) "TV shows" else "movies"
@@ -219,13 +238,39 @@ private fun ScreenHeader(state: MyListUiState, actions: MyListActions) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        actions.onBack?.let { onBack ->
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+        }
         Text(state.list.label(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         SegmentedToggle(state.kind, actions.onSelectKind)
     }
 }
 
+/** Empty state of the Disliked page: explains where Dislike is; no Browse button (nothing to browse for). */
+@Composable
+private fun DislikedEmptyState(kind: TitleKind) {
+    val isTv = kind == TitleKind.TV
+    Column(
+        Modifier.fillMaxSize().padding(Spacing.Xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.Sm, Alignment.CenterVertically),
+    ) {
+        Icon(
+            Icons.Filled.ThumbUp, contentDescription = null, tint = AppColors.Disliked,
+            modifier = Modifier.size(40.dp).graphicsLayer { scaleY = -1f }, // thumb down: the core icon set has only thumb up
+        )
+        Text(if (isTv) "No disliked TV shows" else "No disliked movies", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(
+            if (isTv) "TV shows you dislike are listed here. Use Dislike on a show's detail screen."
+            else "Movies you dislike are listed here. Use Dislike on a movie's detail screen.",
+            style = MaterialTheme.typography.bodyMedium, color = AppColors.OnMuted, textAlign = TextAlign.Center,
+        )
+    }
+}
+
 @Composable
 private fun EmptyState(state: MyListUiState, actions: MyListActions) {
+    if (state.list == TrackingList.DISLIKED) return DislikedEmptyState(state.kind)
     val isLiked = state.list == TrackingList.FAVOURITES
     val otherKind = if (state.kind == TitleKind.TV) TitleKind.MOVIE else TitleKind.TV
     val other = state.otherSectionCount
@@ -279,7 +324,6 @@ private fun EmptyStateButton(label: String, primary: Boolean, onClick: () -> Uni
 private fun MyListCard(entry: MyListEntry, list: TrackingList, actions: MyListActions, modifier: Modifier = Modifier) {
     val title = entry.item.title
     val layout = LocalLayoutSpec.current
-    val isFavourites = list == TrackingList.FAVOURITES
     Row(
         modifier
             .fillMaxWidth()
@@ -301,7 +345,7 @@ private fun MyListCard(entry: MyListEntry, list: TrackingList, actions: MyListAc
             EpisodeInfoFormatter.lines(entry.item.episodeInfo).forEach { EpisodeLineRow(it) }
             if (entry.alsoInOtherList) {
                 Text(
-                    if (isFavourites) "Also in Watch later" else "Also Liked",
+                    if (list == TrackingList.FAVOURITES) "Also in Watch later" else "Also Liked",
                     style = MaterialTheme.typography.labelMedium, color = AppColors.AccentSecondary,
                 )
             }

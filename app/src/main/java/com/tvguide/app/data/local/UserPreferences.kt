@@ -22,6 +22,8 @@ import kotlinx.coroutines.runBlocking
 data class UserPreferences(
     val kind: TitleKind = TitleKind.TV,
     val filters: Filters = Filters.NONE,
+    /** True once the one-time "Like a title" hint on the hero was dismissed or the user liked something. */
+    val likeHintDone: Boolean = false,
 )
 
 /** Persistence of [UserPreferences]. */
@@ -35,6 +37,9 @@ interface UserPreferencesStore {
     val lastKnownKind: TitleKind
     suspend fun setKind(kind: TitleKind)
     suspend fun setFilters(filters: Filters)
+
+    /** Remembers for good that the first-like hint is finished. */
+    suspend fun markLikeHintDone()
 }
 
 /** DataStore-backed implementation. Unknown stored values are ignored instead of crashing. */
@@ -43,6 +48,7 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
     private val servicesKey = stringSetPreferencesKey("filter_services")
     private val genresKey = stringSetPreferencesKey("filter_genres")
     private val showDislikedKey = booleanPreferencesKey("filter_show_disliked")
+    private val likeHintDoneKey = booleanPreferencesKey("like_hint_done")
 
     /**
      * Read once when the store is created (a tiny file, so the wait is short) and then kept up to date, so every
@@ -61,6 +67,7 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
                 genres = stored[genresKey].orEmpty(),
                 showDisliked = stored[showDislikedKey] ?: false,
             ),
+            likeHintDone = stored[likeHintDoneKey] ?: false,
         )
     }
 
@@ -86,5 +93,9 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
             it[genresKey] = filters.genres
             it[showDislikedKey] = filters.showDisliked
         }
+    }
+
+    override suspend fun markLikeHintDone() {
+        dataStore.edit { it[likeHintDoneKey] = true }
     }
 }

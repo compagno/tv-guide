@@ -35,7 +35,7 @@ import org.robolectric.annotation.Config
  * the hero Like button. Where "Top shows" sits tells how much room the rows above take.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-port")
+@Config(sdk = [34], qualifiers = "w411dp-h2400dp-port") // tall, so every Home row is composed and measurable
 class HomeLikedRowTest {
     @get:Rule
     val compose = createComposeRule()
@@ -68,12 +68,21 @@ class HomeLikedRowTest {
                 )
             }
         }
-        compose.mainClock.advanceTimeByFrame()
+        advance(48)
     }
 
     private fun topRowY() = compose.onNodeWithText("Top shows").fetchSemanticsNode().boundsInRoot.top
 
     // ---- hidden until the first like ----
+
+    /**
+     * Steps the manual clock frame by frame and lets the UI thread catch up after each frame (recomposition, layout):
+     * advanceTimeBy in one go can skip the recompositions in between.
+     */
+    private fun advance(millis: Int) = repeat(millis / FRAME_MS + 1) {
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+    }
 
     @Test
     fun `with nothing liked there is no Your picks row and no empty hint for it`() {
@@ -101,17 +110,17 @@ class HomeLikedRowTest {
     fun `at app start with likes the rows are simply there, nothing moves`() {
         show(nothingLiked.copy(liked = likedSilo, becauseRows = becauseSilo))
         val first = topRowY()
-        compose.mainClock.advanceTimeBy(1_000)
+        advance(1_000)
         assertEquals(first, topRowY(), 0.5f)
     }
 
     @Test
     fun `likes that arrive when the first state becomes ready do not animate`() {
         show(HomeUiState(isScanning = true, rowsLoaded = false)) // before the saved likes are read
-        state = nothingLiked.copy(liked = likedSilo, becauseRows = becauseSilo)
-        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { state = nothingLiked.copy(liked = likedSilo, becauseRows = becauseSilo) }
+        advance(48)
         val first = topRowY()
-        compose.mainClock.advanceTimeBy(1_000)
+        advance(1_000)
         assertEquals(first, topRowY(), 0.5f)
     }
 
@@ -121,10 +130,10 @@ class HomeLikedRowTest {
     fun `the first like grows Your picks in and the rows below shift smoothly`() {
         show(nothingLiked)
         val before = topRowY()
-        state = nothingLiked.copy(liked = likedSilo)
-        compose.mainClock.advanceTimeBy(120)
+        compose.runOnIdle { state = nothingLiked.copy(liked = likedSilo) }
+        advance(200)
         val middle = topRowY()
-        compose.mainClock.advanceTimeBy(1_000)
+        advance(1_000)
         val after = topRowY()
         compose.onNodeWithText("Your picks").assertExists()
         assertTrue("Top moves down gradually: $before < $middle < $after", before < middle && middle < after)
@@ -133,8 +142,8 @@ class HomeLikedRowTest {
     @Test
     fun `the first like with similar titles also brings in the first Because row`() {
         show(nothingLiked)
-        state = nothingLiked.copy(liked = likedSilo, becauseRows = becauseSilo)
-        compose.mainClock.advanceTimeBy(1_500)
+        compose.runOnIdle { state = nothingLiked.copy(liked = likedSilo, becauseRows = becauseSilo) }
+        advance(1_500)
         compose.onNodeWithText("Your picks").assertExists()
         compose.onAllNodesWithText("Because you liked", substring = true).assertCountEquals(1)
     }
@@ -142,8 +151,8 @@ class HomeLikedRowTest {
     @Test
     fun `the first like without similar titles brings in only Your picks`() {
         show(nothingLiked)
-        state = nothingLiked.copy(liked = likedSilo, becauseRows = emptyList())
-        compose.mainClock.advanceTimeBy(1_500)
+        compose.runOnIdle { state = nothingLiked.copy(liked = likedSilo, becauseRows = emptyList()) }
+        advance(1_500)
         compose.onNodeWithText("Your picks").assertExists()
         compose.onAllNodesWithText("Because you liked", substring = true).assertCountEquals(0)
     }
@@ -152,11 +161,11 @@ class HomeLikedRowTest {
     fun `with reduced motion the rows are in place at once`() {
         show(nothingLiked, reducedMotion = true)
         val before = topRowY()
-        state = nothingLiked.copy(liked = likedSilo)
-        compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { state = nothingLiked.copy(liked = likedSilo) }
+        advance(48)
+        advance(48)
         val soon = topRowY()
-        compose.mainClock.advanceTimeBy(1_000)
+        advance(1_000)
         compose.onNodeWithText("Your picks").assertExists()
         assertTrue("Top moved down for the new row: $before < $soon", soon > before + 1f)
         assertEquals(soon, topRowY(), 0.5f)
@@ -164,41 +173,49 @@ class HomeLikedRowTest {
 
     // ---- the 80 ms stagger and the first-like-only rule ----
 
-    private fun yOf(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().fetchSemanticsNode().boundsInRoot.top
+    private fun hasNode(text: String) =
+        compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun yOf(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().fetchSemanticsNode().positionInRoot.y
 
     @Test
     fun `the first Because row starts 80 ms after Your picks`() {
         show(nothingLiked)
-        state = nothingLiked.copy(liked = likedSilo, becauseRows = becauseSilo)
-        compose.mainClock.advanceTimeByFrame() // inside the 80 ms delay
-        val picksRoom = yOf("Because you liked") - yOf("Your picks")
-        val becauseRoom = topRowY() - yOf("Because you liked")
-        compose.mainClock.advanceTimeBy(48) // still before 80 ms
-        assertTrue("Your picks keeps growing", yOf("Because you liked") - yOf("Your picks") > picksRoom + 1f)
-        assertEquals("the Because row has not started", becauseRoom, topRowY() - yOf("Because you liked"), 1f)
-        compose.mainClock.advanceTimeBy(1_500)
-        assertTrue("the Because row got its room later", topRowY() - yOf("Because you liked") > becauseRoom + 1f)
+        compose.runOnIdle { state = nothingLiked.copy(liked = likedSilo, becauseRows = becauseSilo) }
+        fun picksRoom() = if (hasNode("Because you liked")) yOf("Because you liked") - yOf("Your picks") else 0f
+        fun becauseRoom() = topRowY() - yOf("Because you liked")
+        // The test clock starts an animation a few frames late: wait until Your picks has started to grow.
+        var frames = 0
+        while (picksRoom() < 1f && frames++ < 100) advance(0)
+        assertTrue("Your picks started to grow", picksRoom() >= 1f)
+        val picksAtStart = picksRoom()
+        val becauseAtStart = becauseRoom()
+        advance(48) // three frames: well before the Because row's own start (80 ms after Your picks)
+        assertTrue("Your picks keeps growing: $picksAtStart -> ${picksRoom()}", picksRoom() > picksAtStart + 1f)
+        assertEquals("the Because row has not started", becauseAtStart, becauseRoom(), 1f)
+        advance(1_500)
+        assertTrue("the Because row got its room later", becauseRoom() > becauseAtStart + 1f)
     }
 
     @Test
     fun `a second like while Your picks is visible does not animate`() {
         show(nothingLiked.copy(liked = likedSilo))
         val before = topRowY()
-        state = nothingLiked.copy(liked = likedSilo + FavouriteItem(andor, EpisodeInfo.NONE))
-        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { state = nothingLiked.copy(liked = likedSilo + FavouriteItem(andor, EpisodeInfo.NONE)) }
+        advance(48)
         assertEquals(before, topRowY(), 0.5f)
-        compose.mainClock.advanceTimeBy(1_000)
+        advance(1_000)
         assertEquals(before, topRowY(), 0.5f)
     }
 
     @Test
     fun `a Because row that appears later, with Your picks already shown, does not animate`() {
         show(nothingLiked.copy(liked = likedSilo))
-        state = nothingLiked.copy(liked = likedSilo, becauseRows = becauseSilo)
-        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { state = nothingLiked.copy(liked = likedSilo, becauseRows = becauseSilo) }
+        advance(48)
         val first = topRowY()
         compose.onAllNodesWithText("Because you liked", substring = true).assertCountEquals(1)
-        compose.mainClock.advanceTimeBy(1_000)
+        advance(1_000)
         assertEquals(first, topRowY(), 0.5f)
     }
 
@@ -206,11 +223,11 @@ class HomeLikedRowTest {
     fun `removing the last like also collapses the Because row`() {
         show(nothingLiked.copy(liked = likedSilo, becauseRows = becauseSilo))
         val full = topRowY()
-        state = nothingLiked
-        compose.mainClock.advanceTimeBy(100)
+        compose.runOnIdle { state = nothingLiked }
+        advance(150)
         compose.onAllNodesWithText("Because you liked", substring = true).assertCountEquals(1) // still collapsing
         val middle = topRowY()
-        compose.mainClock.advanceTimeBy(1_000)
+        advance(1_000)
         compose.onAllNodesWithText("Because you liked", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("Your picks").assertCountEquals(0)
         assertTrue("Top moves up in steps: $full > $middle > ${topRowY()}", full > middle && middle > topRowY())
@@ -222,10 +239,10 @@ class HomeLikedRowTest {
     fun `removing the last like collapses the row and Top moves back up`() {
         show(nothingLiked.copy(liked = likedSilo))
         val withRow = topRowY()
-        state = nothingLiked
-        compose.mainClock.advanceTimeBy(100)
+        compose.runOnIdle { state = nothingLiked }
+        advance(150)
         val middle = topRowY()
-        compose.mainClock.advanceTimeBy(1_000)
+        advance(1_000)
         val without = topRowY()
         compose.onAllNodesWithText("Your picks").assertCountEquals(0)
         assertTrue("Top moves up gradually: $withRow > $middle > $without", withRow > middle && middle > without)
@@ -255,8 +272,8 @@ class HomeLikedRowTest {
     fun `the hint takes no room, Top stays where it is`() {
         show(nothingLiked.copy(showLikeHint = true))
         val withHint = topRowY()
-        state = nothingLiked.copy(showLikeHint = false)
-        compose.mainClock.advanceTimeBy(500)
+        compose.runOnIdle { state = nothingLiked.copy(showLikeHint = false) }
+        advance(500)
         assertEquals(withHint, topRowY(), 0.5f)
     }
 
@@ -268,3 +285,6 @@ class HomeLikedRowTest {
         assertEquals(1, dismissed)
     }
 }
+
+/** One frame of the test clock. */
+private const val FRAME_MS = 16

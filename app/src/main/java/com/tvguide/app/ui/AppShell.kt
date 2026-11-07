@@ -21,6 +21,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,7 @@ import com.tvguide.app.ui.theme.LocalLayoutSpec
 /**
  * The app frame: bottom bar (phones) or rail (tablets / landscape) with "Home", "Liked", "Watch later" and "More" (a menu), hidden while
  * [NavigationStack.showsNavigation] is false (detail screen), plus the system Back button.
+ * The Disliked page is dropped from the stack as soon as [dislikedCount] is 0 (the last dislike was removed).
  * [content] draws the current destination. Selecting a tab or pressing Back reports the new stack through
  * [onStackChange]. Which bar style is used comes from the window size class in `LocalLayoutSpec`.
  */
@@ -49,6 +51,8 @@ fun AppShell(
     onStackChange: (NavigationStack) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHost: @Composable () -> Unit = {},
+    /** Disliked titles in both sections; null while still loading (the More entry is hidden and the page is never left). */
+    dislikedCount: Int? = null,
     content: @Composable (AppDestination) -> Unit,
 ) {
     val layout = LocalLayoutSpec.current
@@ -70,6 +74,12 @@ fun AppShell(
         (keptKeys - currentKeys).forEach { saveableStateHolder.removeState(it) }
         keptKeys.clear()
         keptKeys.addAll(currentKeys)
+    }
+
+    // The Disliked page and its More entry only exist while something is disliked.
+    LaunchedEffect(dislikedCount, stack) {
+        val after = stack.leaveDislikedPageIfNoneLeft(dislikedCount)
+        if (after !== stack) onStackChange(after)
     }
 
     BackHandler(enabled = stack.back() != null) { stack.back()?.let(onStackChange) }
@@ -108,7 +118,12 @@ fun AppShell(
         if (showMore && showNavigation) {
             MoreMenu(
                 asPopup = layout.useNavRail,
+                dislikedCount = dislikedCount ?: 0,
                 onDismiss = { showMore = false },
+                onOpenDisliked = {
+                    showMore = false
+                    onStackChange(stack.selectTopLevel(AppDestination.Disliked))
+                },
                 onOpenExportImport = {
                     showMore = false
                     onStackChange(stack.selectTopLevel(AppDestination.ExportImport))

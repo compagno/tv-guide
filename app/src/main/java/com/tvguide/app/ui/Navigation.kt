@@ -12,6 +12,9 @@ sealed interface AppDestination {
     /** The Watch later page. */
     data object WatchLater : AppDestination
 
+    /** The Disliked page, opened from the More item (only offered while something is disliked). */
+    data object Disliked : AppDestination
+
     /** The Export and import lists page, opened from the More item. */
     data object ExportImport : AppDestination
     data object SeeAllTop : AppDestination
@@ -34,7 +37,7 @@ enum class TopLevelItem {
             AppDestination.Home -> HOME
             AppDestination.Liked -> LIKED
             AppDestination.WatchLater -> WATCH_LATER
-            AppDestination.ExportImport -> MORE
+            AppDestination.ExportImport, AppDestination.Disliked -> MORE
             else -> null
         }
     }
@@ -69,6 +72,16 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
     fun selectTopLevel(destination: AppDestination): NavigationStack =
         if (destination == AppDestination.Home) NavigationStack() else NavigationStack(listOf(AppDestination.Home, destination))
 
+    /**
+     * The Disliked page only makes sense while something is disliked. When [dislikedCount] is 0 every Disliked entry is
+     * removed and the rest stays (a detail opened on the page stays open; Back then goes to where the page was opened
+     * from). Null means "not loaded yet": nothing changes. The same stack object is returned when nothing is removed.
+     */
+    fun leaveDislikedPageIfNoneLeft(dislikedCount: Int?): NavigationStack {
+        if (dislikedCount != 0 || AppDestination.Disliked !in entries) return this
+        return NavigationStack(entries.filter { it != AppDestination.Disliked })
+    }
+
     /** The stack after Back, or null when there is nowhere to go (Back leaves the app). */
     fun back(): NavigationStack? = if (entries.size <= 1) null else NavigationStack(entries.dropLast(1))
 
@@ -90,6 +103,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             AppDestination.Home -> "home"
             AppDestination.Liked -> "liked"
             AppDestination.WatchLater -> "watch_later"
+            AppDestination.Disliked -> "disliked"
             AppDestination.ExportImport -> "export_import"
             AppDestination.SeeAllTop -> "see_all_top"
             is AppDestination.SeeAllBecause -> "$BECAUSE_PREFIX$likedId"
@@ -100,6 +114,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             this == "home" -> AppDestination.Home
             this == "liked" || this == "my_list" -> AppDestination.Liked // "my_list" was written by older versions
             this == "watch_later" -> AppDestination.WatchLater
+            this == "disliked" -> AppDestination.Disliked
             this == "export_import" -> AppDestination.ExportImport
             this == "see_all_top" -> AppDestination.SeeAllTop
             startsWith(BECAUSE_PREFIX) -> removePrefix(BECAUSE_PREFIX).takeIf { it.isNotEmpty() }?.let { AppDestination.SeeAllBecause(it) }

@@ -3,10 +3,10 @@ package com.tvguide.app.domain.tracking
 import com.tvguide.app.domain.model.Title
 
 /**
- * The two lists a user can put a title on. They are independent of each other. FAVOURITES is the Liked list: the name
+ * The lists a user can put a title on (DISLIKED is only used by the Disliked page, which shows disliked titles). Liked and Watch later are independent of each other. FAVOURITES is the Liked list: the name
  * is kept as an internal name (renamed from Favourites); only the label shown to the user changed.
  */
-enum class TrackingList { FAVOURITES, WATCH_LATER }
+enum class TrackingList { FAVOURITES, WATCH_LATER, DISLIKED }
 
 /** What a toggle did on one list; shown in the snackbar ("Added X to Watch later") and undone with Undo. */
 data class TrackingChange(

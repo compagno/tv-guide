@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,11 +47,17 @@ private val RailClearance = 88.dp
 
 /**
  * The "More" menu: a bottom sheet next to the bottom bar, or a small popup beside the rail ([asPopup]).
- * Today it has one entry; more can be added later (the design leaves room for Disliked).
+ * Entries: "Disliked" (first, only while [dislikedCount] is above 0, with the count as subtitle) and Export and import.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoreMenu(asPopup: Boolean, onDismiss: () -> Unit, onOpenExportImport: () -> Unit) {
+fun MoreMenu(
+    asPopup: Boolean,
+    dislikedCount: Int,
+    onDismiss: () -> Unit,
+    onOpenDisliked: () -> Unit,
+    onOpenExportImport: () -> Unit,
+) {
     if (asPopup) {
         val bottomGap = with(LocalDensity.current) { 12.dp.roundToPx() }
         val leftClearance = with(LocalDensity.current) { RailClearance.roundToPx() }
@@ -63,7 +72,7 @@ fun MoreMenu(asPopup: Boolean, onDismiss: () -> Unit, onOpenExportImport: () -> 
                 Modifier.width(300.dp).clip(shape).background(AppColors.Surface).border(BorderStroke(1.dp, AppColors.Outline), shape),
             ) {
                 MoreHeading(small = true)
-                Column(Modifier.padding(Spacing.Sm)) { MoreItems(onOpenExportImport) }
+                Column(Modifier.padding(Spacing.Sm)) { MoreItems(dislikedCount, onOpenDisliked, onOpenExportImport) }
             }
         }
     } else {
@@ -74,7 +83,7 @@ fun MoreMenu(asPopup: Boolean, onDismiss: () -> Unit, onOpenExportImport: () -> 
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
             MoreHeading(small = false)
-            Column(Modifier.navigationBarsPadding().padding(start = Spacing.Sm, end = Spacing.Sm, bottom = Spacing.Lg)) { MoreItems(onOpenExportImport) }
+            Column(Modifier.navigationBarsPadding().padding(start = Spacing.Sm, end = Spacing.Sm, bottom = Spacing.Lg)) { MoreItems(dislikedCount, onOpenDisliked, onOpenExportImport) }
         }
     }
 }
@@ -93,21 +102,37 @@ private fun MoreHeading(small: Boolean) {
 }
 
 @Composable
-private fun MoreItems(onOpenExportImport: () -> Unit) {
+private fun MoreItems(dislikedCount: Int, onOpenDisliked: () -> Unit, onOpenExportImport: () -> Unit) {
+    if (dislikedCount > 0) {
+        // The core icon set has only thumb up, so the tile is flipped upside down (as on the Disliked button).
+        MoreItem("Disliked", onOpenDisliked, subtitle = titleCountText(dislikedCount), iconModifier = Modifier.graphicsLayer { scaleY = -1f }, icon = Icons.Filled.ThumbUp)
+    }
     MoreItem("Export and import lists", onOpenExportImport)
 }
 
+/** "1 title" / "6 titles". */
+fun titleCountText(count: Int): String = if (count == 1) "1 title" else "$count titles"
+
 /** One row of the More menu: icon tile, label, chevron. */
 @Composable
-private fun MoreItem(label: String, onClick: () -> Unit) {
+private fun MoreItem(
+    label: String,
+    onClick: () -> Unit,
+    subtitle: String? = null,
+    icon: ImageVector = SwapIcon,
+    iconModifier: Modifier = Modifier,
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.Lg, vertical = Spacing.Md),
         horizontalArrangement = Arrangement.spacedBy(Spacing.Lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTile(SwapIcon)
-        Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground, modifier = Modifier.weight(1f))
+        IconTile(icon, iconModifier)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground)
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted) }
+        }
         Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = AppColors.OnMuted)
     }
 }

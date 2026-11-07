@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -108,6 +109,16 @@ class HomeViewModel @Inject constructor(
     private val upToDate = MutableStateFlow(false)
     private val preferencesLock = Mutex()
 
+    /** False until the first build of the rows is done: the hint must not flash in before the likes are known. */
+    private val firstBuildDone = MutableStateFlow(false)
+
+    /** True when anything (either section) is liked. Used for the one-time hint. */
+    private val anyLiked = taste.observeIds(Taste.LIKED).map { it.isNotEmpty() }.distinctUntilChanged()
+
+    /** Disliked titles of both sections; null until loaded. The app frame uses it for the More entry and the Disliked page. */
+    val dislikedCount: StateFlow<Int?> = taste.observeCount(Taste.DISLIKED)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     private val expandedFlow = savedState.getStateFlow(KEY_FILTERS_EXPANDED, false)
 
     private val likedOfSection = preferences.preferences
@@ -132,6 +143,7 @@ class HomeViewModel @Inject constructor(
         ::Inputs,
     )
         .mapLatest { build(it) }
+        .onEach { firstBuildDone.value = true }
         .stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
@@ -143,12 +155,16 @@ class HomeViewModel @Inject constructor(
      * once, straight from the preferences: a tap on a chip shows its new selection immediately, even while the
      * rows are still being rebuilt (episode lookups) or a scan is running.
      */
-    val uiState: StateFlow<HomeUiState> = combine(builtState, preferences.preferences, expandedFlow) { built, prefs, expanded ->
+    val uiState: StateFlow<HomeUiState> = combine(
+        builtState, preferences.preferences, expandedFlow, anyLiked, firstBuildDone,
+    ) { built, prefs, expanded, anyLiked, firstBuildDone ->
+        // The hint is about the whole app, not one section, so it is laid over every state here.
+        val showHint = firstBuildDone && !prefs.likeHintDone && !anyLiked
         if (built.kind == prefs.kind) {
-            built.copy(filters = prefs.filters, filtersExpanded = expanded)
+            built.copy(filters = prefs.filters, filtersExpanded = expanded, showLikeHint = showHint)
         } else {
             // Section just switched: the rows still belong to the old section, so show placeholders until they catch up.
-            HomeUiState(kind = prefs.kind, filters = prefs.filters, filtersExpanded = expanded, isScanning = true)
+            HomeUiState(kind = prefs.kind, filters = prefs.filters, filtersExpanded = expanded, isScanning = true, showLikeHint = showHint)
         }
     }.stateIn(
         viewModelScope,
@@ -159,6 +175,15 @@ class HomeViewModel @Inject constructor(
 
     init {
         startScanningWhenSectionOrFiltersChange()
+        endHintOnFirstLike()
+    }
+
+    /** The first like (made anywhere, in either section) ends the hint for good; removing it later does not bring it back. */
+    private fun endHintOnFirstLike() {
+        viewModelScope.launch {
+            anyLiked.first { it }
+            preferences.markLikeHintDone()
+        }
     }
 
     // ---- scanning --------------------------------------------------------------------------------
@@ -257,6 +282,7 @@ class HomeViewModel @Inject constructor(
             top = top,
             showUpToDate = inputs.upToDate,
             lastTasteChange = inputs.lastChange,
+            rowsLoaded = true,
         )
     }
 
@@ -292,6 +318,11 @@ class HomeViewModel @Inject constructor(
                 preferences.setFilters(change(current))
             }
         }
+    }
+
+    /** The user closed the hint with its X. */
+    fun dismissLikeHint() {
+        viewModelScope.launch { preferences.markLikeHintDone() }
     }
 
     fun toggleFiltersPanel() {

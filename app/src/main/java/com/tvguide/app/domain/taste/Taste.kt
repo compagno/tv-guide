@@ -46,6 +46,9 @@ class TasteRepository(
         entries.filter { it.taste == taste }.map { it.title.id }.toSet()
     }
 
+    /** How many titles (both sections) have the given opinion; follows every change. */
+    fun observeCount(taste: Taste): Flow<Int> = store.observeAll().map { entries -> entries.count { it.taste == taste } }
+
     /** Likes the title; tapping again removes the like. A dislike is cleared. */
     suspend fun toggleLike(title: Title): TasteChange = toggle(title, Taste.LIKED)
 

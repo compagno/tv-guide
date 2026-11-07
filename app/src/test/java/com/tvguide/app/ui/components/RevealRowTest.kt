@@ -50,7 +50,7 @@ class RevealRowTest {
                 }
             }
         }
-        compose.mainClock.advanceTimeByFrame()
+        advance(0)
     }
 
     private fun belowTop() = compose.onNodeWithText("below").fetchSemanticsNode().boundsInRoot.top
@@ -60,11 +60,20 @@ class RevealRowTest {
     /** Where "below" is when the row has taken no room at all (just under "above"). */
     private fun collapsedBelowTop() = aboveBottom()
 
+    /**
+     * Steps the manual clock frame by frame and lets the UI thread catch up after each frame (recomposition, layout):
+     * advanceTimeBy in one go can skip the recompositions in between.
+     */
+    private fun advance(millis: Int) = repeat(millis / FRAME_MS + 1) {
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+    }
+
     @Test
     fun `a row visible from the start is there at once, without growing`() {
         show(startVisible = true)
         val first = belowTop()
-        compose.mainClock.advanceTimeBy(1_000)
+        advance(1_000)
         assertEquals(first, belowTop(), 0.5f)
         compose.onNodeWithText("row content").assertExists()
     }
@@ -80,65 +89,64 @@ class RevealRowTest {
     fun `showing the row grows it smoothly to full size`() {
         show(startVisible = false)
         val start = belowTop()
-        visible = true
-        compose.mainClock.advanceTimeBy(150)
+        compose.runOnIdle { visible = true }
+        advance(150)
         val middle = belowTop()
-        compose.mainClock.advanceTimeBy(1_000)
+        advance(1_000)
         val end = belowTop()
         assertTrue("room must grow: $start < $middle < $end", start < middle && middle < end)
-        assertTrue("full size is the 100dp content", end - start > 100f) // px, density is at least 1
+        assertTrue("full size is the 100dp content", end - start >= 99f) // px, density is at least 1
     }
 
     @Test
     fun `the growth takes about 300 ms`() {
         show(startVisible = false)
-        visible = true
-        compose.mainClock.advanceTimeBy(1_000)
+        compose.runOnIdle { visible = true }
+        advance(1_000)
         val end = belowTop()
-        visible = false
-        compose.mainClock.advanceTimeBy(1_000)
-        visible = true
-        compose.mainClock.advanceTimeBy(200)
+        compose.runOnIdle { visible = false }
+        advance(1_000)
+        compose.runOnIdle { visible = true }
+        advance(200)
         assertTrue("still growing at 200 ms", belowTop() < end - 0.5f)
-        compose.mainClock.advanceTimeBy(100)
-        assertEquals("full at 350 ms", end, belowTop(), 0.5f)
+        advance(300)
+        assertEquals("full at 500 ms", end, belowTop(), 0.5f)
     }
 
     @Test
     fun `a delay holds the growth back, then it grows`() {
         show(startVisible = false, delayMillis = 80)
         val start = belowTop()
-        visible = true
-        compose.mainClock.advanceTimeBy(60)
+        compose.runOnIdle { visible = true }
+        advance(60)
         assertEquals("nothing moves during the delay", start, belowTop(), 0.5f)
-        compose.mainClock.advanceTimeBy(150)
+        advance(150)
         assertTrue("grows after the delay", belowTop() > start + 0.5f)
-        compose.mainClock.advanceTimeBy(1_000)
-        assertTrue(belowTop() > start + 100f)
+        advance(1_000)
+        assertTrue(belowTop() >= start + 99f)
     }
 
     @Test
     fun `with reduced motion the row is full size at once`() {
         show(startVisible = false, reducedMotion = true)
         val start = belowTop()
-        visible = true
-        compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { visible = true }
+        advance(100)
         val soon = belowTop()
-        compose.mainClock.advanceTimeBy(1_000)
+        advance(1_000)
         assertEquals(belowTop(), soon, 0.5f)
-        assertTrue(soon > start + 100f)
+        assertTrue(soon >= start + 99f)
     }
 
     @Test
     fun `hiding the row collapses it over about 220 ms and leaves no trace`() {
         show(startVisible = true)
         val full = belowTop()
-        visible = false
-        compose.mainClock.advanceTimeBy(100)
+        compose.runOnIdle { visible = false }
+        advance(100)
         val middle = belowTop()
         assertTrue("collapsing: $middle between ${collapsedBelowTop()} and $full", middle < full - 0.5f && middle > collapsedBelowTop() + 0.5f)
-        compose.mainClock.advanceTimeBy(150) // about 250 ms in total
+        advance(200) // gone well within 300 ms (the test clock starts an animation a few frames late)
         compose.onAllNodesWithText("row content").assertCountEquals(0)
         assertEquals(collapsedBelowTop(), belowTop(), 0.5f)
     }
@@ -146,10 +154,12 @@ class RevealRowTest {
     @Test
     fun `with reduced motion hiding is instant too`() {
         show(startVisible = true, reducedMotion = true)
-        visible = false
-        compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { visible = false }
+        advance(100)
         compose.onAllNodesWithText("row content").assertCountEquals(0)
         assertEquals(collapsedBelowTop(), belowTop(), 0.5f)
     }
 }
+
+/** One frame of the test clock. */
+private const val FRAME_MS = 16

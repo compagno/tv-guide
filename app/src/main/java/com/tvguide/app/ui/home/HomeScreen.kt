@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -57,6 +58,10 @@ import com.tvguide.app.ui.components.CarouselSkeleton
 import com.tvguide.app.ui.components.HeroSkeleton
 import com.tvguide.app.ui.components.OfflineIndicator
 import com.tvguide.app.ui.components.PosterCard
+import com.tvguide.app.ui.components.RevealRow
+import com.tvguide.app.ui.components.rememberReducedMotion
+import com.tvguide.app.domain.favourites.FavouriteItem
+import com.tvguide.app.domain.suggest.BecauseRow
 import com.tvguide.app.ui.components.ScanStatusPill
 import com.tvguide.app.ui.components.SearchField
 import com.tvguide.app.ui.components.SegmentedToggle
@@ -85,6 +90,8 @@ data class HomeActions(
     val onSeeAll: (SeeAllList) -> Unit,
     /** "See all" of the Because row of this liked title. */
     val onSeeAllBecause: (Title) -> Unit,
+    /** The user closed the one-time "Like a title" hint. */
+    val onDismissLikeHint: () -> Unit = {},
 )
 
 /** Lets a carousel reuse the layout of a scrolled-away poster card for the next one. */
@@ -139,6 +146,8 @@ fun HomeScreen(
     gridState: LazyGridState,
     scrollDistance: ScrollDistanceState,
     modifier: Modifier = Modifier,
+    /** True when animations are off: rows and the hint change instantly. A parameter so tests can set it. */
+    reducedMotion: Boolean = rememberReducedMotion(),
 ) {
     val layout = LocalLayoutSpec.current
     val scope = rememberCoroutineScope()
@@ -154,6 +163,7 @@ fun HomeScreen(
             EpisodeInfoFormatter.cardBadge(item.episodeInfo)?.let { item.title.id to it }
         }.toMap()
     }
+    val rows = rememberHomeRows(state, reducedMotion)
     val activeFilterCount = state.filters.forKind(state.kind).activeCount
     val isSearching = search.state != SearchState.Idle
 
@@ -180,10 +190,11 @@ fun HomeScreen(
                     columns = GridCells.Adaptive(layout.posterWidth - 8.dp),
                     contentPadding = PaddingValues(bottom = Spacing.Xl),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
+                    // No vertical spacing here: every row carries its own bottom gap, so a row that is animating in or
+                    // out brings its gap with it and nothing jumps.
                     modifier = Modifier.fillMaxSize().nestedScroll(connection),
                 ) {
-                    homeRows(state, likedIds, badges, actions) { gridState.isScrollInProgress }
+                    homeRows(state, rows, likedIds, badges, actions) { gridState.isScrollInProgress }
                 }
             }
             BackToTopOverlay(
@@ -202,16 +213,61 @@ private fun scanLabel(state: HomeUiState): String {
     return "Scanning $what…"
 }
 
-/** Adds one item that spans the full grid width. */
-private fun androidx.compose.foundation.lazy.grid.LazyGridScope.fullWidth(
+/** Adds one item that spans the full grid width, followed by the gap to the next row. */
+private fun LazyGridScope.fullWidth(
     key: String,
     content: @Composable () -> Unit,
 ) {
-    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = key) { content() }
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = key) { Box(Modifier.padding(bottom = Spacing.Lg)) { content() } }
 }
 
-private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
+/** Like [fullWidth], but the row grows / fades in and collapses out as [reveal] says. */
+private fun LazyGridScope.revealRow(
+    key: String,
+    reveal: RowReveal,
+    delayMillis: Int,
+    reducedMotion: Boolean,
+    content: @Composable () -> Unit,
+) {
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = key) {
+        RevealRow(visible = reveal.visible, delayMillis = delayMillis, reducedMotion = reducedMotion, onHidden = reveal.onHidden) {
+            Box(Modifier.padding(bottom = Spacing.Lg)) { content() }
+        }
+    }
+}
+
+/**
+ * The animation state of the two rows that appear with the first like: "Your picks" and the first "Because you liked"
+ * row, plus the content they keep drawing while they collapse.
+ */
+private class HomeRows(
+    val likedReveal: RowReveal,
+    val shownLiked: List<FavouriteItem>,
+    val becauseReveal: RowReveal,
+    val shownFirstBecause: BecauseRow?,
+    val reducedMotion: Boolean,
+)
+
+@Composable
+private fun rememberHomeRows(state: HomeUiState, reducedMotion: Boolean): HomeRows {
+    val likedWanted = state.likedPreview.isNotEmpty()
+    val firstBecause = state.becauseRowsPreview.firstOrNull()
+    // Values from before the change: only a change after the rows were loaded animates (not app start, not a section switch).
+    val rowsLoadedBefore = rememberPrevious(state.rowsLoaded)
+    val likedWantedBefore = rememberPrevious(likedWanted)
+    return HomeRows(
+        likedReveal = rememberRowReveal(likedWanted, animateIn = rowsLoadedBefore),
+        shownLiked = rememberLastNonEmpty(state.likedPreview),
+        // The Because row animates only together with "Your picks" (the first like); later on it just appears.
+        becauseReveal = rememberRowReveal(firstBecause != null, animateIn = rowsLoadedBefore && !likedWantedBefore),
+        shownFirstBecause = rememberLastNonEmpty(listOfNotNull(firstBecause)).firstOrNull(),
+        reducedMotion = reducedMotion,
+    )
+}
+
+private fun LazyGridScope.homeRows(
     state: HomeUiState,
+    rows: HomeRows,
     likedIds: Set<String>,
     badges: Map<String, CardBadge>,
     actions: HomeActions,
@@ -227,41 +283,38 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
             onToggleDislike = { actions.onToggleDislike(it.title) },
             onClick = { actions.onTitleClick(it.title) },
             isListScrolling = isListScrolling,
+            reducedMotion = rows.reducedMotion,
+            likeHint = state.showLikeHint,
+            onDismissLikeHint = actions.onDismissLikeHint,
         )
     }
-    fullWidth("liked") {
-        TitleCarousel(
-            title = "Your picks",
-            subtitle = "Your saved $word",
-            onSeeAll = { actions.onSeeAll(SeeAllList.LIKED) },
-            isEmpty = state.likedPreview.isEmpty(),
-            emptyText = "Tap the thumbs up on any title to add it here.",
-        ) {
-            items(state.likedPreview, key = { it.title.id }, contentType = { POSTER_CONTENT_TYPE }) { item ->
-                CarouselCard(item.title, likedIds, state.dislikedIds, badges, item.title.caption(), false, actions)
+    // "Your picks" exists only while something is liked (it grows in with the first like).
+    if (rows.likedReveal.inList) {
+        revealRow("liked", rows.likedReveal, delayMillis = 0, reducedMotion = rows.reducedMotion) {
+            TitleCarousel(
+                title = "Your picks",
+                subtitle = "Your saved $word",
+                onSeeAll = { actions.onSeeAll(SeeAllList.LIKED) },
+                isEmpty = false,
+                emptyText = "",
+            ) {
+                items(rows.shownLiked, key = { it.title.id }, contentType = { POSTER_CONTENT_TYPE }) { item ->
+                    CarouselCard(item.title, likedIds, state.dislikedIds, badges, item.title.caption(), false, actions)
+                }
             }
         }
     }
     if (state.showSkeletons) {
         fullWidth("because-skeleton") { CarouselSkeleton() }
     } else {
-        state.becauseRowsPreview.forEach { row ->
-            fullWidth("because-${row.becauseOf.id}") {
-                // The reason lives in the row header, so the cards only show the genres they share with the liked title.
-                // The subtitle counts ALL titles of the row; the preview row is capped for the carousel.
-                val fullRow = state.becauseRow(row.becauseOf.id) ?: row
-                TitleCarousel(
-                    titleContent = { BecauseTitle(row.becauseOf.name) },
-                    subtitle = fullRow.subtitle(state.kind),
-                    onSeeAll = { actions.onSeeAllBecause(row.becauseOf) },
-                    isEmpty = false,
-                    emptyText = "",
-                ) {
-                    items(row.titles, key = { it.id }, contentType = { POSTER_CONTENT_TYPE }) { title ->
-                        CarouselCard(title, likedIds, state.dislikedIds, badges, sharedGenres(title, row.becauseOf), true, actions)
-                    }
-                }
+        val firstRow = rows.shownFirstBecause
+        if (rows.becauseReveal.inList && firstRow != null) {
+            revealRow("because-${firstRow.becauseOf.id}", rows.becauseReveal, Motion.ROW_REVEAL_STAGGER_MS, rows.reducedMotion) {
+                BecauseCarousel(state, firstRow, likedIds, badges, actions)
             }
+        }
+        state.becauseRowsPreview.drop(1).forEach { row ->
+            fullWidth("because-${row.becauseOf.id}") { BecauseCarousel(state, row, likedIds, badges, actions) }
         }
     }
     fullWidth("top") {
@@ -275,6 +328,31 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.homeRows(
             items(state.topPreview, key = { it.id }, contentType = { POSTER_CONTENT_TYPE }) { title ->
                 CarouselCard(title, likedIds, state.dislikedIds, badges, title.caption(), false, actions)
             }
+        }
+    }
+}
+
+/** One "Because you liked <Title>" row. */
+@Composable
+private fun BecauseCarousel(
+    state: HomeUiState,
+    row: BecauseRow,
+    likedIds: Set<String>,
+    badges: Map<String, CardBadge>,
+    actions: HomeActions,
+) {
+    // The reason lives in the row header, so the cards only show the genres they share with the liked title.
+    // The subtitle counts ALL titles of the row; the preview row is capped for the carousel.
+    val fullRow = state.becauseRow(row.becauseOf.id) ?: row
+    TitleCarousel(
+        titleContent = { BecauseTitle(row.becauseOf.name) },
+        subtitle = fullRow.subtitle(state.kind),
+        onSeeAll = { actions.onSeeAllBecause(row.becauseOf) },
+        isEmpty = false,
+        emptyText = "",
+    ) {
+        items(row.titles, key = { it.id }, contentType = { POSTER_CONTENT_TYPE }) { title ->
+            CarouselCard(title, likedIds, state.dislikedIds, badges, sharedGenres(title, row.becauseOf), true, actions)
         }
     }
 }

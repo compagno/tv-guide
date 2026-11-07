@@ -35,6 +35,13 @@ data class HomeUiState(
     val showUpToDate: Boolean = false,
     /** The last like / dislike change, shown in the snackbar with Undo. */
     val lastTasteChange: TasteChange? = null,
+    /**
+     * True once the rows of the current section were built from real data (also when nothing is liked). Rows that
+     * appear before this are simply there (app start, section switch); only a change after it animates.
+     */
+    val rowsLoaded: Boolean = false,
+    /** Show the one-time "Like a title to get suggestions" hint on the hero Like button. */
+    val showLikeHint: Boolean = false,
 ) {
     /**
      * Nothing to draw yet and a scan is running: the hero, the Because rows and Top show grey placeholders instead of

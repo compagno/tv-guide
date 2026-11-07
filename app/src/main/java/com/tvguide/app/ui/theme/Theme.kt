@@ -31,6 +31,9 @@ object AppColors {
     val Disliked = Color(0xFF5A6478)
     val NewEpisode = Color(0xFFFFB020)
 
+    /** The star next to a rating (amber). */
+    val Rating = Color(0xFFFFB020)
+
     /** Translucent black behind round buttons on top of a poster backdrop. */
     val ScrimLight = Color(0x66000000)
 
@@ -138,6 +141,18 @@ object Motion {
     const val HEART_POP = 300
     const val HERO_ADVANCE_MS = 5_000L
     const val SNACKBAR_MS = 3_000L
+
+    /** A Home row growing, fading in and rising in after the first like. */
+    const val ROW_REVEAL_MS = 300
+
+    /** The first "Because you liked" row starts this much later than "Your picks". */
+    const val ROW_REVEAL_STAGGER_MS = 80
+
+    /** A Home row collapsing out after the last like was removed. */
+    const val ROW_COLLAPSE_MS = 220
+
+    /** The first-like hint fading out. */
+    const val HINT_FADE_MS = 150
 }
 
 private val DarkColors = darkColorScheme(
