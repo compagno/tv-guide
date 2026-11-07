@@ -14,6 +14,9 @@ import com.tvguide.app.data.local.db.MIGRATION_1_2
 import com.tvguide.app.data.local.db.MIGRATION_2_3
 import com.tvguide.app.data.local.db.MIGRATION_3_4
 import com.tvguide.app.data.local.db.MIGRATION_4_5
+import com.tvguide.app.data.local.db.MIGRATION_5_6
+import com.tvguide.app.data.local.db.RoomCollectionStore
+import com.tvguide.app.domain.collections.CollectionRepository
 import com.tvguide.app.data.local.db.RoomScanLog
 import com.tvguide.app.data.local.db.RoomServiceCache
 import com.tvguide.app.data.local.db.RoomTasteStore
@@ -110,7 +113,7 @@ object AppModule {
     @Provides @Singleton
     fun database(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "tv_guide.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .build()
 
     @Provides @Singleton
@@ -122,8 +125,16 @@ object AppModule {
         WatchLaterRepository(RoomWatchLaterStore(db.watchLaterDao()), clock)
 
     @Provides @Singleton
-    fun listsTransfer(taste: TasteRepository, watchLater: WatchLaterRepository, clock: Clock): ListsTransfer =
-        ListsTransfer(taste, watchLater, clock)
+    fun collections(db: AppDatabase, clock: Clock): CollectionRepository =
+        CollectionRepository(RoomCollectionStore(db.collectionDao()), clock)
+
+    @Provides @Singleton
+    fun listsTransfer(
+        taste: TasteRepository,
+        watchLater: WatchLaterRepository,
+        collections: CollectionRepository,
+        clock: Clock,
+    ): ListsTransfer = ListsTransfer(taste, watchLater, collections, clock)
 
     @Provides @Singleton
     fun lastExportStore(dataStore: DataStore<Preferences>): LastExportStore = DataStoreLastExportStore(dataStore)

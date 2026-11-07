@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.tvguide.app.domain.collections.CollectionSort
 import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.TitleKind
@@ -24,6 +25,8 @@ data class UserPreferences(
     val filters: Filters = Filters.NONE,
     /** True once the one-time "Like a title" hint on the hero was dismissed or the user liked something. */
     val likeHintDone: Boolean = false,
+    /** How the Collections page is sorted. */
+    val collectionSort: CollectionSort = CollectionSort.LAST_ADDED,
 )
 
 /** Persistence of [UserPreferences]. */
@@ -40,6 +43,9 @@ interface UserPreferencesStore {
 
     /** Remembers for good that the first-like hint is finished. */
     suspend fun markLikeHintDone()
+
+    /** Remembers how the Collections page is sorted. */
+    suspend fun setCollectionSort(sort: CollectionSort)
 }
 
 /** DataStore-backed implementation. Unknown stored values are ignored instead of crashing. */
@@ -49,6 +55,7 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
     private val genresKey = stringSetPreferencesKey("filter_genres")
     private val showDislikedKey = booleanPreferencesKey("filter_show_disliked")
     private val likeHintDoneKey = booleanPreferencesKey("like_hint_done")
+    private val collectionSortKey = stringPreferencesKey("collections_sort")
 
     /**
      * Read once when the store is created (a tiny file, so the wait is short) and then kept up to date, so every
@@ -68,6 +75,7 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
                 showDisliked = stored[showDislikedKey] ?: false,
             ),
             likeHintDone = stored[likeHintDoneKey] ?: false,
+            collectionSort = CollectionSort.entries.firstOrNull { it.name == stored[collectionSortKey] } ?: CollectionSort.LAST_ADDED,
         )
     }
 
@@ -97,5 +105,9 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
 
     override suspend fun markLikeHintDone() {
         dataStore.edit { it[likeHintDoneKey] = true }
+    }
+
+    override suspend fun setCollectionSort(sort: CollectionSort) {
+        dataStore.edit { it[collectionSortKey] = sort.name }
     }
 }

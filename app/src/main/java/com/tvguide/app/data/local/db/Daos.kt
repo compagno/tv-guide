@@ -2,9 +2,11 @@ package com.tvguide.app.data.local.db
 
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Relation
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.migration.Migration
@@ -87,13 +89,59 @@ interface ServiceLookupDao {
     suspend fun upsertAll(rows: List<ServiceLookupEntity>)
 }
 
+/** A collection row together with its title rows. */
+data class CollectionWithTitles(
+    @Embedded val collection: CollectionEntity,
+    @Relation(parentColumn = "id", entityColumn = "collectionId") val titles: List<CollectionTitleEntity>,
+)
+
+/** Collections and the copies of titles inside them. */
+@Dao
+interface CollectionDao {
+    @Transaction
+    @Query("SELECT * FROM collections")
+    fun observeAll(): Flow<List<CollectionWithTitles>>
+
+    @Insert
+    suspend fun insert(row: CollectionEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWithId(row: CollectionEntity)
+
+    @Query("UPDATE collections SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    @Query("DELETE FROM collections WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putTitle(row: CollectionTitleEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putTitles(rows: List<CollectionTitleEntity>)
+
+    @Query("DELETE FROM collection_titles WHERE collectionId = :collectionId AND id = :titleId")
+    suspend fun removeTitle(collectionId: Long, titleId: String)
+
+    @Query("DELETE FROM collection_titles WHERE collectionId = :collectionId")
+    suspend fun removeAllTitles(collectionId: Long)
+
+    /** Writes a whole collection (name, time and exactly these titles) in one transaction. */
+    @Transaction
+    suspend fun upsertWhole(row: CollectionEntity, titles: List<CollectionTitleEntity>) {
+        insertWithId(row)
+        removeAllTitles(row.id) // the REPLACE above may already have removed them; this makes it certain
+        putTitles(titles)
+    }
+}
+
 /** The app's local database. */
 @Database(
     entities = [
         CachedTitleEntity::class, TasteTitleEntity::class, ScanLogEntity::class, ServiceLookupEntity::class,
-        WatchLaterTitleEntity::class, TitleDetailsEntity::class,
+        WatchLaterTitleEntity::class, TitleDetailsEntity::class, CollectionEntity::class, CollectionTitleEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -103,6 +151,29 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun serviceLookupDao(): ServiceLookupDao
     abstract fun watchLaterDao(): WatchLaterDao
     abstract fun titleDetailsDao(): TitleDetailsDao
+    abstract fun collectionDao(): CollectionDao
+}
+
+/**
+ * Version 5 -> 6 (Collections): two new tables, `collections` and `collection_titles` (one copy of a title per
+ * collection). Only new tables are created, so every existing row is untouched.
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `collections` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `collection_titles` (`collectionId` INTEGER NOT NULL, `id` TEXT NOT NULL, " +
+                "`kind` TEXT NOT NULL, `name` TEXT NOT NULL, `service` TEXT, `genres` TEXT NOT NULL, `imageUrl` TEXT, " +
+                "`year` INTEGER, `rating` REAL, `popularity` INTEGER, `premiered` TEXT, " +
+                "`isEnded` INTEGER NOT NULL DEFAULT 0, `addedAtMillis` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`collectionId`, `id`), " +
+                "FOREIGN KEY(`collectionId`) REFERENCES `collections`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_collection_titles_collectionId` ON `collection_titles` (`collectionId`)")
+    }
 }
 
 /**

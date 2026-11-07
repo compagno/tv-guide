@@ -161,6 +161,10 @@ class FakeUserPreferencesStore(initial: UserPreferences = UserPreferences()) : U
         state.value = state.value.copy(filters = filters)
     }
 
+    override suspend fun setCollectionSort(sort: com.tvguide.app.domain.collections.CollectionSort) {
+        state.value = state.value.copy(collectionSort = sort)
+    }
+
     override suspend fun markLikeHintDone() {
         state.value = state.value.copy(likeHintDone = true)
     }
