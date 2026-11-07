@@ -31,3 +31,8 @@ The owner can group titles into named collections (albums).
   - **Quick share:** the Collections page and each collection's details page have a quick share option that exports just that collection (or collections) through the share sheet.
   - **Main export/import (More menu):** the owner can pick which collections to include, in addition to the lists (Liked, Watch later). Import follows the same pick, replace or merge approach.
 - Use the designer? Yes (owner 2026-11-07). Not approved for building.
+
+### 5. Randomized Top shows and refreshable suggestions
+- **Top shows:** some randomization so the first 10 Top titles are not always the same.
+- **Suggestions ("Because you liked"):** the list keeps working as it does today, but the owner can refresh it; pressing refresh gives a different list.
+- Use the designer? Yes (owner 2026-11-07). Idea approved by the owner; not yet approved for building (design first).
