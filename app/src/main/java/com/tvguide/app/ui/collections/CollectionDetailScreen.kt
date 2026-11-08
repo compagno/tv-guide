@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tvguide.app.domain.model.Title
+import com.tvguide.app.ui.components.dismissOnAnyTouch
 import com.tvguide.app.ui.exchange.openShareSheet
 
 /**
@@ -62,6 +63,6 @@ fun CollectionDetailScreen(
             onPickerConfirm = viewModel::onPickerConfirm,
             onClosePicker = viewModel::onClosePicker,
         ),
-        modifier = modifier,
+        modifier = modifier.dismissOnAnyTouch(state.message?.canUndo == false, viewModel::onMessageShown),
     )
 }

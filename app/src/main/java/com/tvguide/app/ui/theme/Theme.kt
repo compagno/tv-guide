@@ -144,6 +144,9 @@ object Motion {
     const val HERO_ADVANCE_MS = 5_000L
     const val SNACKBAR_MS = 3_000L
 
+    /** Confirmations without Undo (created, added): short, and a tap anywhere closes them sooner. */
+    const val BRIEF_MESSAGE_MS = 1_500L
+
     /** A Home row growing, fading in and rising in after the first like. */
     const val ROW_REVEAL_MS = 300
 

@@ -14,6 +14,12 @@ import com.tvguide.app.domain.tracking.TrackingChange
 import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.Motion
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -70,3 +76,28 @@ fun tasteMessage(change: TasteChange): String {
         null -> if (change.previous?.taste == Taste.DISLIKED) "Removed dislike from $name" else "Removed $name from Liked"
     }
 }
+
+/** Shows [message] (no action) in the shared snackbar for a short time, replacing the one that is showing. */
+suspend fun SnackbarHostState.showBrief(message: String) {
+    currentSnackbarData?.dismiss()
+    coroutineScope {
+        val autoDismiss = launch {
+            delay(Motion.BRIEF_MESSAGE_MS)
+            currentSnackbarData?.dismiss()
+        }
+        showSnackbar(message, duration = SnackbarDuration.Indefinite)
+        autoDismiss.cancel()
+    }
+}
+
+/**
+ * Calls [onDismiss] on the first touch anywhere on this area while [enabled]. The touch is only observed, not consumed,
+ * so the tapped control still works. Not for messages with Undo: the touch on Undo would remove it first.
+ */
+fun Modifier.dismissOnAnyTouch(enabled: Boolean, onDismiss: () -> Unit): Modifier =
+    if (!enabled) this else pointerInput(onDismiss) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            onDismiss()
+        }
+    }
