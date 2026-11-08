@@ -71,6 +71,7 @@ Key places: scan rules in `domain/scan`, screen state in `ui/home/HomeViewModel.
 Requirements: JDK 17 and the Android SDK (`local.properties` with `sdk.dir=...`, or `ANDROID_HOME`). Android Studio is optional.
 ```
 ./gradlew testDebugUnitTest      # run all tests
+scripts/verify.sh                # build + all tests, short summary (used by the agents)
 ./gradlew assembleDebug          # build the APK
 ```
 `assembleDebug` creates `Tv-guide-V1.0.apk` (no build type suffix; the number is the single `appVersionName` in `app/build.gradle.kts`, used for both the version and the file name) in `app/build/outputs/apk/debug/` and also copies it to `release/Tv-guide-V1.0.apk` (folder is git-ignored).
