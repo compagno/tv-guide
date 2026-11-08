@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -53,6 +54,10 @@ fun AppShell(
     snackbarHost: @Composable () -> Unit = {},
     /** Disliked titles in both sections; null while still loading (the More entry is hidden and the page is never left). */
     dislikedCount: Int? = null,
+    /** Number of collections, shown in the More menu. */
+    collectionCount: Int = 0,
+    /** Ids of the collections that exist; null while loading. A saved collection page of a deleted collection is dropped. */
+    existingCollectionIds: Set<Long>? = null,
     content: @Composable (AppDestination) -> Unit,
 ) {
     val layout = LocalLayoutSpec.current
@@ -80,6 +85,14 @@ fun AppShell(
     LaunchedEffect(dislikedCount, stack) {
         val after = stack.leaveDislikedPageIfNoneLeft(dislikedCount)
         if (after !== stack) onStackChange(after)
+    }
+
+    // A collection page of a collection that no longer exists (deleted, or saved before a restart) is dropped.
+    // Keyed on the ids only: a collection that was just created is opened a moment before the ids list learns about it.
+    val latestStack by rememberUpdatedState(stack)
+    LaunchedEffect(existingCollectionIds) {
+        val after = latestStack.dropMissingCollections(existingCollectionIds)
+        if (after !== latestStack) onStackChange(after)
     }
 
     BackHandler(enabled = stack.back() != null) { stack.back()?.let(onStackChange) }
@@ -119,10 +132,15 @@ fun AppShell(
             MoreMenu(
                 asPopup = layout.useNavRail,
                 dislikedCount = dislikedCount ?: 0,
+                collectionCount = collectionCount,
                 onDismiss = { showMore = false },
                 onOpenDisliked = {
                     showMore = false
                     onStackChange(stack.selectTopLevel(AppDestination.Disliked))
+                },
+                onOpenCollections = {
+                    showMore = false
+                    onStackChange(stack.selectTopLevel(AppDestination.Collections))
                 },
                 onOpenExportImport = {
                     showMore = false

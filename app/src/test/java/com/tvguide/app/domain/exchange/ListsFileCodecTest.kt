@@ -154,7 +154,7 @@ class ListsFileCodecTest {
 
     @Test
     fun `file name uses the export date`() {
-        assertEquals("tv-guide-lists-2026-11-06.json", ExportFileName.forDate(LocalDate.of(2026, 11, 6)))
-        assertEquals("tv-guide-lists-2026-01-09.json", ExportFileName.forDate(LocalDate.of(2026, 1, 9)))
+        assertEquals("tv-guide-export-2026-11-06.json", ExportFileName.forDate(LocalDate.of(2026, 11, 6)))
+        assertEquals("tv-guide-export-2026-01-09.json", ExportFileName.forDate(LocalDate.of(2026, 1, 9)))
     }
 }

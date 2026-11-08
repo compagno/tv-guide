@@ -1,5 +1,8 @@
 package com.tvguide.app.data.local.db
 
+import com.tvguide.app.domain.collections.CollectionEntry
+import com.tvguide.app.domain.collections.CollectionStore
+import com.tvguide.app.domain.collections.TitleCollection
 import com.tvguide.app.domain.detail.SavedTitleDetails
 import com.tvguide.app.domain.detail.TitleDetailsStore
 import com.tvguide.app.domain.watchlater.WatchLaterEntry
@@ -86,4 +89,34 @@ class RoomTitleDetailsStore(private val dao: TitleDetailsDao) : TitleDetailsStor
     override suspend fun save(saved: SavedTitleDetails) {
         dao.upsert(saved.toEntity())
     }
+}
+
+/** [CollectionStore] on top of Room. */
+class RoomCollectionStore(private val dao: CollectionDao) : CollectionStore {
+    override fun observeAll(): Flow<List<TitleCollection>> = dao.observeAll().map { rows ->
+        rows.map { row ->
+            TitleCollection(
+                id = row.collection.id,
+                name = row.collection.name,
+                createdAt = Instant.ofEpochMilli(row.collection.createdAtMillis),
+                entries = row.titles.map { it.toEntry() },
+            )
+        }
+    }
+
+    override suspend fun insert(name: String, createdAt: Instant): Long =
+        dao.insert(CollectionEntity(name = name, createdAtMillis = createdAt.toEpochMilli()))
+
+    override suspend fun rename(id: Long, name: String) = dao.rename(id, name)
+
+    override suspend fun delete(id: Long) = dao.delete(id)
+
+    override suspend fun putEntry(collectionId: Long, entry: CollectionEntry) = dao.putTitle(entry.toEntity(collectionId))
+
+    override suspend fun removeEntry(collectionId: Long, titleId: String) = dao.removeTitle(collectionId, titleId)
+
+    override suspend fun upsert(collection: TitleCollection) = dao.upsertWhole(
+        CollectionEntity(collection.id, collection.name, collection.createdAt.toEpochMilli()),
+        collection.entries.map { it.toEntity(collection.id) },
+    )
 }

@@ -15,8 +15,14 @@ sealed interface AppDestination {
     /** The Disliked page, opened from the More item (only offered while something is disliked). */
     data object Disliked : AppDestination
 
-    /** The Export and import lists page, opened from the More item. */
+    /** The Export and import page, opened from the More item. */
     data object ExportImport : AppDestination
+
+    /** The Collections page, opened from the More item. */
+    data object Collections : AppDestination
+
+    /** One collection's page; [collectionId] is the id of the collection. */
+    data class CollectionDetail(val collectionId: Long) : AppDestination
     data object SeeAllTop : AppDestination
     /** "See all" of one "Because you liked" row; [likedId] is the id of the liked title the row belongs to. */
     data class SeeAllBecause(val likedId: String) : AppDestination
@@ -37,7 +43,7 @@ enum class TopLevelItem {
             AppDestination.Home -> HOME
             AppDestination.Liked -> LIKED
             AppDestination.WatchLater -> WATCH_LATER
-            AppDestination.ExportImport, AppDestination.Disliked -> MORE
+            AppDestination.ExportImport, AppDestination.Disliked, AppDestination.Collections, is AppDestination.CollectionDetail -> MORE
             else -> null
         }
     }
@@ -82,6 +88,17 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
         return NavigationStack(entries.filter { it != AppDestination.Disliked })
     }
 
+    /**
+     * A collection page only makes sense while the collection exists. Every [AppDestination.CollectionDetail] whose id
+     * is not in [existingIds] is removed and the rest stays (a title opened on it stays open). Null means "not loaded
+     * yet": nothing changes. The same stack object is returned when nothing is removed.
+     */
+    fun dropMissingCollections(existingIds: Set<Long>?): NavigationStack {
+        if (existingIds == null) return this
+        val kept = entries.filter { it !is AppDestination.CollectionDetail || it.collectionId in existingIds }
+        return if (kept.size == entries.size) this else NavigationStack(kept)
+    }
+
     /** The stack after Back, or null when there is nowhere to go (Back leaves the app). */
     fun back(): NavigationStack? = if (entries.size <= 1) null else NavigationStack(entries.dropLast(1))
 
@@ -91,6 +108,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
     companion object {
         private const val DETAIL_PREFIX = "detail:"
         private const val BECAUSE_PREFIX = "see_all_because:"
+        private const val COLLECTION_PREFIX = "collection:"
         private const val OPEN_ID_SEPARATOR = "#"
 
         /** Reads [toSaved] output. Unreadable entries are dropped; if nothing is left the stack is just Home. */
@@ -105,6 +123,8 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             AppDestination.WatchLater -> "watch_later"
             AppDestination.Disliked -> "disliked"
             AppDestination.ExportImport -> "export_import"
+            AppDestination.Collections -> "collections"
+            is AppDestination.CollectionDetail -> "$COLLECTION_PREFIX$collectionId"
             AppDestination.SeeAllTop -> "see_all_top"
             is AppDestination.SeeAllBecause -> "$BECAUSE_PREFIX$likedId"
             is AppDestination.Detail -> "$DETAIL_PREFIX${ref.kind.name}:${ref.id}" + if (openId != 0) "$OPEN_ID_SEPARATOR$openId" else ""
@@ -116,6 +136,8 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             this == "watch_later" -> AppDestination.WatchLater
             this == "disliked" -> AppDestination.Disliked
             this == "export_import" -> AppDestination.ExportImport
+            this == "collections" -> AppDestination.Collections
+            startsWith(COLLECTION_PREFIX) -> removePrefix(COLLECTION_PREFIX).toLongOrNull()?.let { AppDestination.CollectionDetail(it) }
             this == "see_all_top" -> AppDestination.SeeAllTop
             startsWith(BECAUSE_PREFIX) -> removePrefix(BECAUSE_PREFIX).takeIf { it.isNotEmpty() }?.let { AppDestination.SeeAllBecause(it) }
             startsWith(DETAIL_PREFIX) -> detailOrNull(removePrefix(DETAIL_PREFIX))

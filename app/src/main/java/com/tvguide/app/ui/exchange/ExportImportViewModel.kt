@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tvguide.app.data.system.PickedFileReader
 import com.tvguide.app.domain.exchange.DecodeResult
+import com.tvguide.app.domain.collections.TitleCollection
+import com.tvguide.app.domain.exchange.CollectionImportResult
 import com.tvguide.app.domain.exchange.ExportResult
 import com.tvguide.app.domain.exchange.ExportSelection
 import com.tvguide.app.domain.exchange.ExportedFile
@@ -51,13 +53,15 @@ sealed interface ImportUi {
         val file: ListsFile,
         val session: ImportSession,
         val expanded: Set<TransferList>,
+        /** The collections (by file name) whose new titles are unfolded. */
+        val expandedCollections: Set<String> = emptySet(),
     ) : ImportUi
 
     /** The file cannot be imported. */
     data class Problem(val problem: ImportProblem) : ImportUi
 
     /** The import is done; the user may undo it. */
-    data class Result(val lines: List<ResultLine>) : ImportUi
+    data class Result(val lines: List<ResultLine>, val collections: List<CollectionImportResult> = emptyList()) : ImportUi
 }
 
 /** A short message shown in the snackbar, with Undo for an import. */
@@ -66,6 +70,8 @@ data class ExchangeMessage(val text: String, val canUndo: Boolean)
 /** Everything the Export and import page shows. */
 data class ExportImportUiState(
     val selection: ExportSelection = ExportSelection.initial(emptyMap()),
+    /** The collections on this phone (newest created first), listed under "Collections" on the Export card. */
+    val collections: List<TitleCollection> = emptyList(),
     val lastExport: LastExport? = null,
     val exportPhase: ExportPhase = ExportPhase.IDLE,
     /** A freshly made file waiting for the share sheet; cleared by [ExportImportViewModel.shareSheetOpened]. */
@@ -117,10 +123,10 @@ class ExportImportViewModel internal constructor(
     fun refresh() {
         viewModelScope.launch {
             val counts = transfer.counts()
+            val collections = transfer.currentCollections()
+            val collectionCounts = collections.associate { it.id to it.entries.size }
             _uiState.update { state ->
-                val fresh = ExportSelection.initial(counts)
-                val keptOff = TransferList.entries.filter { state.selection.canTick(it) && !state.selection.isTicked(it) && fresh.isTicked(it) }
-                state.copy(selection = keptOff.fold(fresh) { selection, list -> selection.toggle(list) })
+                state.copy(selection = state.selection.refreshedWith(counts, collectionCounts), collections = collections)
             }
         }
     }
@@ -128,6 +134,16 @@ class ExportImportViewModel internal constructor(
     /** A list was ticked or unticked on the Export card. */
     fun toggleExportList(list: TransferList) {
         _uiState.update { it.copy(selection = it.selection.toggle(list)) }
+    }
+
+    /** One collection was ticked or unticked on the Export card. */
+    fun toggleExportCollection(id: Long) {
+        _uiState.update { it.copy(selection = it.selection.toggleCollection(id)) }
+    }
+
+    /** The "Collections" parent row was tapped: all collections are ticked or unticked. */
+    fun toggleAllExportCollections() {
+        _uiState.update { it.copy(selection = it.selection.toggleAllCollections()) }
     }
 
     /** The Export button was tapped. */
@@ -179,7 +195,7 @@ class ExportImportViewModel internal constructor(
     }
 
     private suspend fun reviewOf(name: String, file: ListsFile): ImportUi {
-        val preview = ImportPreview.build(file, transfer.currentLists())
+        val preview = ImportPreview.build(file, transfer.currentLists(), transfer.currentCollections())
         if (preview.isFileEmpty) return ImportUi.Problem(ImportProblem.EMPTY)
         return ImportUi.Review(name, file.exportedAt, file, ImportSession.start(preview), expanded = preview.lists.map { it.list }.toSet())
     }
@@ -201,6 +217,15 @@ class ExportImportViewModel internal constructor(
         }
     }
 
+    /** Unfolds or folds the list of new titles of the collection called [name]. */
+    fun toggleCollectionExpanded(name: String) {
+        _uiState.update { state ->
+            val review = state.import as? ImportUi.Review ?: return@update state
+            val now = if (name in review.expandedCollections) review.expandedCollections - name else review.expandedCollections + name
+            state.copy(import = review.copy(expandedCollections = now))
+        }
+    }
+
     /** The confirm button of the Import sheet. A second tap while the import runs is ignored. */
     fun confirmImport() {
         val review = _uiState.value.import as? ImportUi.Review ?: return
@@ -217,7 +242,7 @@ class ExportImportViewModel internal constructor(
                         ImportMode.REPLACE -> ResultLine(preview.list, ImportMode.REPLACE, preview.newTitles.size, preview.removedTitles.size)
                     }
                 }
-                _uiState.update { it.copy(import = ImportUi.Result(lines)) }
+                _uiState.update { it.copy(import = ImportUi.Result(lines, outcome.collections)) }
                 refresh()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -268,9 +293,9 @@ class ExportImportViewModel internal constructor(
 
     companion object {
         const val FILE_CREATED_MESSAGE = "File created. Pick an app to send it."
-        const val IMPORTED_MESSAGE = "Lists imported"
+        const val IMPORTED_MESSAGE = "Import finished"
         const val IMPORT_FAILED_MESSAGE = "Import failed. Please try again."
         const val UNDO_FAILED_MESSAGE = "Could not undo. Please try again."
-        const val UNDONE_MESSAGE = "Import undone. Your lists are as before."
+        const val UNDONE_MESSAGE = "Import undone. Your lists and collections are as before."
     }
 }

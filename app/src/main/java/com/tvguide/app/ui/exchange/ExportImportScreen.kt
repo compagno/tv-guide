@@ -21,6 +21,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import com.tvguide.app.ui.collections.CollectionsIcon
+import com.tvguide.app.domain.exchange.TickState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -93,6 +99,8 @@ fun ExportImportScreen(
     ExchangePage(
         state = state,
         onToggleList = viewModel::toggleExportList,
+        onToggleCollection = viewModel::toggleExportCollection,
+        onToggleAllCollections = viewModel::toggleAllExportCollections,
         onExport = viewModel::export,
         onChooseFile = chooseFile,
         modifier = modifier,
@@ -106,6 +114,7 @@ fun ExportImportScreen(
         onUndo = viewModel::undoImport,
         onUpdateSession = viewModel::updateSession,
         onToggleExpanded = viewModel::toggleExpanded,
+        onToggleCollectionExpanded = viewModel::toggleCollectionExpanded,
     )
 }
 
@@ -129,7 +138,7 @@ private fun MessageSnackbar(message: ExchangeMessage?, host: SnackbarHostState, 
 }
 
 /** Opens the Android share sheet for [file]. False when the phone has no app that can take it. */
-private fun openShareSheet(context: Context, file: ExportedFile): Boolean {
+internal fun openShareSheet(context: Context, file: ExportedFile): Boolean {
     val uri = Uri.parse(file.location)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "application/json"
@@ -150,6 +159,8 @@ private fun openShareSheet(context: Context, file: ExportedFile): Boolean {
 private fun ExchangePage(
     state: ExportImportUiState,
     onToggleList: (TransferList) -> Unit,
+    onToggleCollection: (Long) -> Unit,
+    onToggleAllCollections: () -> Unit,
     onExport: () -> Unit,
     onChooseFile: () -> Unit,
     modifier: Modifier = Modifier,
@@ -170,11 +181,11 @@ private fun ExchangePage(
                 if (sideBySide) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Lg), verticalAlignment = Alignment.Top) {
                         ImportCard(onChooseFile, Modifier.weight(1f))
-                        ExportCard(state, onToggleList, onExport, Modifier.weight(1f))
+                        ExportCard(state, onToggleList, onToggleCollection, onToggleAllCollections, onExport, Modifier.weight(1f))
                     }
                 } else {
                     ImportCard(onChooseFile)
-                    ExportCard(state, onToggleList, onExport)
+                    ExportCard(state, onToggleList, onToggleCollection, onToggleAllCollections, onExport)
                 }
             }
         }
@@ -218,19 +229,24 @@ private fun ImportCard(onChooseFile: () -> Unit, modifier: Modifier = Modifier) 
 private fun ExportCard(
     state: ExportImportUiState,
     onToggleList: (TransferList) -> Unit,
+    onToggleCollection: (Long) -> Unit,
+    onToggleAllCollections: () -> Unit,
     onExport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val selection = state.selection
-    val nothingAtAll = TransferList.entries.none { selection.canTick(it) }
+    val nothingAtAll = TransferList.entries.none { selection.canTick(it) } && state.collections.none { selection.canTickCollection(it.id) }
     val failed = state.exportPhase == ExportPhase.FAILED
     PageCard(modifier) {
         CardHeader(
             Icons.Filled.Share, "Export",
-            if (nothingAtAll) "Create a file with your lists." else "Everything is selected. Untick a list to leave it out.",
+            if (nothingAtAll) "Create a file with your lists and collections." else "Everything is selected. Untick what you want to leave out.",
             tile = AppColors.AccentTile, tint = AppColors.OnAccentTile,
         )
+        SectionLabel("Lists")
         TransferList.entries.forEach { list -> ExportListRow(list, selection.countOf(list), selection.isTicked(list)) { onToggleList(list) } }
+        SectionLabel("Collections")
+        CollectionsExportRows(state, onToggleCollection, onToggleAllCollections)
         if (failed) {
             NoteBox(NoteTone.ERROR, Icons.Filled.Warning) {
                 Text("Could not create the file.", fontWeight = FontWeight.Bold)
@@ -238,14 +254,23 @@ private fun ExportCard(
             }
         }
         if (nothingAtAll) {
-            NoteBox(NoteTone.INFO, Icons.Filled.Info) { Text("Nothing to export yet. Like a title or add one to Watch later first.") }
+            NoteBox(NoteTone.INFO, Icons.Filled.Info) {
+                Text("Nothing to export yet. Like a title, add one to Watch later or create a collection first.")
+            }
         }
         val enabled = selection.canExport
         val label = when {
             nothingAtAll -> "Export and share"
-            !enabled -> "Select a list to export"
+            !enabled -> "Select something to export"
             failed -> "Try again"
-            else -> "Export ${titlesText(selection.selectedCount)} and share"
+            else -> "Export and share"
+        }
+        if (enabled) {
+            Text(
+                ExchangeText.selectionSummary(selection.tickedListCount, selection.tickedCollectionIds.size),
+                style = MaterialTheme.typography.bodyMedium, color = AppColors.OnMuted,
+                modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
         ExchangeButton(
             label, onExport, Modifier.fillMaxWidth(),
@@ -254,6 +279,90 @@ private fun ExportCard(
         )
         ExportFootnote(state, enabled)
     }
+}
+
+/** Small upper-case heading inside the Export card ("LISTS", "COLLECTIONS"). */
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text.uppercase(), style = MaterialTheme.typography.labelSmall, color = AppColors.OnMuted,
+        modifier = Modifier.padding(top = Spacing.Xs),
+    )
+}
+
+/**
+ * The single "Collections" parent row (empty, dash or tick) with one nested row per collection below it. Empty
+ * collections are greyed and cannot be ticked.
+ */
+@Composable
+private fun CollectionsExportRows(state: ExportImportUiState, onToggleCollection: (Long) -> Unit, onToggleAll: () -> Unit) {
+    val selection = state.selection
+    if (state.collections.isEmpty()) {
+        ExportInfoRow(CollectionsIcon, "No collections yet", "Create them from the More menu")
+        return
+    }
+    val tickable = state.collections.filter { selection.canTickCollection(it.id) }
+    val shape = RoundedCornerShape(12.dp)
+    val parentState = selection.collectionsState
+    val canTickParent = tickable.isNotEmpty()
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(AppColors.SurfaceVariant).alpha(if (canTickParent) 1f else 0.6f)
+            .then(
+                if (canTickParent) {
+                    Modifier.triStateToggleable(
+                        state = when (parentState) {
+                            TickState.ALL -> ToggleableState.On
+                            TickState.SOME -> ToggleableState.Indeterminate
+                            TickState.NONE -> ToggleableState.Off
+                        },
+                        role = Role.Checkbox,
+                        onClick = onToggleAll,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = Spacing.Md, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(CollectionsIcon, contentDescription = null, tint = AppColors.OnBackground, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Collections", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground)
+            val ticked = tickable.count { selection.isCollectionTicked(it.id) }
+            Text(
+                if (canTickParent) ExchangeText.collectionsParentSubtitle(ticked, tickable.size) else "Empty - nothing to export",
+                style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted,
+            )
+        }
+        if (canTickParent) TriStateTickBox(parentState)
+    }
+    // The children sit under the parent behind a thin guide line, 16dp in.
+    Column(
+        Modifier.padding(start = Spacing.Lg).drawBehind {
+            drawLine(
+                color = AppColors.Outline, start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                end = androidx.compose.ui.geometry.Offset(0f, size.height), strokeWidth = 2.dp.toPx(),
+            )
+        }.padding(start = Spacing.Md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.Md),
+    ) {
+        state.collections.forEach { collection ->
+            val count = collection.entries.size
+            val canTick = selection.canTickCollection(collection.id)
+            ExportRow(
+                icon = CollectionsIcon, name = collection.name,
+                subtitle = if (canTick) titlesText(count) else "Empty - nothing to export",
+                canTick = canTick, ticked = selection.isCollectionTicked(collection.id),
+            ) { onToggleCollection(collection.id) }
+        }
+    }
+}
+
+/** A grey row without a tick box that only explains (no collections yet). */
+@Composable
+private fun ExportInfoRow(icon: ImageVector, name: String, subtitle: String) {
+    ExportRow(icon, name, subtitle, canTick = false, ticked = false, showBox = false) {}
 }
 
 /** "Last export: ..." when there was one, otherwise a hint that nothing is sent before the user picks an app. */
@@ -278,30 +387,48 @@ private fun Footnote(icon: ImageVector, text: String) {
 /** One list on the Export card: icon, name, number of titles, tick box. An empty list is dimmed and cannot be ticked. */
 @Composable
 private fun ExportListRow(list: TransferList, count: Int, ticked: Boolean, onToggle: () -> Unit) {
-    val icon: ImageVector = if (list == TransferList.LIKED) Icons.Filled.ThumbUp else BookmarkFilled
+    val icon: ImageVector = when (list) {
+        TransferList.LIKED -> Icons.Filled.ThumbUp
+        TransferList.WATCH_LATER -> BookmarkFilled
+        TransferList.DISLIKED -> Icons.Filled.ThumbUp
+    }
+    ExportRow(
+        icon = icon, name = list.displayName,
+        subtitle = if (count > 0) titlesText(count) else "Empty - nothing to export",
+        canTick = count > 0, ticked = ticked,
+        iconModifier = if (list == TransferList.DISLIKED) Modifier.graphicsLayer { scaleY = -1f } else Modifier, // thumb down
+        onToggle = onToggle,
+    )
+}
+
+/** The grey row both lists and collections use: icon, name, subtitle and a tick box (when it can be ticked). */
+@Composable
+private fun ExportRow(
+    icon: ImageVector,
+    name: String,
+    subtitle: String,
+    canTick: Boolean,
+    ticked: Boolean,
+    iconModifier: Modifier = Modifier,
+    showBox: Boolean = true,
+    onToggle: () -> Unit,
+) {
     val shape = RoundedCornerShape(12.dp)
-    val canTick = count > 0
     Row(
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(AppColors.SurfaceVariant)
-            .alpha(if (canTick) 1f else 0.6f)
-            .then(
-                if (canTick) Modifier.toggleable(value = ticked, role = Role.Checkbox, onValueChange = { onToggle() }) else Modifier,
-            )
+            .alpha(if (canTick || !showBox) 1f else 0.6f)
+            .then(if (canTick) Modifier.toggleable(value = ticked, role = Role.Checkbox, onValueChange = { onToggle() }) else Modifier)
             .padding(horizontal = Spacing.Md, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = AppColors.OnBackground, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = AppColors.OnBackground, modifier = iconModifier.size(20.dp))
         Column(Modifier.weight(1f)) {
-            Text(list.displayName, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground)
-            Text(
-                if (canTick) titlesText(count) else "Empty - nothing to export",
-                style = MaterialTheme.typography.bodySmall,
-                color = AppColors.OnMuted,
-            )
+            Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
         }
         if (canTick) TickBox(ticked)
     }

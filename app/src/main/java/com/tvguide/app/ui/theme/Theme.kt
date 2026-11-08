@@ -80,6 +80,8 @@ object AppColors {
     val OnWarning = Color(0xFF1A1200)
 
     /** Icon tiles on the page cards: accent tile (Export) and blue tile (Import). */
+    /** Track of a parent switch with only some children on (design: collections). */
+    val AccentMiddle = Color(0xFF5B50B8)
     val AccentTile = Color(0xFF2B2660)
     val OnAccentTile = Color(0xFFCFC8FF)
     val InfoTile = Color(0xFF12384A)

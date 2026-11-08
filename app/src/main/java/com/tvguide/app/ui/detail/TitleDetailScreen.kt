@@ -3,6 +3,15 @@ package com.tvguide.app.ui.detail
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.tvguide.app.domain.collections.AddToCollectionLabel
+import com.tvguide.app.ui.collections.AddToCollectionButton
+import com.tvguide.app.ui.collections.AddToCollectionSheet
+import com.tvguide.app.ui.collections.AddToCollectionUiState
+import com.tvguide.app.ui.collections.AddToCollectionViewModel
+import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -40,6 +49,15 @@ fun TitleDetailScreen(
     val trailerLauncher = remember(context) { TrailerLauncher { context.startActivity(it) } }
 
     TrackingChangeSnackbar(state.lastChange, snackbarHost, viewModel::undoLastChange, viewModel::dismissChange)
+
+    // "Add to collection": the button sits under Watch later; the sheet opens from it (kept open over rotation).
+    // Created from the same owner as the detail ViewModel (the Hilt-aware factory of the activity).
+    val collectionViewModel: AddToCollectionViewModel = viewModel(checkNotNull(LocalViewModelStoreOwner.current) { "No ViewModelStoreOwner" })
+    val title = state.title
+    val collectionFlow = remember(title?.id) { title?.let { collectionViewModel.stateFor(it) } ?: emptyFlow() }
+    val collectionState by collectionFlow.collectAsStateWithLifecycle(initialValue = AddToCollectionUiState(emptyList(), AddToCollectionLabel.of(emptyList()), false))
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
+
     TitleDetailContent(
         state = state,
         actions = TitleDetailActions(
@@ -58,7 +76,11 @@ fun TitleDetailScreen(
             },
         ),
         modifier = modifier,
+        collectionButton = title?.let { _ -> { AddToCollectionButton(collectionState.buttonLabel, collectionState.isInAny, onClick = { sheetOpen = true }) } },
     )
+    if (sheetOpen && title != null) {
+        AddToCollectionSheet(title, collectionState, collectionViewModel, snackbarHost, onClose = { sheetOpen = false })
+    }
 }
 
 /**

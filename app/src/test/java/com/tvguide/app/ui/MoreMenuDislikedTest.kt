@@ -37,8 +37,8 @@ abstract class MoreMenuDislikedTestBase {
         compose.setContent {
             TvGuideTheme {
                 MoreMenu(
-                    asPopup = asPopup, dislikedCount = dislikedCount, onDismiss = {},
-                    onOpenDisliked = onOpenDisliked, onOpenExportImport = onOpenExportImport,
+                    asPopup = asPopup, dislikedCount = dislikedCount, collectionCount = 0, onDismiss = {},
+                    onOpenDisliked = onOpenDisliked, onOpenCollections = {}, onOpenExportImport = onOpenExportImport,
                 )
             }
         }
@@ -47,9 +47,9 @@ abstract class MoreMenuDislikedTestBase {
     private fun topOf(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
 
     @Test
-    fun `Disliked is listed first, above Export and import lists`() {
+    fun `Disliked is listed first, above Export and import`() {
         showMenu(dislikedCount = 6)
-        assertTrue(topOf("Disliked") < topOf("Export and import lists"))
+        assertTrue(topOf("Disliked") < topOf("Export and import"))
     }
 
     @Test
@@ -69,7 +69,7 @@ abstract class MoreMenuDislikedTestBase {
     fun `with nothing disliked the entry is not shown but Export and import still is`() {
         showMenu(dislikedCount = 0)
         compose.onAllNodesWithText("Disliked").assertCountEquals(0)
-        compose.onNodeWithText("Export and import lists").assertExists()
+        compose.onNodeWithText("Export and import").assertExists()
     }
 
     @Test
@@ -86,7 +86,7 @@ abstract class MoreMenuDislikedTestBase {
     fun `tapping Export and import still opens that page`() {
         var export = 0
         showMenu(dislikedCount = 2, onOpenExportImport = { export++ })
-        tap("Export and import lists")
+        tap("Export and import")
         assertEquals(1, export)
     }
 }
@@ -112,7 +112,7 @@ abstract class AppShellDislikedTestBase {
     private fun show(stack: NavigationStack, dislikedCount: Int?, onChange: (NavigationStack) -> Unit = {}) {
         compose.setContent {
             TvGuideTheme {
-                AppShell(stack, onChange, dislikedCount = dislikedCount) { destination -> Text("showing ${destination::class.simpleName}") }
+                AppShell(stack, onChange, dislikedCount = dislikedCount, collectionCount = 0, existingCollectionIds = null) { destination -> Text("showing ${destination::class.simpleName}") }
             }
         }
     }

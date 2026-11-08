@@ -2,7 +2,10 @@ package com.tvguide.app.data.local.db
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.tvguide.app.domain.collections.CollectionEntry
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
@@ -153,4 +156,61 @@ data class TitleDetailsEntity(
     val castJson: String,
     val trailerUrl: String?,
     val savedAtMillis: Long,
+)
+
+/** A user-made collection. The id is made by the database. */
+@Entity(tableName = "collections")
+data class CollectionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdAtMillis: Long,
+)
+
+/**
+ * One title inside a collection: its own full copy (same columns as Watch later) plus [collectionId]. The primary key
+ * lets a title live in several collections but only once in each; deleting a collection deletes its titles.
+ */
+@Entity(
+    tableName = "collection_titles",
+    primaryKeys = ["collectionId", "id"],
+    foreignKeys = [
+        ForeignKey(
+            entity = CollectionEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["collectionId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("collectionId")],
+)
+data class CollectionTitleEntity(
+    val collectionId: Long,
+    val id: String,
+    val kind: String,
+    val name: String,
+    val service: String?,
+    val genres: String,
+    val imageUrl: String?,
+    val year: Int?,
+    val rating: Double?,
+    val popularity: Int?,
+    val premiered: String?,
+    @ColumnInfo(defaultValue = "0") val isEnded: Boolean,
+    val addedAtMillis: Long,
+)
+
+internal fun CollectionEntry.toEntity(collectionId: Long) = CollectionTitleEntity(
+    collectionId = collectionId, id = title.id, kind = title.kind.name, name = title.name, service = title.service?.name,
+    genres = title.genres.joinGenres(), imageUrl = title.imageUrl, year = title.year, rating = title.rating,
+    popularity = title.popularity, premiered = title.premiered, isEnded = title.isEnded,
+    addedAtMillis = addedAt.toEpochMilli(),
+)
+
+internal fun CollectionTitleEntity.toEntry() = CollectionEntry(
+    title = Title(
+        id = id, kind = kindFromName(kind), name = name, service = serviceFromName(service),
+        genres = genres.splitGenres(), imageUrl = imageUrl, year = year, rating = rating,
+        popularity = popularity, premiered = premiered, isEnded = isEnded,
+    ),
+    addedAt = java.time.Instant.ofEpochMilli(addedAtMillis),
 )
