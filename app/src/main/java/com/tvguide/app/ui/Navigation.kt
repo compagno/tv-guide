@@ -24,6 +24,10 @@ sealed interface AppDestination {
     /** One collection's page; [collectionId] is the id of the collection. */
     data class CollectionDetail(val collectionId: Long) : AppDestination
     data object SeeAllTop : AppDestination
+
+    /** "See all" of the For you row. */
+    data object SeeAllForYou : AppDestination
+
     /** "See all" of one "Because you liked" row; [likedId] is the id of the liked title the row belongs to. */
     data class SeeAllBecause(val likedId: String) : AppDestination
     /**
@@ -126,6 +130,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             AppDestination.Collections -> "collections"
             is AppDestination.CollectionDetail -> "$COLLECTION_PREFIX$collectionId"
             AppDestination.SeeAllTop -> "see_all_top"
+            AppDestination.SeeAllForYou -> "see_all_for_you"
             is AppDestination.SeeAllBecause -> "$BECAUSE_PREFIX$likedId"
             is AppDestination.Detail -> "$DETAIL_PREFIX${ref.kind.name}:${ref.id}" + if (openId != 0) "$OPEN_ID_SEPARATOR$openId" else ""
         }
@@ -139,6 +144,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             this == "collections" -> AppDestination.Collections
             startsWith(COLLECTION_PREFIX) -> removePrefix(COLLECTION_PREFIX).toLongOrNull()?.let { AppDestination.CollectionDetail(it) }
             this == "see_all_top" -> AppDestination.SeeAllTop
+            this == "see_all_for_you" -> AppDestination.SeeAllForYou
             startsWith(BECAUSE_PREFIX) -> removePrefix(BECAUSE_PREFIX).takeIf { it.isNotEmpty() }?.let { AppDestination.SeeAllBecause(it) }
             startsWith(DETAIL_PREFIX) -> detailOrNull(removePrefix(DETAIL_PREFIX))
             else -> null

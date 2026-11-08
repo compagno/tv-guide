@@ -76,6 +76,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import com.tvguide.app.util.RandomSource
 import java.time.Clock
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
@@ -99,6 +100,8 @@ object AppModule {
     private const val RATE_LIMIT_WAIT_MILLIS = 1_000L
 
     @Provides @Singleton fun clock(): Clock = Clock.systemDefaultZone()
+
+    @Provides @Singleton fun randomSource(): RandomSource = RandomSource.Default
 
     // ---- storage ----
     @Provides @Singleton

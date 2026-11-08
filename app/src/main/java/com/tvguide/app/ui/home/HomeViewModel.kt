@@ -26,6 +26,11 @@ import com.tvguide.app.domain.scan.SavedDataReason
 import com.tvguide.app.domain.scan.ScanStatus
 import com.tvguide.app.domain.scan.TitleScanner
 import com.tvguide.app.domain.suggest.BecauseYouLiked
+import com.tvguide.app.domain.suggest.ForYou
+import com.tvguide.app.domain.suggest.RefreshOutcome
+import com.tvguide.app.domain.suggest.RowRefresh
+import com.tvguide.app.domain.suggest.TopRanking
+import com.tvguide.app.util.RandomSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -50,6 +55,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 /**
@@ -71,6 +77,7 @@ class HomeViewModel @Inject constructor(
     private val episodeInfo: EpisodeInfoProvider,
     private val clock: Clock,
     private val savedState: SavedStateHandle,
+    private val random: RandomSource = RandomSource.Default,
 ) : ViewModel() {
 
     /** What the last scan produced for [kind]; titles are cleared when the section changes. */
@@ -91,7 +98,13 @@ class HomeViewModel @Inject constructor(
     )
 
     /** The second group: small bits of screen state. */
-    private data class Extras(val filtersExpanded: Boolean, val lastChange: TasteChange?, val upToDate: Boolean)
+    private data class Extras(
+        val filtersExpanded: Boolean,
+        val lastChange: TasteChange?,
+        val upToDate: Boolean,
+        /** Counts refreshes so the rows are rebuilt when a refresh changed [topMemory] or [rowMemory]. */
+        val refreshVersion: Int,
+    )
 
     private data class Inputs(val base: Base, val extras: Extras) {
         val prefs get() = base.prefs
@@ -107,6 +120,16 @@ class HomeViewModel @Inject constructor(
     private val scanState = MutableStateFlow(ScanState())
     private val lastTasteChange = MutableStateFlow<TasteChange?>(null)
     private val upToDate = MutableStateFlow(false)
+    private val refreshVersion = MutableStateFlow(0)
+
+    /**
+     * Session memory of the refresh feature (thread-safe maps: written by the row builder and by the refresh calls; not persisted: a new app open starts again from the best matches).
+     * [topMemory]: the arranged Top order (ids) per section. [rowMemory]: the ids a Because / For you row shows
+     * after a refresh. Memory is used only while it still fits the current pool (see [arrangedTop], [rememberedRow]);
+     * otherwise it is dropped, so a new scan or a section switch can never show a stale list.
+     */
+    private val topMemory = ConcurrentHashMap<TitleKind, List<String>>()
+    private val rowMemory = ConcurrentHashMap<String, List<String>>()
     private val preferencesLock = Mutex()
 
     /** False until the first build of the rows is done: the hint must not flash in before the likes are known. */
@@ -139,7 +162,7 @@ class HomeViewModel @Inject constructor(
     /** The rows of the screen. Slow (episode lookups), so it must never decide what the filter panel shows. */
     private val builtState: StateFlow<HomeUiState> = combine(
         combine(preferences.preferences, scanState, likedOfSection, watchLaterOfSection, dislikedOfSection, ::Base),
-        combine(expandedFlow, lastTasteChange, upToDate, ::Extras),
+        combine(expandedFlow, lastTasteChange, upToDate, refreshVersion, ::Extras),
         ::Inputs,
     )
         .mapLatest { build(it) }
@@ -241,6 +264,68 @@ class HomeViewModel @Inject constructor(
         emptyList()
     }
 
+    // ---- refresh ---------------------------------------------------------------------------------
+
+    /** The refresh icon of the Top row: a different set of 10 from the best 30. */
+    fun refreshTop(): RefreshOutcome {
+        val state = builtState.value
+        val arranged = TopRanking.arrangeDifferent(state.top, state.topArranged ?: state.top, random)
+            ?: return RefreshOutcome.NoOtherSuggestions
+        topMemory[state.kind] = arranged.map { it.id }
+        refreshVersion.value++
+        return updated(before = state.topPreview, after = arranged.forCarousel())
+    }
+
+    /** The refresh icon of the For you row. */
+    fun refreshForYou(): RefreshOutcome {
+        val state = builtState.value
+        return refreshRow(FOR_YOU_KEY, pool = state.forYou, shown = state.forYouPreview)
+    }
+
+    /** The refresh icon of the Because row of the liked title [likedId]. */
+    fun refreshBecause(likedId: String): RefreshOutcome {
+        val state = builtState.value
+        val pool = state.becauseRow(likedId)?.titles ?: return RefreshOutcome.NoOtherSuggestions
+        val shown = state.becauseRowsPreview.first { it.becauseOf.id == likedId }.titles
+        return refreshRow(becauseKey(likedId), pool, shown)
+    }
+
+    private fun refreshRow(key: String, pool: List<Title>, shown: List<Title>): RefreshOutcome {
+        val next = RowRefresh.next(pool, shown, CAROUSEL_MAX_ITEMS) ?: return RefreshOutcome.NoOtherSuggestions
+        rowMemory[key] = next.map { it.id }
+        refreshVersion.value++
+        return updated(before = shown, after = next)
+    }
+
+    private fun updated(before: List<Title>, after: List<Title>): RefreshOutcome {
+        val beforeIds = before.map { it.id }.toSet()
+        return RefreshOutcome.Updated(after.count { it.id !in beforeIds })
+    }
+
+    /**
+     * The Top list with its random first 10. Picked once per section and session: the remembered picks that are still
+     * in the list stay, a missing one (dislike, changed scan) is replaced by the best-ranked title left. Only when none
+     * of the remembered picks is left is the choice made again.
+     */
+    private fun arrangedTop(kind: TitleKind, top: List<Title>): List<Title>? {
+        if (top.isEmpty()) return null
+        val remembered = topMemory[kind]
+        val arranged = (remembered?.let { TopRanking.keepPicks(top, it) }) ?: TopRanking.arrange(top, random)
+        topMemory[kind] = arranged.map { it.id }
+        return arranged
+    }
+
+    /** What a row shows after a refresh, or null when nothing was refreshed or [pool] no longer holds those titles. */
+    private fun rememberedRow(key: String, pool: List<Title>): List<Title>? {
+        val ids = rowMemory[key] ?: return null
+        val byId = pool.associateBy { it.id }
+        if (ids.all { it in byId }) return ids.map { byId.getValue(it) }
+        rowMemory.remove(key)
+        return null
+    }
+
+    private fun becauseKey(likedId: String) = "because:$likedId"
+
     // ---- building the screen state -----------------------------------------------------------------
 
     private suspend fun build(inputs: Inputs): HomeUiState {
@@ -268,6 +353,10 @@ class HomeViewModel @Inject constructor(
             .mapNotNull { (title, info) -> newEpisodeOf(info)?.let { title.id to it } }
             .toMap()
 
+        val watchLaterIds = watchLater.map { it.id }.toSet()
+        val becauseRows = BecauseYouLiked.rows(relevant, liked, filters, disliked, watchLaterIds)
+        val forYou = ForYou.titles(relevant, liked, filters, disliked, watchLaterIds, becauseRows)
+
         return HomeUiState(
             kind = kind,
             filters = inputs.prefs.filters,
@@ -278,8 +367,14 @@ class HomeViewModel @Inject constructor(
             hero = HeroSelector.selectSlides(top, liked, watchLater, newEpisodes, filters, today, disliked),
             liked = favouriteItems,
             dislikedIds = dislikedIds,
-            becauseRows = BecauseYouLiked.rows(relevant, liked, filters, disliked, watchLater.map { it.id }.toSet()),
+            becauseRows = becauseRows,
+            becauseShown = becauseRows.mapNotNull { row ->
+                rememberedRow(becauseKey(row.becauseOf.id), row.titles)?.let { row.becauseOf.id to it }
+            }.toMap(),
+            forYou = forYou,
+            forYouShown = rememberedRow(FOR_YOU_KEY, forYou),
             top = top,
+            topArranged = arrangedTop(kind, top),
             showUpToDate = inputs.upToDate,
             lastTasteChange = inputs.lastChange,
             rowsLoaded = true,
@@ -359,6 +454,9 @@ class HomeViewModel @Inject constructor(
 
     private companion object {
         const val KEY_FILTERS_EXPANDED = "filters_expanded"
+
+        /** Key of the For you row in [rowMemory]. */
+        const val FOR_YOU_KEY = "for_you"
 
         /** Quick filter taps within this time become one scan. */
         const val FILTER_DEBOUNCE_MS = 300L

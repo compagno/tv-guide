@@ -26,3 +26,11 @@ object ScrollDistance {
         return (currentDp - consumedYPx / density).coerceAtLeast(0f)
     }
 }
+
+/** Every See all list shows at most this many titles. The limit is never shown on screen. */
+object SeeAllLimit {
+    const val MAX_TITLES = 500
+
+    /** The first [MAX_TITLES] titles of [titles]. */
+    fun <T> cap(titles: List<T>): List<T> = titles.take(MAX_TITLES)
+}

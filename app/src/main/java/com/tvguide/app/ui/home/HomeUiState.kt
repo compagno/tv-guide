@@ -30,7 +30,16 @@ data class HomeUiState(
     val dislikedIds: Set<String> = emptySet(),
     /** The "Because you liked" rows (up to 3), each with all its titles. */
     val becauseRows: List<BecauseRow> = emptyList(),
+    /** The FULL Top list in ranked order (See all). The Home row uses [topPreview]. */
     val top: List<Title> = emptyList(),
+    /** [top] with the random first 10 (see `TopRanking`); null until the view model has arranged it. */
+    val topArranged: List<Title>? = null,
+    /** The full "For you" list; empty unless the user liked 2+ titles and there are suggestions. */
+    val forYou: List<Title> = emptyList(),
+    /** What the For you row shows after a refresh; null = the first [CAROUSEL_MAX_ITEMS] of [forYou]. */
+    val forYouShown: List<Title>? = null,
+    /** What a Because row shows after a refresh, by liked title id. Rows without an entry show their first titles. */
+    val becauseShown: Map<String, List<Title>> = emptyMap(),
     /** True once after a scan finished with fresh data; the screen shows "Up to date" and then calls consumeUpToDate. */
     val showUpToDate: Boolean = false,
     /** The last like / dislike change, shown in the snackbar with Undo. */
@@ -52,9 +61,14 @@ data class HomeUiState(
     /** The offline indicator is shown only when the reason is "not on Wi-Fi". */
     val isOffline: Boolean get() = savedDataReason == SavedDataReason.NOT_ON_WIFI
 
-    val topPreview: List<Title> get() = top.forCarousel()
-    /** The rows as drawn on Home: each row capped at [CAROUSEL_MAX_ITEMS] titles. */
-    val becauseRowsPreview: List<BecauseRow> get() = becauseRows.map { it.copy(titles = it.titles.forCarousel()) }
+    val topPreview: List<Title> get() = (topArranged ?: top).forCarousel()
+
+    /** The For you row as drawn on Home. */
+    val forYouPreview: List<Title> get() = (forYouShown ?: forYou).forCarousel()
+
+    /** The rows as drawn on Home: each row capped at [CAROUSEL_MAX_ITEMS] titles (or the refreshed set). */
+    val becauseRowsPreview: List<BecauseRow>
+        get() = becauseRows.map { it.copy(titles = (becauseShown[it.becauseOf.id] ?: it.titles).forCarousel()) }
 
     /** The row of the liked title [likedId] (for its "See all" page), or null when it is gone. */
     fun becauseRow(likedId: String): BecauseRow? = becauseRows.firstOrNull { it.becauseOf.id == likedId }

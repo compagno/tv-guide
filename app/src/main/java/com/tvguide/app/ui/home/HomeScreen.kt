@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +64,8 @@ import com.tvguide.app.ui.components.RevealRow
 import com.tvguide.app.ui.components.rememberReducedMotion
 import com.tvguide.app.domain.favourites.FavouriteItem
 import com.tvguide.app.domain.suggest.BecauseRow
+import com.tvguide.app.domain.suggest.ForYou
+import com.tvguide.app.domain.suggest.RefreshOutcome
 import com.tvguide.app.ui.components.ScanStatusPill
 import com.tvguide.app.ui.components.SearchField
 import com.tvguide.app.ui.components.SegmentedToggle
@@ -92,13 +96,17 @@ data class HomeActions(
     val onSeeAllBecause: (Title) -> Unit,
     /** The user closed the one-time "Like a title" hint. */
     val onDismissLikeHint: () -> Unit = {},
+    /** The refresh icons: each answers with what happened, so the row can show the feedback. */
+    val onRefreshTop: () -> RefreshOutcome = { RefreshOutcome.NoOtherSuggestions },
+    val onRefreshForYou: () -> RefreshOutcome = { RefreshOutcome.NoOtherSuggestions },
+    val onRefreshBecause: (Title) -> RefreshOutcome = { RefreshOutcome.NoOtherSuggestions },
 )
 
 /** Lets a carousel reuse the layout of a scrolled-away poster card for the next one. */
-private const val POSTER_CONTENT_TYPE = "poster"
+internal const val POSTER_CONTENT_TYPE = "poster"
 
 /** Which list a "See all" screen shows. */
-enum class SeeAllList { LIKED, TOP }
+enum class SeeAllList { LIKED, TOP, FOR_YOU }
 
 /** Words used in row titles: "shows" or "movies". */
 internal fun TitleKind.plural(): String = if (this == TitleKind.TV) "shows" else "movies"
@@ -125,7 +133,7 @@ class ScrollDistanceState(initialDp: Float = 0f) {
 fun rememberScrollDistanceState(): ScrollDistanceState =
     androidx.compose.runtime.saveable.rememberSaveable(saver = ScrollDistanceState.Saver) { ScrollDistanceState() }
 
-private class ScrollDistanceConnection(
+internal class ScrollDistanceConnection(
     private val state: ScrollDistanceState,
     private val density: Float,
     private val gridState: LazyGridState,
@@ -148,6 +156,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     /** True when animations are off: rows and the hint change instantly. A parameter so tests can set it. */
     reducedMotion: Boolean = rememberReducedMotion(),
+    /** Shows a short message (snackbar), for example "No other suggestions right now". */
+    onShowMessage: (String) -> Unit = {},
 ) {
     val layout = LocalLayoutSpec.current
     val scope = rememberCoroutineScope()
@@ -195,7 +205,7 @@ fun HomeScreen(
                     // out brings its gap with it and nothing jumps.
                     modifier = Modifier.fillMaxSize().nestedScroll(connection),
                 ) {
-                    homeRows(state, rows, likedIds, badges, actions) { gridState.isScrollInProgress }
+                    homeRows(state, rows, likedIds, badges, actions, onShowMessage) { gridState.isScrollInProgress }
                 }
             }
             BackToTopOverlay(
@@ -274,6 +284,7 @@ private fun LazyGridScope.homeRows(
     likedIds: Set<String>,
     badges: Map<String, CardBadge>,
     actions: HomeActions,
+    onShowMessage: (String) -> Unit,
     isListScrolling: () -> Boolean,
 ) {
     val word = state.kind.plural()
@@ -313,11 +324,28 @@ private fun LazyGridScope.homeRows(
         val firstRow = rows.shownFirstBecause
         if (rows.becauseReveal.inList && firstRow != null) {
             revealRow("because-${firstRow.becauseOf.id}", rows.becauseReveal, Motion.ROW_REVEAL_STAGGER_MS, rows.reducedMotion) {
-                BecauseCarousel(state, firstRow, likedIds, badges, actions)
+                BecauseCarousel(state, firstRow, likedIds, badges, actions, onShowMessage, rows.reducedMotion)
             }
         }
         state.becauseRowsPreview.drop(1).forEach { row ->
-            fullWidth("because-${row.becauseOf.id}") { BecauseCarousel(state, row, likedIds, badges, actions) }
+            fullWidth("because-${row.becauseOf.id}") { BecauseCarousel(state, row, likedIds, badges, actions, onShowMessage, rows.reducedMotion) }
+        }
+    }
+    if (!state.showSkeletons && state.forYou.isNotEmpty()) {
+        val likedGenres = state.liked.flatMap { it.title.genres }.map { it.lowercase() }.toSet()
+        fullWidth("for-you") {
+            TitleCarousel(
+                title = ForYou.TITLE,
+                subtitle = ForYou.SUBTITLE,
+                onSeeAll = { actions.onSeeAll(SeeAllList.FOR_YOU) },
+                isEmpty = false,
+                emptyText = "",
+                refresh = RefreshSpec(actions.onRefreshForYou, onShowMessage, rows.reducedMotion),
+            ) {
+                itemsIndexed(state.forYouPreview, key = { _, it -> it.id }, contentType = { _, _ -> POSTER_CONTENT_TYPE }) { index, title ->
+                    CarouselCard(title, likedIds, state.dislikedIds, badges, genresIn(title, likedGenres), true, actions, index, rows.reducedMotion)
+                }
+            }
         }
     }
     fullWidth("top") {
@@ -327,9 +355,10 @@ private fun LazyGridScope.homeRows(
             onSeeAll = { actions.onSeeAll(SeeAllList.TOP) },
             isEmpty = state.topPreview.isEmpty(),
             emptyText = "No $word match your filters.",
+            refresh = RefreshSpec(actions.onRefreshTop, onShowMessage, rows.reducedMotion),
         ) {
-            items(state.topPreview, key = { it.id }, contentType = { POSTER_CONTENT_TYPE }) { title ->
-                CarouselCard(title, likedIds, state.dislikedIds, badges, title.caption(), false, actions)
+            itemsIndexed(state.topPreview, key = { _, it -> it.id }, contentType = { _, _ -> POSTER_CONTENT_TYPE }) { index, title ->
+                CarouselCard(title, likedIds, state.dislikedIds, badges, title.caption(), false, actions, index, rows.reducedMotion)
             }
         }
     }
@@ -343,6 +372,8 @@ private fun BecauseCarousel(
     likedIds: Set<String>,
     badges: Map<String, CardBadge>,
     actions: HomeActions,
+    onMessage: (String) -> Unit,
+    reducedMotion: Boolean,
 ) {
     // The reason lives in the row header, so the cards only show the genres they share with the liked title.
     // The subtitle counts ALL titles of the row; the preview row is capped for the carousel.
@@ -353,9 +384,10 @@ private fun BecauseCarousel(
         onSeeAll = { actions.onSeeAllBecause(row.becauseOf) },
         isEmpty = false,
         emptyText = "",
+        refresh = RefreshSpec({ actions.onRefreshBecause(row.becauseOf) }, onMessage, reducedMotion),
     ) {
-        items(row.titles, key = { it.id }, contentType = { POSTER_CONTENT_TYPE }) { title ->
-            CarouselCard(title, likedIds, state.dislikedIds, badges, sharedGenres(title, row.becauseOf), true, actions)
+        itemsIndexed(row.titles, key = { _, it -> it.id }, contentType = { _, _ -> POSTER_CONTENT_TYPE }) { index, title ->
+            CarouselCard(title, likedIds, state.dislikedIds, badges, sharedGenres(title, row.becauseOf), true, actions, index, reducedMotion)
         }
     }
 }
@@ -369,6 +401,8 @@ private fun CarouselCard(
     caption: String,
     captionIsReason: Boolean,
     actions: HomeActions,
+    index: Int = 0,
+    reducedMotion: Boolean = false,
 ) {
     PosterCard(
         title = title,
@@ -379,7 +413,7 @@ private fun CarouselCard(
         captionIsReason = captionIsReason,
         onClick = { actions.onTitleClick(title) },
         onToggleLike = { actions.onToggleLike(title) },
-        modifier = Modifier.width(LocalLayoutSpec.current.posterWidth),
+        modifier = Modifier.width(LocalLayoutSpec.current.posterWidth).refreshReveal(title.id, index, reducedMotion),
     )
 }
 
@@ -404,6 +438,20 @@ internal fun sharedGenres(title: Title, liked: Title): String {
     return title.genres.filter { it.lowercase() in likedGenres }.take(MAX_SHARED_GENRES).joinToString(", ")
 }
 
+/** The genres of [title] that appear in [likedGenres] (lower case), at most [MAX_SHARED_GENRES]: the caption in the For you row. */
+internal fun genresIn(title: Title, likedGenres: Set<String>): String =
+    title.genres.filter { it.lowercase() in likedGenres }.take(MAX_SHARED_GENRES).joinToString(", ")
+
+/** What a row needs to offer the refresh icon. */
+class RefreshSpec(
+    /** Called when the icon is pressed; answers what happened. */
+    val onRefresh: () -> RefreshOutcome,
+    /** Shows a short message (snackbar) when nothing differs. */
+    val onMessage: (String) -> Unit,
+    /** Animations are off: no spin, no rise. */
+    val reducedMotion: Boolean,
+)
+
 /** Row title, subtitle, "See all" and a horizontally scrolling list of posters. */
 @Composable
 private fun TitleCarousel(
@@ -412,10 +460,11 @@ private fun TitleCarousel(
     onSeeAll: (() -> Unit)?,
     isEmpty: Boolean,
     emptyText: String,
+    refresh: RefreshSpec? = null,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) = TitleCarousel(
     titleContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
-    subtitle = subtitle, onSeeAll = onSeeAll, isEmpty = isEmpty, emptyText = emptyText, content = content,
+    subtitle = subtitle, onSeeAll = onSeeAll, isEmpty = isEmpty, emptyText = emptyText, refresh = refresh, content = content,
 )
 
 /** Same as above with a custom title (used by the Because rows). [onSeeAll] null hides the button. */
@@ -426,9 +475,14 @@ private fun TitleCarousel(
     onSeeAll: (() -> Unit)?,
     isEmpty: Boolean,
     emptyText: String,
+    refresh: RefreshSpec? = null,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
     val layout = LocalLayoutSpec.current
+    val refreshState = rememberRefreshRowState()
+    val listState = rememberLazyListState()
+    // After a refresh the new cards start at the left again.
+    LaunchedEffect(refreshState.tick) { if (refreshState.tick > 0) listState.scrollToItem(0) }
     Column {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = layout.gutter).padding(top = Spacing.Sm),
@@ -437,20 +491,37 @@ private fun TitleCarousel(
         ) {
             Column(Modifier.weight(1f)) {
                 titleContent()
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
+                val updated = refreshState.feedback
+                Text(
+                    updated ?: subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (updated != null) AppColors.AccentSecondary else AppColors.OnMuted,
+                )
             }
-            if (onSeeAll != null) TextButton(onClick = onSeeAll) {
-                Text("See all", style = MaterialTheme.typography.labelLarge, color = AppColors.Accent)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (refresh != null && !isEmpty) {
+                    RefreshIconButton(
+                        spinKey = refreshState.tick,
+                        reducedMotion = refresh.reducedMotion,
+                        onClick = { refreshState.onOutcome(refresh.onRefresh(), refresh.onMessage) },
+                    )
+                }
+                if (onSeeAll != null) TextButton(onClick = onSeeAll) {
+                    Text("See all", style = MaterialTheme.typography.labelLarge, color = AppColors.Accent)
+                }
             }
         }
         if (isEmpty) {
             EmptyMessage(emptyText)
         } else {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = layout.gutter),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
-                content = content,
-            )
+            ProvideRefreshRow(refreshState) {
+                LazyRow(
+                    state = listState,
+                    contentPadding = PaddingValues(horizontal = layout.gutter),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -500,7 +571,7 @@ private fun TopBar(state: HomeUiState, searchQuery: String, actions: HomeActions
 
 /** The back-to-top arrow with its fade/scale animation (220ms). */
 @Composable
-private fun BackToTopOverlay(visible: Boolean, onClick: () -> Unit, modifier: Modifier) {
+internal fun BackToTopOverlay(visible: Boolean, onClick: () -> Unit, modifier: Modifier) {
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(Motion.STATE_CHANGE)) + scaleIn(tween(Motion.STATE_CHANGE), initialScale = 0.6f),
