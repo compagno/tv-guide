@@ -95,13 +95,15 @@ class SeeAllTopViewModel @Inject constructor(
     ) { state, onWifi, showDisliked, dislikedIds ->
         // Same rule as the Top row on Home: disliked titles are hidden unless "Show disliked" is on.
         val all = (state.scanTitles + state.loadedTitles).distinctBy { it.id }
+        val visible = DislikeRules.hideDisliked(all, dislikedIds, Filters(showDisliked = showDisliked))
+        val hasMore = hasMore(state, visibleCount = visible.size)
         SeeAllTopUiState(
-            titles = DislikeRules.hideDisliked(all, dislikedIds, Filters(showDisliked = showDisliked)),
+            titles = SeeAllLimit.cap(visible),
             dislikedIds = dislikedIds,
             isLoading = state.isLoading,
-            hasMore = hasMore(state),
+            hasMore = hasMore,
             failed = state.failed,
-            offWifi = !onWifi && hasMore(state),
+            offWifi = !onWifi && hasMore,
             savedTitlesLoaded = state.savedTitlesLoaded,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SeeAllTopUiState(savedTitlesLoaded = false))
@@ -123,7 +125,7 @@ class SeeAllTopViewModel @Inject constructor(
     /** Called by the screen when the end of the list is near. Does nothing while loading, after a failure, or at the end. */
     fun onNearBottom() {
         val state = session.value
-        if (loadJob?.isActive == true || state.isLoading || state.failed || !hasMore(state)) return
+        if (loadJob?.isActive == true || state.isLoading || state.failed || !uiState.value.hasMore) return
         load()
     }
 
@@ -134,7 +136,9 @@ class SeeAllTopViewModel @Inject constructor(
         load()
     }
 
-    private fun hasMore(state: Session) = !state.endReached && nextPage() < TopPager.MAX_PAGES
+    /** More can be loaded unless the catalog ended, the page cap is reached or [SeeAllLimit.MAX_TITLES] titles are shown ([visibleCount] counts the same list as the screen). */
+    private fun hasMore(state: Session, visibleCount: Int) =
+        !state.endReached && nextPage() < TopPager.MAX_PAGES && visibleCount < SeeAllLimit.MAX_TITLES
 
     private fun nextPage(): Int = savedState[KEY_NEXT_PAGE] ?: FIRST_LAZY_PAGE
 

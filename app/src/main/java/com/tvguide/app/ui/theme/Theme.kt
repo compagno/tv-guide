@@ -129,6 +129,13 @@ object Sizes {
     /** The detail top bar turns solid after this much scrolling. */
     val DetailBarSolidAfter = 230.dp
 
+    /** The small refresh icon of a Home row: icon size, and how far its 48dp touch target sticks out on each side. */
+    val RefreshIcon = 16.dp
+    val RefreshTargetOverhang = 14.dp
+
+    /** New cards rise this far while they fade in after a refresh. */
+    val RefreshCardRise = 8.dp
+
     val HeroDotSize = 6.dp
     val HeroDotSelectedWidth = 18.dp
 }
@@ -155,6 +162,18 @@ object Motion {
 
     /** A Home row collapsing out after the last like was removed. */
     const val ROW_COLLAPSE_MS = 220
+
+    /** One spin of the refresh icon. */
+    const val REFRESH_SPIN_MS = 500
+
+    /** A refreshed card fading in and rising. */
+    const val REFRESH_CARD_REVEAL_MS = 280
+
+    /** Delay between two neighbouring refreshed cards. */
+    const val REFRESH_CARD_STAGGER_MS = 40
+
+    /** How long the "Updated - N new suggestions" subtitle stays. */
+    const val REFRESH_FEEDBACK_MS = 2_500L
 
     /** The first-like hint fading out. */
     const val HINT_FADE_MS = 150

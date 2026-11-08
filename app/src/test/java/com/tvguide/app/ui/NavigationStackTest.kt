@@ -212,4 +212,11 @@ class NavigationStackTest {
         val restored = NavigationStack.fromSaved(stack.toSaved())
         assertEquals(listOf<AppDestination>(AppDestination.Home, colon, slash), restored.entries)
     }
+
+    @Test
+    fun `the For you see all page survives saving and restoring`() {
+        val stack = NavigationStack().open(AppDestination.SeeAllForYou)
+        assertEquals(listOf("home", "see_all_for_you"), stack.toSaved())
+        assertEquals(listOf(AppDestination.Home, AppDestination.SeeAllForYou), NavigationStack.fromSaved(stack.toSaved()).entries)
+    }
 }

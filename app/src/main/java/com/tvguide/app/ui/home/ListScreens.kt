@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,22 +27,31 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.tvguide.app.domain.favourites.FavouriteItem
 import com.tvguide.app.domain.episodes.EpisodeInfoFormatter
 import com.tvguide.app.domain.episodes.EpisodeLine
 import com.tvguide.app.domain.episodes.EpisodeLineKind
+import com.tvguide.app.domain.favourites.FavouriteItem
 import com.tvguide.app.domain.model.Title
+import com.tvguide.app.domain.suggest.ForYou
 import com.tvguide.app.ui.components.EmptyMessage
 import com.tvguide.app.ui.components.PosterCard
 import com.tvguide.app.ui.components.PosterImage
 import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.Spacing
+import kotlinx.coroutines.launch
 
 /** Top bar of the secondary screens: back arrow, title and a small subtitle. */
 @Composable
@@ -70,10 +81,9 @@ fun SeeAllScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val layout = LocalLayoutSpec.current
     val row = state.becauseRow(likedId)
     val title = "Because you liked ${row?.becauseOf?.name ?: ""}".trim()
-    val titles = row?.titles.orEmpty()
+    val titles = SeeAllLimit.cap(row?.titles.orEmpty())
     val captions = row?.let { r -> titles.associate { it.id to sharedGenres(it, r.becauseOf) } }.orEmpty()
     val likedIds = state.liked.map { it.title.id }.toSet()
     val filters = state.filters.forKind(state.kind)
@@ -85,22 +95,91 @@ fun SeeAllScreen(
         if (titles.isEmpty()) {
             EmptyMessage("Nothing here yet.")
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(layout.seeAllMinCell),
-                contentPadding = PaddingValues(horizontal = layout.gutter, vertical = Spacing.Sm),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(titles, key = { it.id }) { item ->
-                    PosterCard(
-                        item, item.id in likedIds, item.id in state.dislikedIds, null, captions[item.id].orEmpty(), true,
-                        onClick = { actions.onTitleClick(item) },
-                        onToggleLike = { actions.onToggleLike(item) },
-                    )
-                }
+            SeeAllPosterGrid(titles, likedIds, state.dislikedIds, { captions[it.id].orEmpty() }, actions)
+        }
+    }
+}
+
+/** "See all" of the For you row: same look as Top (bar with count, filter line, poster grid). */
+@Composable
+fun SeeAllForYouScreen(
+    state: HomeUiState,
+    actions: HomeActions,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val titles = SeeAllLimit.cap(state.forYou)
+    val likedIds = state.liked.map { it.title.id }.toSet()
+    val likedGenres = state.liked.flatMap { it.title.genres }.map { it.lowercase() }.toSet()
+    val filters = state.filters.forKind(state.kind)
+    val filterNames = filters.services.map { it.displayName } + filters.genres
+
+    Column(modifier.fillMaxSize()) {
+        ScreenBar(ForYou.TITLE, "${titles.size} ${state.kind.plural()}", onBack)
+        FilterSummary(filterNames)
+        if (titles.isEmpty()) {
+            EmptyMessage("Nothing here yet.")
+        } else {
+            SeeAllPosterGrid(titles, likedIds, state.dislikedIds, { genresIn(it, likedGenres) }, actions)
+        }
+    }
+}
+
+/** Adaptive poster grid of a See all screen with the back-to-top arrow. [titles] must already be capped. */
+@Composable
+private fun SeeAllPosterGrid(
+    titles: List<Title>,
+    likedIds: Set<String>,
+    dislikedIds: Set<String>,
+    caption: (Title) -> String,
+    actions: HomeActions,
+) {
+    val layout = LocalLayoutSpec.current
+    val gridState = rememberLazyGridState()
+    WithBackToTop(gridState) { gridModifier ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(layout.seeAllMinCell),
+            state = gridState,
+            contentPadding = PaddingValues(horizontal = layout.gutter, vertical = Spacing.Sm),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
+            modifier = gridModifier.fillMaxSize(),
+        ) {
+            items(titles, key = { it.id }, contentType = { POSTER_CONTENT_TYPE }) { item ->
+                PosterCard(
+                    item, item.id in likedIds, item.id in dislikedIds, null, caption(item), true,
+                    onClick = { actions.onTitleClick(item) },
+                    onToggleLike = { actions.onToggleLike(item) },
+                )
             }
         }
+    }
+}
+
+/**
+ * Wraps a See all grid: tracks how far it was scrolled and shows the same back-to-top arrow as Home (top right,
+ * after more than `BackToTopPolicy.THRESHOLD_DP`). The grid must use the modifier it is given.
+ */
+@Composable
+internal fun WithBackToTop(
+    gridState: LazyGridState,
+    modifier: Modifier = Modifier,
+    grid: @Composable (Modifier) -> Unit,
+) {
+    val density = LocalDensity.current.density
+    val scope = rememberCoroutineScope()
+    val scrollDistance = rememberScrollDistanceState()
+    val connection = remember(density, gridState, scrollDistance) { ScrollDistanceConnection(scrollDistance, density, gridState) }
+    // At the very top the distance is exactly 0, which fixes any drift from fling rounding.
+    LaunchedEffect(gridState.canScrollBackward) { if (!gridState.canScrollBackward) scrollDistance.distanceDp = 0f }
+    val showBackToTop by remember { derivedStateOf { BackToTopPolicy.shouldShow(scrollDistance.distanceDp) } }
+    Box(modifier.fillMaxSize()) {
+        grid(Modifier.nestedScroll(connection))
+        BackToTopOverlay(
+            visible = showBackToTop,
+            onClick = { scope.launch { gridState.scrollToItem(0) } },
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = Spacing.Sm, end = Spacing.Md),
+        )
     }
 }
 

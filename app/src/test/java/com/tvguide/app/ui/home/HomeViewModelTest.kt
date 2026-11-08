@@ -26,6 +26,7 @@ import com.tvguide.app.testutil.InMemoryTasteStore
 import com.tvguide.app.testutil.MainDispatcherRule
 import com.tvguide.app.testutil.MutableClock
 import com.tvguide.app.testutil.title
+import com.tvguide.app.util.RandomSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -94,7 +95,7 @@ class HomeViewModelTest {
         episodes: FakeEpisodeSource = FakeEpisodeSource(),
         savedState: SavedStateHandle = SavedStateHandle(),
     ): HomeViewModel {
-        val viewModel = HomeViewModel(preferences, tasteRepository, watchLaterRepository, scanner, provider(episodes), clock, savedState)
+        val viewModel = HomeViewModel(preferences, tasteRepository, watchLaterRepository, scanner, provider(episodes), clock, savedState, RandomSource { 0.0 })
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel

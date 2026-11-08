@@ -100,25 +100,27 @@ fun SeeAllTopContent(
         actions.onNearBottom()
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(layout.seeAllMinCell),
-        state = gridState,
-        contentPadding = PaddingValues(horizontal = layout.gutter, vertical = Spacing.Sm),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
-        modifier = modifier.fillMaxSize(),
-    ) {
-        items(state.titles, key = { it.id }, contentType = { "poster" }) { item ->
-            PosterCard(
-                item, item.id in likedIds, item.id in state.dislikedIds, null, item.caption(), false,
-                onClick = { actions.onTitleClick(item) },
-                onToggleLike = { actions.onToggleLike(item) },
-            )
+    WithBackToTop(gridState, modifier) { gridModifier ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(layout.seeAllMinCell),
+            state = gridState,
+            contentPadding = PaddingValues(horizontal = layout.gutter, vertical = Spacing.Sm),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
+            modifier = gridModifier.fillMaxSize(),
+        ) {
+            items(state.titles, key = { it.id }, contentType = { POSTER_CONTENT_TYPE }) { item ->
+                PosterCard(
+                    item, item.id in likedIds, item.id in state.dislikedIds, null, item.caption(), false,
+                    onClick = { actions.onTitleClick(item) },
+                    onToggleLike = { actions.onToggleLike(item) },
+                )
+            }
+            // The key changes with the list size on purpose. A lazy grid keeps whatever item was first on screen in place
+            // when items are added before it. With a fixed key, a list that was empty (only the footer on screen) and then
+            // got its titles would keep the footer in view and jump to the bottom, which triggered loading everything.
+            item(span = { GridItemSpan(maxLineSpan) }, key = "footer-${state.titles.size}") { Footer(state, actions.onRetry) }
         }
-        // The key changes with the list size on purpose. A lazy grid keeps whatever item was first on screen in place
-        // when items are added before it. With a fixed key, a list that was empty (only the footer on screen) and then
-        // got its titles would keep the footer in view and jump to the bottom, which triggered loading everything.
-        item(span = { GridItemSpan(maxLineSpan) }, key = "footer-${state.titles.size}") { Footer(state, actions.onRetry) }
     }
 }
 
