@@ -24,3 +24,8 @@ Tapping a cast member on the title detail screen opens a new page listing everyt
 - **Top shows:** some randomization so the first 10 Top titles are not always the same.
 - **Suggestions ("Because you liked"):** the list keeps working as it does today, but the owner can refresh it; pressing refresh gives a different list.
 - Use the designer? Yes (owner 2026-11-07). Idea approved by the owner; not yet approved for building (design first).
+
+### 5. "For you" row on Home
+A new Home row named **For you**, placed just before the Top row. It suggests titles based on **all** liked titles together, not on one show (unlike the "Because you liked <Title>" rows).
+- Open points: how many titles, whether it shares the disliked/filter rules of the Because rows, See all behaviour.
+- Use the designer? Not yet answered (ask when it starts). Not approved for building.
