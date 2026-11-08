@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -190,6 +193,7 @@ private fun TopBar(title: String?, solid: Boolean, onBack: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .background(if (solid) AppColors.Surface else Color.Transparent)
+            .windowInsetsPadding(WindowInsets.statusBars) // after the background: the solid bar also covers the status bar
             .padding(horizontal = Spacing.Sm, vertical = Spacing.Xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -230,7 +234,8 @@ private fun Hero(state: TitleDetailUiState, posterWidth: Dp, reveal: Float) {
             ),
         )
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = layout.gutter).padding(top = Sizes.DetailTopClearance, bottom = Spacing.Lg),
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = layout.gutter).padding(top = Sizes.DetailTopClearance, bottom = Spacing.Lg),
             horizontalArrangement = Arrangement.spacedBy(Spacing.Lg),
             verticalAlignment = Alignment.Bottom,
         ) {

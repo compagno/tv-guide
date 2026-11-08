@@ -26,6 +26,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -99,6 +100,8 @@ fun AddToCollectionSheet(
     val scope = rememberCoroutineScope()
     // null = the name dialog is closed; kept over rotation like the other dialogs.
     var newName by rememberSaveable { mutableStateOf<String?>(null) }
+    // True while the new collection is being saved (see the name check below).
+    var creating by remember { mutableStateOf(false) }
 
     /** Shows [message] in the app's snackbar, replacing the one that is showing. */
     fun say(message: String) {
@@ -130,8 +133,10 @@ fun AddToCollectionSheet(
 
     newName?.let { typed ->
         val collections = state.rows.map { it.collection }
-        val problem = CollectionNameRules.check(typed, collections)
-        val existing = collections.firstOrNull { it.name.equals(CollectionNameRules.clean(typed), ignoreCase = true) }?.name
+        // While creating, the new collection already appears in [collections]; checking against it would flash a
+        // "name already used" error before the dialog closes.
+        val problem = if (creating) null else CollectionNameRules.check(typed, collections)
+        val existing = if (creating) null else collections.firstOrNull { it.name.equals(CollectionNameRules.clean(typed), ignoreCase = true) }?.name
         NameDialog(
             title = "New collection",
             subtitle = "\"${title.name}\" will be added to it.",
@@ -139,8 +144,11 @@ fun AddToCollectionSheet(
             dialog = DialogUi(DialogMode.CREATE, null, typed, problem, existing),
             onNameChanged = { newName = it },
             onConfirm = {
+                if (creating) return@NameDialog // a second tap while saving
+                creating = true
                 scope.launch {
                     val result = viewModel.createWithTitle(typed, title)
+                    creating = false
                     if (result is CollectionResult.Saved) {
                         newName = null
                         say(CollectionText.addedTo(result.collection.name))

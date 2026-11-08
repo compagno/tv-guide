@@ -2,6 +2,9 @@ package com.tvguide.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -112,7 +115,16 @@ fun AppShell(
             }
         },
     ) { padding ->
-        Row(Modifier.fillMaxSize().padding(padding)) {
+        // The detail screen draws up to the very top itself (its top bar covers the status bar area); a gap above the
+        // bar would let scrolled content show through. Every other screen keeps the status bar padding.
+        val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val contentPadding = PaddingValues(
+            start = padding.calculateStartPadding(direction),
+            end = padding.calculateEndPadding(direction),
+            top = if (showNavigation) padding.calculateTopPadding() else 0.dp,
+            bottom = padding.calculateBottomPadding(),
+        )
+        Row(Modifier.fillMaxSize().padding(contentPadding)) {
             if (showNavigation && layout.useNavRail) {
                 NavigationRail(containerColor = AppColors.Surface) {
                     RailItem(selected == TopLevelItem.HOME, "Home", Icons.Filled.Home, goHome)

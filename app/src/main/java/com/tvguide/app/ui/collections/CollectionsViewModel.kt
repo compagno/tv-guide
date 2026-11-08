@@ -128,10 +128,13 @@ class CollectionsViewModel @Inject constructor(
 
     /** Creates a collection. On success the dialog closes and a message is shown; the caller may open the new collection. */
     suspend fun create(name: String): CollectionResult {
+        // Close first: once the collection is saved, the live name check would find it and flash a "name already used" error.
+        dialogState.close()
         val result = repository.create(name)
         if (result is CollectionResult.Saved) {
-            dialogState.close()
             showMessage(UiMessage(CollectionText.created(result.collection.name), canUndo = false))
+        } else {
+            dialogState.open(DialogMode.CREATE, null, name) // not saved: bring the dialog back with the typed text
         }
         return result
     }

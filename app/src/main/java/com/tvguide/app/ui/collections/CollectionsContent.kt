@@ -107,8 +107,8 @@ private val CollectionCardMinWidth = 340.dp
 /** Room left at the end of a list so the floating button never hides the last row. */
 internal val FabClearance = 96.dp
 
-/** Gap under the message bar so it sits above the floating button. */
-internal val MessageBarClearance = 88.dp
+/** Bottom padding of the message bar: it sits just above the floating button, which never moves. */
+internal val MessageBarClearance = Spacing.Lg + 56.dp + Spacing.Sm
 
 /**
  * The Collections page without a ViewModel (so it can be tested): title bar, count and sort chip, a grid of collection
@@ -514,7 +514,7 @@ internal fun DeleteCollectionDialog(dialog: DialogUi, onConfirm: () -> Unit, onD
             ) { Icon(Icons.Filled.Delete, contentDescription = null, tint = AppColors.Danger) }
             Text("Delete \"${dialog.name}\"?", style = MaterialTheme.typography.headlineSmall, color = AppColors.OnBackground)
             Text(
-                "The collection is removed. The titles in it stay in Liked, Watch later and your other collections. You can undo this right after.",
+                "The titles in this collection will not be affected.",
                 style = MaterialTheme.typography.bodyMedium, color = AppColors.OnMuted,
             )
             DialogButtons("Delete", enabled = true, danger = true, onConfirm = onConfirm, onDismiss = onDismiss)
