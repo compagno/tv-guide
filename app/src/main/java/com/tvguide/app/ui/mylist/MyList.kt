@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -57,6 +58,7 @@ import com.tvguide.app.ui.components.PosterImage
 import com.tvguide.app.ui.components.SegmentedToggle
 import com.tvguide.app.ui.home.EpisodeLineRow
 import com.tvguide.app.ui.home.metaLine
+import com.tvguide.app.ui.home.WithBackToTop
 import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.PillShape
@@ -216,14 +218,18 @@ fun MyListContent(state: MyListUiState, actions: MyListActions, modifier: Modifi
         if (state.entries.isEmpty()) {
             EmptyState(state, actions)
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(layout.listCardMinWidth),
-                contentPadding = PaddingValues(horizontal = layout.gutter, vertical = Spacing.Sm),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Md),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(state.entries, key = { it.item.title.id }) { entry -> MyListCard(entry, state.list, actions, Modifier.animateItem()) }
+            val gridState = rememberLazyGridState()
+            WithBackToTop(gridState) { gridModifier ->
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(layout.listCardMinWidth),
+                    state = gridState,
+                    contentPadding = PaddingValues(horizontal = layout.gutter, vertical = Spacing.Sm),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.Md),
+                    modifier = gridModifier.fillMaxSize(),
+                ) {
+                    items(state.entries, key = { it.item.title.id }) { entry -> MyListCard(entry, state.list, actions, Modifier.animateItem()) }
+                }
             }
         }
     }
