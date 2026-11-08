@@ -133,11 +133,11 @@ fun CollectionDetailContent(state: CollectionDetailUiState, actions: CollectionD
         if (!isEmpty && state.dialog == null && state.picker == null) {
             ExtendedFab(
                 "Add titles", Icons.Filled.Add, actions.onAddTitles,
-                Modifier.align(Alignment.BottomEnd).padding(end = layout.gutter, bottom = fabBottomPadding(state.message != null)),
+                Modifier.align(Alignment.BottomEnd).padding(end = layout.gutter, bottom = Spacing.Lg),
             )
         }
         state.message?.let { message ->
-            MessageBar(message, actions.onUndo, Modifier.align(Alignment.BottomCenter).padding(horizontal = layout.gutter).padding(bottom = Spacing.Lg))
+            MessageBar(message, actions.onUndo, Modifier.align(Alignment.BottomCenter).padding(horizontal = layout.gutter).padding(bottom = MessageBarClearance))
         }
     }
     state.dialog?.let { dialog ->

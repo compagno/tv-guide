@@ -107,16 +107,8 @@ private val CollectionCardMinWidth = 340.dp
 /** Room left at the end of a list so the floating button never hides the last row. */
 internal val FabClearance = 96.dp
 
-/** Height of the message bar plus a small gap: the floating button rises by this much while a message shows. */
-private val MessageBarLift = 56.dp
-
-/**
- * Bottom padding of the floating button. The message bar sits at the bottom like a normal snackbar, so while a
- * message shows the button slides up above it instead of the bar floating high above the screen's bottom edge.
- */
-@Composable
-internal fun fabBottomPadding(messageShowing: Boolean): Dp =
-    androidx.compose.animation.core.animateDpAsState(if (messageShowing) Spacing.Lg + MessageBarLift else Spacing.Lg, label = "fab-lift").value
+/** Bottom padding of the message bar: it sits just above the floating button, which never moves. */
+internal val MessageBarClearance = Spacing.Lg + 56.dp + Spacing.Sm
 
 /**
  * The Collections page without a ViewModel (so it can be tested): title bar, count and sort chip, a grid of collection
@@ -136,10 +128,10 @@ fun CollectionsContent(state: CollectionsUiState, actions: CollectionsActions, m
         }
         // Behind a dialog the button is covered by the scrim anyway; leaving it out keeps one "New collection" on screen.
         if (state.loaded && state.rows.isNotEmpty() && state.dialog == null) {
-            NewCollectionFab(actions.onNew, Modifier.align(Alignment.BottomEnd).padding(end = layout.gutter, bottom = fabBottomPadding(state.message != null)))
+            NewCollectionFab(actions.onNew, Modifier.align(Alignment.BottomEnd).padding(end = layout.gutter, bottom = Spacing.Lg))
         }
         state.message?.let { message ->
-            MessageBar(message, actions.onUndo, Modifier.align(Alignment.BottomCenter).padding(horizontal = layout.gutter).padding(bottom = Spacing.Lg))
+            MessageBar(message, actions.onUndo, Modifier.align(Alignment.BottomCenter).padding(horizontal = layout.gutter).padding(bottom = MessageBarClearance))
         }
     }
     state.dialog?.let { dialog ->
@@ -522,7 +514,7 @@ internal fun DeleteCollectionDialog(dialog: DialogUi, onConfirm: () -> Unit, onD
             ) { Icon(Icons.Filled.Delete, contentDescription = null, tint = AppColors.Danger) }
             Text("Delete \"${dialog.name}\"?", style = MaterialTheme.typography.headlineSmall, color = AppColors.OnBackground)
             Text(
-                "The collection is removed. The titles in it stay in Liked, Watch later and your other collections. You can undo this right after.",
+                "The titles in this collection will not be affected.",
                 style = MaterialTheme.typography.bodyMedium, color = AppColors.OnMuted,
             )
             DialogButtons("Delete", enabled = true, danger = true, onConfirm = onConfirm, onDismiss = onDismiss)
