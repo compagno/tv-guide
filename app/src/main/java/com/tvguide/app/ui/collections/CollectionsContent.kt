@@ -107,8 +107,16 @@ private val CollectionCardMinWidth = 340.dp
 /** Room left at the end of a list so the floating button never hides the last row. */
 internal val FabClearance = 96.dp
 
-/** Gap under the message bar so it sits above the floating button. */
-internal val MessageBarClearance = 88.dp
+/** Height of the message bar plus a small gap: the floating button rises by this much while a message shows. */
+private val MessageBarLift = 56.dp
+
+/**
+ * Bottom padding of the floating button. The message bar sits at the bottom like a normal snackbar, so while a
+ * message shows the button slides up above it instead of the bar floating high above the screen's bottom edge.
+ */
+@Composable
+internal fun fabBottomPadding(messageShowing: Boolean): Dp =
+    androidx.compose.animation.core.animateDpAsState(if (messageShowing) Spacing.Lg + MessageBarLift else Spacing.Lg, label = "fab-lift").value
 
 /**
  * The Collections page without a ViewModel (so it can be tested): title bar, count and sort chip, a grid of collection
@@ -128,10 +136,10 @@ fun CollectionsContent(state: CollectionsUiState, actions: CollectionsActions, m
         }
         // Behind a dialog the button is covered by the scrim anyway; leaving it out keeps one "New collection" on screen.
         if (state.loaded && state.rows.isNotEmpty() && state.dialog == null) {
-            NewCollectionFab(actions.onNew, Modifier.align(Alignment.BottomEnd).padding(end = layout.gutter, bottom = Spacing.Lg))
+            NewCollectionFab(actions.onNew, Modifier.align(Alignment.BottomEnd).padding(end = layout.gutter, bottom = fabBottomPadding(state.message != null)))
         }
         state.message?.let { message ->
-            MessageBar(message, actions.onUndo, Modifier.align(Alignment.BottomCenter).padding(horizontal = layout.gutter).padding(bottom = MessageBarClearance))
+            MessageBar(message, actions.onUndo, Modifier.align(Alignment.BottomCenter).padding(horizontal = layout.gutter).padding(bottom = Spacing.Lg))
         }
     }
     state.dialog?.let { dialog ->
