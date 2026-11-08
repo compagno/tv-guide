@@ -28,6 +28,7 @@ import androidx.lifecycle.DEFAULT_ARGS_KEY
 import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.ui.components.TrackingChangeSnackbar
+import com.tvguide.app.ui.components.dismissOnAnyTouch
 
 /**
  * The detail screen with its ViewModel. [openId] makes every opening of a title a fresh screen state
@@ -75,7 +76,10 @@ fun TitleDetailScreen(
                 }
             },
         ),
-        modifier = modifier,
+        // A plain message (no Undo) closes on a touch anywhere on the page; Undo messages sit outside this area anyway.
+        modifier = modifier.dismissOnAnyTouch(snackbarHost.currentSnackbarData?.visuals?.actionLabel == null && snackbarHost.currentSnackbarData != null) {
+            snackbarHost.currentSnackbarData?.dismiss()
+        },
         collectionButton = title?.let { _ -> { AddToCollectionButton(collectionState.buttonLabel, collectionState.isInAny, onClick = { sheetOpen = true }) } },
     )
     if (sheetOpen && title != null) {

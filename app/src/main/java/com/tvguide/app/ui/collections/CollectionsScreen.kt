@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tvguide.app.domain.collections.CollectionResult
+import com.tvguide.app.ui.components.dismissOnAnyTouch
 import com.tvguide.app.ui.exchange.openShareSheet
 import com.tvguide.app.ui.theme.Motion
 import kotlinx.coroutines.delay
@@ -60,7 +61,7 @@ fun CollectionsScreen(
             onDismissDialog = viewModel::onDismissDialog,
             onUndo = viewModel::onUndo,
         ),
-        modifier = modifier,
+        modifier = modifier.dismissOnAnyTouch(state.message?.canUndo == false, viewModel::onMessageShown),
     )
 }
 
@@ -69,7 +70,8 @@ fun CollectionsScreen(
 internal fun MessageTimeout(message: UiMessage?, onShown: () -> Unit) {
     LaunchedEffect(message) {
         if (message == null) return@LaunchedEffect
-        delay(Motion.SNACKBAR_MS)
+        // A message with Undo stays a little longer so there is time to use it.
+        delay(if (message.canUndo) Motion.SNACKBAR_MS else Motion.BRIEF_MESSAGE_MS)
         onShown()
     }
 }

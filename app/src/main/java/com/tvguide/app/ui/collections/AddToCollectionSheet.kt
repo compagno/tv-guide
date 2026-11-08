@@ -51,6 +51,7 @@ import com.tvguide.app.domain.collections.CollectionNameRules
 import com.tvguide.app.domain.collections.CollectionResult
 import com.tvguide.app.domain.collections.CollectionSummary
 import com.tvguide.app.domain.model.Title
+import com.tvguide.app.ui.components.showBrief
 import com.tvguide.app.ui.exchange.ButtonStyle
 import com.tvguide.app.ui.exchange.ExchangeButton
 import com.tvguide.app.ui.exchange.SheetFooter
@@ -105,10 +106,7 @@ fun AddToCollectionSheet(
 
     /** Shows [message] in the app's snackbar, replacing the one that is showing. */
     fun say(message: String) {
-        scope.launch {
-            snackbarHost.currentSnackbarData?.dismiss()
-            snackbarHost.showSnackbar(message)
-        }
+        scope.launch { snackbarHost.showBrief(message) }
     }
 
     SheetFrame(onDismiss = onClose, fillsHeight = false) {

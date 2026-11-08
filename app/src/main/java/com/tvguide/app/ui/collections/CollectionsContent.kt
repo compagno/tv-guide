@@ -107,8 +107,8 @@ private val CollectionCardMinWidth = 340.dp
 /** Room left at the end of a list so the floating button never hides the last row. */
 internal val FabClearance = 96.dp
 
-/** Bottom padding of the message bar: it sits just above the floating button, which never moves. */
-internal val MessageBarClearance = Spacing.Lg + 56.dp + Spacing.Sm
+/** Bottom padding of the message bar: it sits at the bottom edge, drawn over the floating button (which never moves). */
+internal val MessageBarClearance = Spacing.Lg
 
 /**
  * The Collections page without a ViewModel (so it can be tested): title bar, count and sort chip, a grid of collection
