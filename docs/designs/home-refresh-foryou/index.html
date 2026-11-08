@@ -1,0 +1,127 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home refresh, For you, See all arrow - mockup</title>
+<link rel="stylesheet" href="../home/assets/home.css"><link rel="stylesheet" href="../lists-and-polish/assets/lists.css">
+<style>
+/* ---- new in this design (everything else is reused from home.css) ---- */
+.rf{flex:none;width:48px;height:48px;margin:-14px -6px -14px 0;border:0;background:none;display:grid;place-items:center;cursor:pointer;color:var(--on-muted)}
+.rf svg{width:16px;height:16px;fill:currentColor;opacity:.75;transition:transform 450ms var(--ease),opacity var(--dur)}
+.rf:hover svg{opacity:1}
+.rf.busy{color:var(--accent)}
+.rf.busy svg{opacity:1;animation:spin 700ms linear infinite;transition:none}
+.head-actions{display:flex;align-items:center;flex:none}
+.row-head>div:first-child{min-width:0}
+.track.out .card{opacity:0;transform:translateX(-12px);transition:opacity 120ms,transform 120ms}
+.track .card.in{animation:cardin 280ms var(--ease) backwards;animation-delay:calc(var(--i)*40ms)}
+@keyframes cardin{from{opacity:0;transform:translateY(8px)}}
+.row small.fb{color:var(--accent-2);transition:opacity var(--dur)}
+.mini-hero{margin:var(--s2) var(--s4) 0;border-radius:var(--r-lg);height:150px;background:linear-gradient(135deg,#3b2e7a,#14304a);display:flex;align-items:flex-end;padding:var(--s4);font-weight:800;font-size:22px}
+.short .mini-hero{height:110px}
+.totop.seeall{top:72px}
+/* viewer */
+.viewer-bar .grp{display:inline-flex;gap:4px;align-items:center;padding-right:10px;border-right:1px solid #333}
+.viewer-bar button.cur{background:#8B7BFF;color:#0B0D12}
+.fit{display:flex;justify-content:center;padding:16px}
+.legend{max-width:900px;margin:0 auto 32px;padding:0 16px;color:#aab;font-size:13px;line-height:1.55}
+.legend h2{font-size:16px;color:#F2F4F8;margin:16px 0 4px}
+</style></head><body>
+<div class="viewer-bar" id="bar">
+  <span class="grp"><b>Device</b>
+    <button data-k="dev" data-v="small">Small phone</button><button data-k="dev" data-v="large">Large phone</button><button data-k="dev" data-v="tablet">Tablet</button></span>
+  <span class="grp"><b>Orientation</b>
+    <button data-k="ori" data-v="p">Portrait</button><button data-k="ori" data-v="l">Landscape</button></span>
+  <span class="grp"><b>Screen</b>
+    <button data-k="view" data-v="home">Home</button><button data-k="view" data-v="seeall">See all (Top / For you)</button></span>
+  <span class="grp"><b>Try</b>
+    <button id="jump">Scroll far down (shows arrow)</button><button id="reset">Reset</button></span>
+  <span id="dim"></span>
+</div>
+<div class="fit"><div id="holder"><div class="device" id="dev"><div class="app">
+  <nav class="app-nav" id="rail"></nav><div class="main" id="view"></div><nav class="bottom-nav" id="bnav"></nav>
+</div>
+<button class="totop" id="totop" aria-label="Back to top">&uarr;</button>
+<div class="toast" id="toast"><span id="toastmsg"></span></div>
+</div></div></div>
+
+<div class="legend">
+<h2>1. Refresh control (Because you liked rows and For you)</h2>
+Placement: small plain Refresh icon (core Material icon) in the row header, left of "See all". Visual size 16dp, no background circle, muted grey at 75% opacity; touch target 48dp; content description "Show different suggestions". It does not add header height. The long-title ellipsis rule is kept.<br>
+The Top row has the same icon (shuffles Top to a different set of titles, same animation and feedback).<br>Animation (about 500 ms): the icon spins and turns accent while loading; old cards fade and slide left 12dp (120 ms); new cards fade in and rise 8dp with a 40 ms stagger (280 ms each); carousel returns to the start. Reduced motion: plain cross-fade.<br>
+Feedback: subtitle briefly turns blue "Updated - 12 new suggestions" for 2.5 s; if nothing differs (small pool; try the second Because row) the list stays and a snackbar says "No other suggestions right now". Session-stable (owner approved): a new app open starts again from the best matches.
+<h2>2. For you row</h2>
+Between the last Because row and Top. Same card look and the same 12 cards as the other Home rows. Shown only with 2 or more likes; hidden when empty. Same filters and disliked rules as the Because rows; excludes liked, disliked, Watch later and titles shown in a Because row. Caption = shared genres. Has the same small refresh icon. See all opens the Top-style grid (back arrow, count, filters line).
+<h2>3. See all screens</h2>
+Every See all is lazy loaded (designer note: maximum 500 titles, not shown anywhere on screen). Scroll the grid in the mockup: more cards load near the end. All grids show the existing back-to-top arrow (top right under the top bar, same >700dp rule, 220 ms fade and scale, jumps to top).
+<h2>4. Top randomization</h2>
+First load: the first 10 Top titles are picked at random from the best 30, weighted towards higher ranks, stable for the session. The refresh icon on the Top row shuffles again and shows a different set. See all keeps ranked order.
+<h2>Not changed</h2>
+Nav icons (house, thumb up, bookmark), card Like thumb, hamburger filter button, search field, back arrow, hero, seg toggle and all CSS come unchanged from docs/designs/home and docs/designs/lists-and-polish. The hero here is only a placeholder block.
+</div>
+
+<script>
+const NAMES=["Severance","The Bear","Andor","Slow Horses","Shogun","Fallout","Silo","Ripley","Foundation","Dark Matter","Reacher","Hacks","Succession","Barry","Ozark","Mindhunter","Better Call Saul","Black Mirror","The Expanse","Chernobyl","Peaky Blinders","Dune","Arrival","Heat","Prisoners","Zodiac","Sicario","Gone Girl","Parasite","Memento","Se7en","Oldboy","Drive","Nightcrawler","Whiplash","Ex Machina","Tenet","Joker","Split","Logan","Her","Coco","Up","Soul","Luca","Heat 2","Ronin","Snatch","Lock Stock","Fargo"];
+const GEN=["Drama - Crime","Sci-Fi - Drama","Thriller","Crime - Mystery","Sci-Fi - Thriller","Drama"];
+const g=i=>{const h=(i*47)%360;return `linear-gradient(160deg,hsl(${h} 45% 32%),hsl(${(h+50)%360} 50% 16%))`};
+const ICON={
+ home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+ liked:'<svg viewBox="0 0 24 24"><path d="M2 10h4v11H2zM6 10l4-8c2 0 3 1 3 3l-1 4h7a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 1H6"/></svg>',
+ later:'<svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>'};
+const SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>';
+const S={dev:'small',ori:'p',view:'home',title:'For you',count:500};
+const DEV={small:[360,640],large:[412,915],tablet:[800,1280]};
+const q=s=>document.querySelector(s);
+// rows: key, pre, name, pool size (cards shown 12), sub
+const ROWS=[
+ {k:'b1',pre:'Because you liked ',nm:'Severance',off:0,pool:30,sub:'12 similar shows',rf:1},
+ {k:'b2',pre:'Because you liked ',nm:'The Bear',off:12,pool:13,sub:'4 similar shows',rf:1,small:1},
+ {k:'fy',pre:'For you',nm:'',off:20,pool:40,sub:'Based on everything you liked',rf:1},
+ {k:'tp',pre:'Top',nm:'',off:30,pool:30,sub:'Trending now',rf:1},
+];
+function card(i,cap,why){return `<div class="card in" style="--i:0"><div class="poster noimg" style="--g:${g(i)}"><span class="pt">${NAMES[i%NAMES.length]}</span><button class="heart" aria-label="Like">${ICON.liked}</button></div><div class="cap">${NAMES[i%NAMES.length]}<span class="${why?'why':''}">${cap}</span></div></div>`}
+function cards(r,n=12){let h='';for(let j=0;j<n;j++){const i=(r.off+j)%NAMES.length;h+=card(i,GEN[(i+r.k.length)%GEN.length],r.k==='fy').replace('--i:0','--i:'+j)}return h}
+function rowHtml(r){return `<section class="row" id="row-${r.k}"><div class="row-head"><div><h3 class="because"><span class="pre">${r.pre}</span><span class="ttl">${r.nm}</span></h3><small class="fb">${r.sub}</small></div><div class="head-actions">${r.rf?`<button class="rf" data-r="${r.k}" aria-label="Show different suggestions"><i>${SVG}</i></button>`:''}<button class="more" data-more="${r.k}">See all</button></div></div><div class="track" id="tr-${r.k}">${cards(r)}</div></section>`}
+function plainRow(t,sub,off,extra=''){const r={k:'x'+off,off};return `<section class="row"><div class="row-head"><div><h3>${t}</h3><small>${sub}</small></div><button class="more" data-more="${t}">See all</button></div><div class="track">${cards(r,10).replace(/class="cap"/g,'class="cap"')}</div></section>`}
+function nav(){const it=[['home','Home',1],['liked','Liked'],['later','Watch later']];const h=it.map(([i,l,a])=>`<a class="nav-item ${a?'active':''}"><span class="ic">${ICON[i]}</span>${l}</a>`).join('');q('#bnav').innerHTML=h;q('#rail').innerHTML=h}
+function render(){
+ const [w0,h0]=DEV[S.dev];const land=S.ori==='l'&&S.dev!=='tablet'||S.ori==='l';const w=land?h0:w0,h=land?w0:h0;
+ const d=q('#dev');d.style.setProperty('--w',w+'px');d.style.setProperty('--h',h+'px');
+ d.classList.toggle('short',h<500);
+ const sc=Math.min(1,(innerWidth-48)/(w+16),(innerHeight-130)/(h+16));d.style.transform=`scale(${sc})`;q('#holder').style.cssText=`width:${(w+16)*sc}px;height:${(h+16)*sc}px`;
+ q('#dim').textContent=`${w} x ${h} dp, scale ${Math.round(sc*100)}%`;
+ document.querySelectorAll('#bar button[data-k]').forEach(b=>b.classList.toggle('cur',S[b.dataset.k]===b.dataset.v));
+ nav();q('#totop').classList.remove('show');q('#totop').classList.toggle('seeall',S.view==='seeall');
+ const v=q('#view');v.scrollTop=0;
+ if(S.view==='home'){
+  v.innerHTML=`<header class="topbar"><div class="brand">TV<b>Guide</b></div><div class="seg" data-v="tv"><span class="thumb"></span><button class="on">TV Shows</button><button>Movies</button></div><div class="searchrow"><label class="search"><span>&#9906;</span><input placeholder="Search shows and movies"></label><button class="icon-btn" aria-label="Filters" title="Filters">&#9776;</button></div></header>
+  <div class="mini-hero">Hero banner (unchanged)</div>
+  ${plainRow('Your picks','Titles you liked',3)}${ROWS.map(rowHtml).join('')}`;
+ }else{
+  const r={k:'x',off:0};let gr='';for(let j=0;j<60;j++){gr+=card(j,GEN[j%6],false).replace(' in"','"')}
+  v.innerHTML=`<div class="screen-bar"><button class="icon-btn" data-back aria-label="Back">&larr;</button><h2>${S.title}</h2></div><div class="sub-chips"><span class="pill">Filters: all services</span></div><div class="grid">${gr}</div>`;
+ }
+ v.onscroll=()=>{q('#totop').classList.toggle('show',v.scrollTop>700);const gd=v.querySelector('.grid');if(gd&&gd.children.length<500&&v.scrollTop+v.clientHeight>v.scrollHeight-600){let h='';for(let j=0;j<30&&gd.children.length+j<500;j++)h+=card(gd.children.length+j,GEN[j%6],false).replace(' in"','"');gd.insertAdjacentHTML('beforeend',h)}};
+}
+function toast(t){q('#toastmsg').textContent=t;const e=q('#toast');e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),3000)}
+function refresh(k){
+ const r=ROWS.find(x=>x.k===k),b=q(`.rf[data-r=${k}]`),tr=q('#tr-'+k),fb=q(`#row-${k} small.fb`);
+ if(b.classList.contains('busy'))return;
+ b.classList.add('busy');tr.classList.add('out');
+ setTimeout(()=>{
+  b.classList.remove('busy');tr.classList.remove('out');
+  if(r.small){fb.textContent=r.sub;toast('No other suggestions right now');return}
+  r.off=(r.off+7)%NAMES.length;tr.innerHTML=cards(r);tr.scrollLeft=0;
+  fb.textContent='Updated - 12 new suggestions';fb.style.opacity=1;
+  clearTimeout(r.t);r.t=setTimeout(()=>fb.textContent=r.sub,2500);
+ },900);
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.k){S[b.dataset.k]=b.dataset.v;render()}
+ else if(b.classList.contains('rf'))refresh(b.dataset.r);
+ else if(b.dataset.more){S.view='seeall';S.title={fy:'For you',b1:'Because you liked Severance',b2:'Because you liked The Bear',tp:'Top'}[b.dataset.more]||b.dataset.more;S.count=500;render()}
+ else if(b.hasAttribute('data-back')){S.view='home';render()}
+ else if(b.id==='jump')q('#view').scrollTo({top:1200});
+ else if(b.id==='reset'){ROWS[0].off=0;ROWS[2].off=20;ROWS[3].off=30;render()}
+ else if(b.id==='totop')q('#view').scrollTo({top:0});
+ else if(b.classList.contains('heart'))b.classList.toggle('on');
+});
+addEventListener('resize',render);render();
+</script></body></html>
