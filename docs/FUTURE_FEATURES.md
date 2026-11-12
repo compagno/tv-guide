@@ -20,3 +20,8 @@ A "See all" list page must never show "no filters applied" and must never apply 
 
 ### 4. Debounce the search field
 The search field appears to search immediately on every keystroke. Add a debounce so the search only runs once the owner pauses typing.
+
+### 5. Mark a new episode as watched
+On the title detail screen, the "Last aired - NEW" element gets an option to mark that new episode as watched.
+- Marking it affects the Liked list sorting: shows with a new episode that is watched move to the end of the group of shows with new episodes (unwatched new episodes stay first).
+- A watched new episode shows a dimmer yellow than an unwatched one, so it is clear it has been watched.
