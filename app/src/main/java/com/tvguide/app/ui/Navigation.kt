@@ -1,7 +1,10 @@
 package com.tvguide.app.ui
 
+import com.tvguide.app.domain.cast.PersonRef
 import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.model.TitleKind
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 /** Every place the user can be. [Detail] carries the title it shows. */
 sealed interface AppDestination {
@@ -35,6 +38,16 @@ sealed interface AppDestination {
      * (the "load over mobile data" permission of one opening must not leak into the next). 0 = not set.
      */
     data class Detail(val ref: TitleRef, val openId: Int = 0) : AppDestination
+
+    /**
+     * A cast member's filmography. [origin] is the title the owner was on: it decides the default section and helps
+     * to confirm that a name belongs to the same person. Two entries with the same [PersonRef.key] are the same page.
+     * [openId] tells two openings of the same person apart (see [Detail]); it is not part of "the same page".
+     */
+    data class Cast(val person: PersonRef, val origin: TitleRef, val openId: Int = 0) : AppDestination {
+        /** Key of this opening's ViewModel: every opening gets its own, so permission and toggle never leak into the next one. */
+        val viewModelKey: String get() = "cast:$openId:${person.key}"
+    }
 }
 
 /** The items of the bottom bar / rail. The Export and import page belongs to More. */
@@ -61,8 +74,8 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
     /** The screen being shown. */
     val current: AppDestination get() = entries.last()
 
-    /** False on the detail screen: bottom navigation / rail are hidden there. */
-    val showsNavigation: Boolean get() = current !is AppDestination.Detail
+    /** False on the detail and Cast screens: bottom navigation / rail are hidden there. */
+    val showsNavigation: Boolean get() = current !is AppDestination.Detail && current !is AppDestination.Cast
 
     /**
      * Opens [destination] on top of the current screen. Opening what is already on top does nothing.
@@ -72,10 +85,24 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
      */
     fun open(destination: AppDestination): NavigationStack {
         val top = current
+        if (destination is AppDestination.Cast) return openCast(destination)
         if (destination is AppDestination.Detail && top is AppDestination.Detail) {
             return if (destination.ref == top.ref) this else NavigationStack(entries.dropLast(1) + destination)
         }
         return if (destination == top) this else NavigationStack(entries + destination)
+    }
+
+    /**
+     * A cast member already in the stack (same person key) is not stacked again: Back-stack loops are avoided by popping
+     * back to that existing page. Otherwise the page is pushed (unless it is already on top).
+     */
+    private fun openCast(destination: AppDestination.Cast): NavigationStack {
+        val existing = entries.indexOfLast { it is AppDestination.Cast && it.person.key == destination.person.key }
+        return when {
+            existing == entries.lastIndex -> this
+            existing >= 0 -> NavigationStack(entries.take(existing + 1))
+            else -> NavigationStack(entries + destination)
+        }
     }
 
     /** Bottom bar / rail tap: Home gives [Home]; Liked gives [Home, Liked] (likewise Watch later) so Back returns to Home. */
@@ -113,6 +140,8 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
         private const val DETAIL_PREFIX = "detail:"
         private const val BECAUSE_PREFIX = "see_all_because:"
         private const val COLLECTION_PREFIX = "collection:"
+        private const val CAST_PREFIX = "cast:"
+        private const val CAST_SEPARATOR = "|"
         private const val OPEN_ID_SEPARATOR = "#"
 
         /** Reads [toSaved] output. Unreadable entries are dropped; if nothing is left the stack is just Home. */
@@ -132,6 +161,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             AppDestination.SeeAllTop -> "see_all_top"
             AppDestination.SeeAllForYou -> "see_all_for_you"
             is AppDestination.SeeAllBecause -> "$BECAUSE_PREFIX$likedId"
+            is AppDestination.Cast -> castToSavedText(this)
             is AppDestination.Detail -> "$DETAIL_PREFIX${ref.kind.name}:${ref.id}" + if (openId != 0) "$OPEN_ID_SEPARATOR$openId" else ""
         }
 
@@ -147,7 +177,28 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             this == "see_all_for_you" -> AppDestination.SeeAllForYou
             startsWith(BECAUSE_PREFIX) -> removePrefix(BECAUSE_PREFIX).takeIf { it.isNotEmpty() }?.let { AppDestination.SeeAllBecause(it) }
             startsWith(DETAIL_PREFIX) -> detailOrNull(removePrefix(DETAIL_PREFIX))
+            startsWith(CAST_PREFIX) -> castOrNull(removePrefix(CAST_PREFIX))
             else -> null
+        }
+
+        /** "cast:TV|tt1|14079|Emilia+Clarke|photo|2" (origin kind, origin id, TVmaze id or empty, name and photo URL-encoded, open id). */
+        private fun castToSavedText(cast: AppDestination.Cast): String = CAST_PREFIX + listOf(
+            cast.origin.kind.name,
+            cast.origin.id,
+            cast.person.tvMazeId?.toString().orEmpty(),
+            URLEncoder.encode(cast.person.name, "UTF-8"),
+            cast.person.photoUrl?.let { URLEncoder.encode(it, "UTF-8") }.orEmpty(),
+            cast.openId.toString(),
+        ).joinToString(CAST_SEPARATOR)
+
+        private fun castOrNull(text: String): AppDestination? {
+            val parts = text.split(CAST_SEPARATOR)
+            if (parts.size != 6) return null
+            val kind = TitleKind.entries.firstOrNull { it.name == parts[0] } ?: return null
+            val name = URLDecoder.decode(parts[3], "UTF-8")
+            if (parts[1].isEmpty() || name.isBlank()) return null
+            val photo = parts[4].takeIf { it.isNotEmpty() }?.let { URLDecoder.decode(it, "UTF-8") }
+            return AppDestination.Cast(PersonRef(name, parts[2].toLongOrNull(), photo), TitleRef(parts[1], kind), openId = parts[5].toIntOrNull() ?: 0)
         }
 
         /** "TV:tt123" or "TV:tt123#4" -> Detail; an unknown kind or an empty id gives null. */

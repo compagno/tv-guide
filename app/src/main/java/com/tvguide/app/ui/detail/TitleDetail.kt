@@ -3,6 +3,7 @@ package com.tvguide.app.ui.detail
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tvguide.app.domain.cast.PersonRef
 import com.tvguide.app.domain.detail.DetailsState
 import com.tvguide.app.domain.detail.EpisodeFreshness
 import com.tvguide.app.domain.detail.EpisodeTiles
@@ -80,6 +81,8 @@ data class TitleDetailActions(
     val onToggleDislike: (Title) -> Unit = {},
     val onToggleWatchLater: (Title) -> Unit = {},
     val onOpenTitle: (Title) -> Unit = {},
+    /** Opens the Cast page of a person from the Cast row. */
+    val onOpenCast: (PersonRef) -> Unit = {},
     /** Opens the YouTube link outside the app. */
     val onOpenTrailer: (String) -> Unit = {},
     /** Marks the NEW last aired episode as watched, or removes the mark. */

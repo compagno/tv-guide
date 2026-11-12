@@ -32,6 +32,8 @@ class TvMazeRemoteLookupTest {
         override suspend fun episodes(showId: Long): String = "[]"
         override suspend fun cast(showId: Long): String = "[]"
         override suspend fun search(query: String): String = "[]"
+        override suspend fun castCredits(personId: Long): String = "[]"
+        override suspend fun searchPeople(query: String): String = "[]"
     }
 
     private companion object {

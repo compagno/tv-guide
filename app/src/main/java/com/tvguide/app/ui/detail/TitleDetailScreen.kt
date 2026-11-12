@@ -25,6 +25,7 @@ import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.DEFAULT_ARGS_KEY
+import com.tvguide.app.domain.cast.PersonRef
 import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.ui.components.TrackingChangeSnackbar
@@ -41,6 +42,7 @@ fun TitleDetailScreen(
     snackbarHost: SnackbarHostState,
     onBack: () -> Unit,
     onOpenTitle: (Title) -> Unit,
+    onOpenCast: (PersonRef) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = rememberDetailViewModel(ref, openId)
@@ -71,6 +73,7 @@ fun TitleDetailScreen(
             onToggleDislike = viewModel::toggleDislike,
             onToggleWatchLater = viewModel::toggleWatchLater,
             onOpenTitle = onOpenTitle,
+            onOpenCast = onOpenCast,
             onOpenTrailer = { url ->
                 trailerLauncher.openOrReport(url) {
                     scope.launch { snackbarHost.showSnackbar("No app found to open the trailer") }

@@ -1,5 +1,6 @@
 package com.tvguide.app.data.local.db
 
+import com.tvguide.app.domain.cast.Credit
 import com.tvguide.app.domain.detail.CastMember
 import com.tvguide.app.domain.detail.SavedTitleDetails
 import com.tvguide.app.domain.detail.TitleDetails
@@ -13,6 +14,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -50,6 +52,7 @@ internal fun List<CastMember>.toCastJson(): String = JsonArray(
                 "name" to JsonPrimitive(person.name),
                 "character" to person.character.toJson(),
                 "photoUrl" to person.photoUrl.toJson(),
+                "tvMazeId" to (person.tvMazeId?.let { JsonPrimitive(it) } ?: JsonNull),
             ),
         )
     },
@@ -57,7 +60,8 @@ internal fun List<CastMember>.toCastJson(): String = JsonArray(
 
 internal fun String.toCast(): List<CastMember> = parseObjects().mapNotNull { entry ->
     val name = entry.text("name") ?: return@mapNotNull null
-    CastMember(name, entry.text("character"), entry.text("photoUrl"))
+    // Copies saved before the Cast page existed have no id: null (the person is then found by name).
+    CastMember(name, entry.text("character"), entry.text("photoUrl"), (entry["tvMazeId"] as? JsonPrimitive)?.longOrNull)
 }
 
 /** A damaged column gives an empty list instead of a crash: the next refresh writes it again. */
@@ -106,3 +110,34 @@ internal fun TitleDetailsEntity.toSavedDetails() = SavedTitleDetails(
     ),
     savedAt = Instant.ofEpochMilli(savedAtMillis),
 )
+
+// ---- saved credits (Cast page) ----
+
+internal fun List<Credit>.toCreditsJson(): String = JsonArray(
+    map { credit ->
+        val title = credit.title
+        JsonObject(
+            mapOf(
+                "id" to JsonPrimitive(title.id),
+                "kind" to JsonPrimitive(title.kind.name),
+                "name" to JsonPrimitive(title.name),
+                "imageUrl" to title.imageUrl.toJson(),
+                "year" to (title.year?.let { JsonPrimitive(it) } ?: JsonNull),
+                "premiered" to title.premiered.toJson(),
+                "isEnded" to JsonPrimitive(title.isEnded),
+                "role" to credit.role.toJson(),
+            ),
+        )
+    },
+).toString()
+
+internal fun String.toCredits(): List<Credit> = parseObjects().mapNotNull { entry ->
+    val id = entry.text("id") ?: return@mapNotNull null
+    val name = entry.text("name") ?: return@mapNotNull null
+    val title = Title(
+        id = id, kind = kindOf(entry.text("kind").orEmpty()), name = name, service = null, genres = emptyList(),
+        imageUrl = entry.text("imageUrl"), year = (entry["year"] as? JsonPrimitive)?.intOrNull, rating = null,
+        premiered = entry.text("premiered"), isEnded = entry.text("isEnded") == "true",
+    )
+    Credit(title, entry.text("role"))
+}

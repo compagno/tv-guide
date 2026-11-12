@@ -1,5 +1,8 @@
 package com.tvguide.app.data.local.db
 
+import com.tvguide.app.domain.cast.CreditsStore
+import com.tvguide.app.domain.cast.PersonCredits
+import com.tvguide.app.domain.cast.SavedCredits
 import com.tvguide.app.domain.collections.CollectionEntry
 import com.tvguide.app.domain.collections.CollectionStore
 import com.tvguide.app.domain.collections.TitleCollection
@@ -118,5 +121,25 @@ class RoomCollectionStore(private val dao: CollectionDao) : CollectionStore {
     override suspend fun upsert(collection: TitleCollection) = dao.upsertWhole(
         CollectionEntity(collection.id, collection.name, collection.createdAt.toEpochMilli()),
         collection.entries.map { it.toEntity(collection.id) },
+    )
+}
+
+/** Saved credits in Room. */
+class RoomCreditsStore(private val dao: PersonCreditsDao) : CreditsStore {
+    override suspend fun load(key: String): SavedCredits? = dao.load(key)?.let { row ->
+        SavedCredits(
+            credits = PersonCredits(tv = row.tvJson.toCredits(), movies = row.moviesJson.toCredits(), tvFound = row.tvFound),
+            savedAt = Instant.ofEpochMilli(row.savedAtMillis),
+        )
+    }
+
+    override suspend fun save(key: String, saved: SavedCredits) = dao.upsert(
+        PersonCreditsEntity(
+            key = key,
+            tvFound = saved.credits.tvFound,
+            tvJson = saved.credits.tv.toCreditsJson(),
+            moviesJson = saved.credits.movies.toCreditsJson(),
+            savedAtMillis = saved.savedAt.toEpochMilli(),
+        ),
     )
 }

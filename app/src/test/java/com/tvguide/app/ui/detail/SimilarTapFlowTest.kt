@@ -108,6 +108,7 @@ class SimilarTapFlowTest {
                                 ref = destination.ref, openId = destination.openId, snackbarHost = snackbar,
                                 onBack = { stack.back()?.let { saved = it.toSaved() } },
                                 onOpenTitle = { saved = stack.open(AppDestination.Detail(TitleRef(it.id, it.kind), nextOpenId++)).toSaved() },
+                                onOpenCast = {},
                             )
                         }
                     }
@@ -137,6 +138,7 @@ class SimilarTapFlowTest {
                             ref = destination.ref, openId = destination.openId, snackbarHost = snackbar,
                             onBack = { stack.back()?.let { saved = it.toSaved() } },
                             onOpenTitle = { saved = stack.open(AppDestination.Detail(TitleRef(it.id, it.kind), nextOpenId++)).toSaved() },
+                                onOpenCast = {},
                         )
                     }
                 }

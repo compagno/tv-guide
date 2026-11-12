@@ -79,6 +79,16 @@ interface TitleDetailsDao {
     suspend fun upsert(row: TitleDetailsEntity)
 }
 
+/** Saved credits per person: one row per person key, read and replaced as a whole. */
+@Dao
+interface PersonCreditsDao {
+    @Query("SELECT * FROM person_credits WHERE `key` = :key")
+    suspend fun load(key: String): PersonCreditsEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(row: PersonCreditsEntity)
+}
+
 /** Saved TVmaze service lookups. */
 @Dao
 interface ServiceLookupDao {
@@ -140,8 +150,9 @@ interface CollectionDao {
     entities = [
         CachedTitleEntity::class, TasteTitleEntity::class, ScanLogEntity::class, ServiceLookupEntity::class,
         WatchLaterTitleEntity::class, TitleDetailsEntity::class, CollectionEntity::class, CollectionTitleEntity::class,
+        PersonCreditsEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -152,6 +163,17 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun watchLaterDao(): WatchLaterDao
     abstract fun titleDetailsDao(): TitleDetailsDao
     abstract fun collectionDao(): CollectionDao
+    abstract fun personCreditsDao(): PersonCreditsDao
+}
+
+/** Version 6 -> 7 (Cast page): one new table, `person_credits`. Nothing existing is touched. */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `person_credits` (`key` TEXT NOT NULL, `tvFound` INTEGER NOT NULL, " +
+                "`tvJson` TEXT NOT NULL, `moviesJson` TEXT NOT NULL, `savedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        )
+    }
 }
 
 /**

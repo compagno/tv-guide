@@ -43,11 +43,12 @@ app/src/main/java/com/tvguide/app/
     taste/  watchlater/  tracking/        Liked / Disliked (`TasteRepository`, `DislikeRules`) + Watch later (separate lists, undo)
     favourites/                            MyListSorter (sort of the Liked and Watch later pages)
     suggest/  hero/  similar/              SuggestionEngine (hero), BecauseYouLiked (Home rows), ForYou, TopRanking and RowRefresh (For you row, random Top, refresh), hero selection (HeroSelector, HeroPlayback), Similar row ranking
+    cast/                                  Cast page: CastCreditsRepository (saved first, Wi-Fi only, English only), FilmographySource (TV + movie credits), CreditsLists (order, captions, count line)
     detail/                                title detail data: TitleDetailsRepository (saved copy first, Wi-Fi only), EpisodeTiles, MovieRelease
     episodes/                              new/recent/upcoming logic and the texts shown
     notify/                                NewEpisodeChecker (which alerts to send)
   data/
-    remote/                                Cinemeta + TVmaze parsing, Retrofit APIs, wikidata/ (movie languages), User-Agent + 429 retry
+    remote/                                Cinemeta + TVmaze parsing (incl. cast credits and people search), Retrofit APIs, wikidata/ (movie languages, movie credits), User-Agent + 429 retry
     local/                                 DataStore (section, filters), db/ Room (cache, scan log, Liked / Disliked in `taste_titles`, Watch later, saved details)
     system/                                Wi-Fi check (also live, for the trailer button), export file writer + picked file reader
   work/                                    background worker + notifications
@@ -56,12 +57,13 @@ app/src/main/java/com/tvguide/app/
     theme/                                 colours, typography, spacing, layout sizes (one place)
     components/                            reusable pieces: PosterCard, HeroBanner, filters, skeletons ...
     home/                                  HomeViewModel, HomeUiState, HomeScreen, See all screens, SeeAllTopViewModel + SeeAllTopContent (lazy loading, skeleton row)
+    cast/                                  CastViewModel, CastContent (cast member page: photo, count line, TV Shows | Movies toggle, poster grid; two panes in landscape)
     detail/                                TitleDetailViewModel, TitleDetailContent (the screen), TrailerLauncher
     exchange/                              ExportImportViewModel, ExportImportScreen (the page), ImportSheets + CollectionsImportCard (Import sheet and result)
     collections/                           Collections page, collection page + Add titles picker, Add to collection button and sheet, their ViewModels
     mylist/                                MyListViewModel(list), MyListContent (the Liked, Watch later and Disliked pages)
     search/                                SearchViewModel, SearchContent (loading, results, no results, mobile-data question, error)
-    Navigation.kt                          NavigationStack: back stack as plain data (Home, Liked page, Watch later, Disliked, Collections, Collection page, Export and import, See all, Detail), saved as text
+    Navigation.kt                          NavigationStack: back stack as plain data (Home, Liked page, Watch later, Disliked, Collections, Collection page, Export and import, See all, Detail, Cast), saved as text
     AppShell.kt                            bottom bar / rail with Home, Liked, Watch later, More (hidden on the detail screen), Back, keeps scroll positions
     TvGuideApp.kt                          connects the stack, ViewModels and screens, shared snackbar
 app/src/test/                              unit tests (see below)
