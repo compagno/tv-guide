@@ -66,6 +66,7 @@ fun TitleDetailScreen(
             onRetry = viewModel::retry,
             onLoadWithMobileData = viewModel::loadWithMobileData,
             onToggleOverview = viewModel::toggleOverview,
+            onToggleLastAiredWatched = viewModel::toggleLastAiredWatched,
             onToggleLike = viewModel::toggleLike,
             onToggleDislike = viewModel::toggleDislike,
             onToggleWatchLater = viewModel::toggleWatchLater,

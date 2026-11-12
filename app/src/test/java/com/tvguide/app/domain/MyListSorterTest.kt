@@ -247,4 +247,65 @@ class MyListSorterTest {
         )
         assertEquals(listOf("Alpha", "Beta"), names)
     }
+
+    // ---- a watched new episode moves to the end of the new-episode group ----
+
+    private fun FavouriteItem.watched() = copy(newEpisodeWatched = true)
+
+    @Test
+    fun `a show whose new episode is watched comes after unwatched new shows even when it aired later`() {
+        val names = sortedNames(
+            show("WatchedToday", aired = today).watched(),
+            show("UnwatchedSixDaysAgo", aired = daysAgo(6)),
+            show("UnwatchedYesterday", aired = daysAgo(1)),
+        )
+        assertEquals(listOf("UnwatchedYesterday", "UnwatchedSixDaysAgo", "WatchedToday"), names)
+    }
+
+    @Test
+    fun `watched new shows keep newest first among themselves`() {
+        val names = sortedNames(
+            show("WatchedOld", aired = daysAgo(5)).watched(),
+            show("WatchedNew", aired = daysAgo(1)).watched(),
+        )
+        assertEquals(listOf("WatchedNew", "WatchedOld"), names)
+    }
+
+    @Test
+    fun `a watched new show still stays ahead of upcoming and other shows`() {
+        val names = sortedNames(
+            show("Other", aired = daysAgo(90)),
+            show("Soon", aired = daysAgo(40), next = today.plusDays(3)),
+            show("WatchedNew", aired = daysAgo(1)).watched(),
+        )
+        assertEquals(listOf("WatchedNew", "Soon", "Other"), names)
+    }
+
+    @Test
+    fun `the watched mark is ignored when the episode is no longer new`() {
+        // Aired 10 days ago = RECENT, not NEW: the stale mark must not change the order.
+        val names = sortedNames(
+            show("RecentMarked", aired = daysAgo(10)).watched(),
+            show("RecentOther", aired = daysAgo(12)),
+        )
+        assertEquals(listOf("RecentMarked", "RecentOther"), names)
+    }
+
+    @Test
+    fun `a stale mark on a show with an upcoming episode does not push it out of its group`() {
+        val names = sortedNames(
+            show("Later", aired = daysAgo(50), next = today.plusDays(9)).watched(),
+            show("Tomorrow", aired = daysAgo(50), next = today.plusDays(1)),
+        )
+        assertEquals(listOf("Tomorrow", "Later"), names)
+    }
+
+    @Test
+    fun `a movie flagged as watched is not affected`() {
+        val names = sortedNames(
+            movie("Fresher movie", released = "2026-10-20").watched(), // 16 days ago: a new release; the flag must be ignored
+            movie("Staler movie", released = "2026-10-10"),
+        )
+        assertEquals(listOf("Fresher movie", "Staler movie"), names)
+    }
 }

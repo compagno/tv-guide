@@ -9,6 +9,7 @@ import com.tvguide.app.domain.favourites.FavouriteItem
 import com.tvguide.app.domain.favourites.MyListSorter
 import com.tvguide.app.domain.ranking.TitleRelevance
 import com.tvguide.app.domain.episodes.EpisodeInfoProvider
+import com.tvguide.app.domain.episodes.WatchedEpisodes
 import com.tvguide.app.domain.taste.DislikeRules
 import com.tvguide.app.domain.taste.Taste
 import com.tvguide.app.domain.taste.TasteChange
@@ -77,6 +78,7 @@ class HomeViewModel @Inject constructor(
     private val episodeInfo: EpisodeInfoProvider,
     private val clock: Clock,
     private val savedState: SavedStateHandle,
+    private val watchedEpisodes: WatchedEpisodes,
     private val random: RandomSource = RandomSource.Default,
 ) : ViewModel() {
 
@@ -104,6 +106,8 @@ class HomeViewModel @Inject constructor(
         val upToDate: Boolean,
         /** Counts refreshes so the rows are rebuilt when a refresh changed [topMemory] or [rowMemory]. */
         val refreshVersion: Int,
+        /** Title id to the episode marked as watched (see [WatchedEpisodes]). */
+        val watched: Map<String, EpisodeRef>,
     )
 
     private data class Inputs(val base: Base, val extras: Extras) {
@@ -115,6 +119,7 @@ class HomeViewModel @Inject constructor(
         val filtersExpanded get() = extras.filtersExpanded
         val lastChange get() = extras.lastChange
         val upToDate get() = extras.upToDate
+        val watched get() = extras.watched
     }
 
     private val scanState = MutableStateFlow(ScanState())
@@ -162,7 +167,7 @@ class HomeViewModel @Inject constructor(
     /** The rows of the screen. Slow (episode lookups), so it must never decide what the filter panel shows. */
     private val builtState: StateFlow<HomeUiState> = combine(
         combine(preferences.preferences, scanState, likedOfSection, watchLaterOfSection, dislikedOfSection, ::Base),
-        combine(expandedFlow, lastTasteChange, upToDate, refreshVersion, ::Extras),
+        combine(expandedFlow, lastTasteChange, upToDate, refreshVersion, watchedEpisodes.watched, ::Extras),
         ::Inputs,
     )
         .mapLatest { build(it) }
@@ -345,7 +350,9 @@ class HomeViewModel @Inject constructor(
         val dislikedIds = disliked.map { it.id }.toSet()
         val top = DislikeRules.hideDisliked(relevant.filter { filters.matches(it) }, dislikedIds, filters) // Cinemeta's popularity order is kept
         val favouriteItems = MyListSorter.sort(
-            episodeInfoFor(liked).map { (title, info) -> FavouriteItem(title, info) },
+            episodeInfoFor(liked).map { (title, info) ->
+                FavouriteItem(title, info, WatchedEpisodes.isNewEpisodeWatched(info.newEpisode, inputs.watched[title.id]))
+            },
             today,
         )
         val watchLaterItems = episodeInfoFor(watchLater)
@@ -356,6 +363,10 @@ class HomeViewModel @Inject constructor(
         val watchLaterIds = watchLater.map { it.id }.toSet()
         val becauseRows = BecauseYouLiked.rows(relevant, liked, filters, disliked, watchLaterIds)
         val forYou = ForYou.titles(relevant, liked, filters, disliked, watchLaterIds, becauseRows)
+        // See all pages never apply the service and genre filters ("Show disliked" is not one of them).
+        val seeAllFilters = filters.copy(services = emptySet(), genres = emptySet())
+        val becauseRowsForSeeAll = BecauseYouLiked.rows(relevant, liked, seeAllFilters, disliked, watchLaterIds)
+        val forYouForSeeAll = ForYou.titles(relevant, liked, seeAllFilters, disliked, watchLaterIds, becauseRowsForSeeAll)
 
         return HomeUiState(
             kind = kind,
@@ -372,6 +383,8 @@ class HomeViewModel @Inject constructor(
                 rememberedRow(becauseKey(row.becauseOf.id), row.titles)?.let { row.becauseOf.id to it }
             }.toMap(),
             forYou = forYou,
+            becauseRowsForSeeAll = becauseRowsForSeeAll,
+            forYouForSeeAll = forYouForSeeAll,
             forYouShown = rememberedRow(FOR_YOU_KEY, forYou),
             top = top,
             topArranged = arrangedTop(kind, top),

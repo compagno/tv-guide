@@ -9,6 +9,7 @@ import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.taste.Taste
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.model.Episode
+import com.tvguide.app.domain.model.EpisodeRef
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
@@ -20,6 +21,7 @@ import com.tvguide.app.testutil.InMemoryTasteStore
 import com.tvguide.app.testutil.InMemoryTitleCache
 import com.tvguide.app.testutil.InMemoryTitleDetailsStore
 import com.tvguide.app.testutil.InMemoryWatchLaterStore
+import com.tvguide.app.testutil.InMemoryWatchedEpisodes
 import com.tvguide.app.testutil.MainDispatcherRule
 import com.tvguide.app.testutil.MutableClock
 import com.tvguide.app.testutil.title
@@ -58,6 +60,7 @@ class TitleDetailViewModelTest {
     private val taste = TasteRepository(InMemoryTasteStore(), clock)
     private val watchLater = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
     private val repository = TitleDetailsRepository(remote, detailsStore, network, clock)
+    private val watchedEpisodes = InMemoryWatchedEpisodes()
 
     private val cachedSilo = title("tt1", "Silo", genres = listOf("Drama", "Sci-Fi"))
     private val freshSilo = cachedSilo.copy(service = Service.APPLE_TV_PLUS)
@@ -69,7 +72,7 @@ class TitleDetailViewModelTest {
         SavedStateHandle(mapOf(TitleDetailViewModel.KEY_ID to id, TitleDetailViewModel.KEY_KIND to kind.name))
 
     private fun TestScope.start(handle: SavedStateHandle = savedState()): TitleDetailViewModel {
-        val viewModel = TitleDetailViewModel(handle, repository, taste, watchLater, cache, clock, network)
+        val viewModel = TitleDetailViewModel(handle, repository, taste, watchLater, cache, clock, network, watchedEpisodes)
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -541,5 +544,96 @@ class TitleDetailViewModelTest {
         remote.answer("tt1", detailsOf(endedSilo))
 
         assertEquals(listOf("tt2"), start().uiState.value.similar.map { it.id })
+    }
+
+    // ---- mark the new episode as watched ----
+
+    /** Season 1, episode 3 aired 3 days ago: the NEW episode. */
+    private val newEpisode = Episode(1, 3, LocalDate.of(2026, 11, 2), "Cold Open")
+
+    @Test
+    fun `a new episode starts unwatched`() = runTest {
+        remote.answer("tt1", showWithEpisodes(newEpisode))
+        assertFalse(start().uiState.value.lastAiredWatched)
+    }
+
+    @Test
+    fun `toggling marks the new episode watched and toggling again removes the mark`() = runTest {
+        remote.answer("tt1", showWithEpisodes(newEpisode))
+        val viewModel = start()
+
+        viewModel.toggleLastAiredWatched()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.lastAiredWatched)
+        assertEquals(mapOf("tt1" to EpisodeRef(1, 3)), watchedEpisodes.current)
+
+        viewModel.toggleLastAiredWatched()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.lastAiredWatched)
+        assertTrue(watchedEpisodes.current.isEmpty())
+    }
+
+    @Test
+    fun `a mark that was saved earlier is shown as watched`() = runTest {
+        watchedEpisodes.mark("tt1", EpisodeRef(1, 3))
+        remote.answer("tt1", showWithEpisodes(newEpisode))
+        assertTrue(start().uiState.value.lastAiredWatched)
+    }
+
+    @Test
+    fun `a newer episode shows as unwatched even though an older one was marked`() = runTest {
+        watchedEpisodes.mark("tt1", EpisodeRef(1, 2))
+        remote.answer("tt1", showWithEpisodes(Episode(1, 2, LocalDate.of(2026, 10, 30)), newEpisode))
+        assertFalse(start().uiState.value.lastAiredWatched)
+    }
+
+    @Test
+    fun `the same episode number in another season is not the watched one`() = runTest {
+        watchedEpisodes.mark("tt1", EpisodeRef(2, 3))
+        remote.answer("tt1", showWithEpisodes(newEpisode))
+        assertFalse(start().uiState.value.lastAiredWatched)
+    }
+
+    @Test
+    fun `marking the newer episode replaces the mark of the older one`() = runTest {
+        watchedEpisodes.mark("tt1", EpisodeRef(1, 2))
+        remote.answer("tt1", showWithEpisodes(Episode(1, 2, LocalDate.of(2026, 10, 30)), newEpisode))
+        val viewModel = start()
+
+        viewModel.toggleLastAiredWatched()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.lastAiredWatched)
+        assertEquals(mapOf("tt1" to EpisodeRef(1, 3)), watchedEpisodes.current)
+    }
+
+    @Test
+    fun `a mark is ignored once the episode is no longer new`() = runTest {
+        watchedEpisodes.mark("tt1", EpisodeRef(1, 3))
+        remote.answer("tt1", showWithEpisodes(Episode(1, 3, LocalDate.of(2026, 10, 20)))) // 16 days old = RECENT
+        assertFalse(start().uiState.value.lastAiredWatched)
+    }
+
+    @Test
+    fun `toggling does nothing when the last aired episode is not new`() = runTest {
+        remote.answer("tt1", showWithEpisodes(Episode(1, 3, LocalDate.of(2026, 10, 20))))
+        val viewModel = start()
+
+        viewModel.toggleLastAiredWatched()
+        advanceUntilIdle()
+
+        assertTrue(watchedEpisodes.current.isEmpty())
+        assertFalse(viewModel.uiState.value.lastAiredWatched)
+    }
+
+    @Test
+    fun `toggling does nothing for a show without episode information`() = runTest {
+        remote.answer("tt1", detailsOf(freshSilo))
+        val viewModel = start()
+
+        viewModel.toggleLastAiredWatched()
+        advanceUntilIdle()
+
+        assertTrue(watchedEpisodes.current.isEmpty())
     }
 }

@@ -13,6 +13,7 @@ import com.tvguide.app.domain.scan.ScanStatus
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.testutil.FakeEpisodeSource
+import com.tvguide.app.testutil.InMemoryWatchedEpisodes
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeTitleScanner
 import com.tvguide.app.testutil.FakeUserPreferencesStore
@@ -68,7 +69,7 @@ class HomeViewModelTasteTest {
         scanner: FakeTitleScanner = newScanner(),
     ): HomeViewModel {
         val provider = EpisodeInfoProvider(episodes, FakeNetwork(), clock)
-        val viewModel = HomeViewModel(preferences, tasteRepository, watchLaterRepository, scanner, provider, clock, SavedStateHandle())
+        val viewModel = HomeViewModel(preferences, tasteRepository, watchLaterRepository, scanner, provider, clock, SavedStateHandle(), InMemoryWatchedEpisodes())
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel

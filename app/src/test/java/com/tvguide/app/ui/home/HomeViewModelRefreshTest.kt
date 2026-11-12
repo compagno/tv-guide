@@ -11,6 +11,7 @@ import com.tvguide.app.domain.suggest.RefreshOutcome
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.testutil.FakeEpisodeSource
+import com.tvguide.app.testutil.InMemoryWatchedEpisodes
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeTitleScanner
 import com.tvguide.app.testutil.FakeUserPreferencesStore
@@ -65,7 +66,7 @@ class HomeViewModelRefreshTest {
     ): HomeViewModel {
         val provider = EpisodeInfoProvider(FakeEpisodeSource(), FakeNetwork(), clock)
         val viewModel = HomeViewModel(
-            preferences, taste, watchLater, scanner, provider, clock, SavedStateHandle(), random,
+            preferences, taste, watchLater, scanner, provider, clock, SavedStateHandle(), InMemoryWatchedEpisodes(), random,
         )
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()

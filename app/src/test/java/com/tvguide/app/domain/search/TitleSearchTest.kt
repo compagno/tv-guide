@@ -21,11 +21,11 @@ import org.junit.Test
 import java.io.IOException
 
 /**
- * The search flow: saved data first, then a debounced online search (Wi-Fi, or mobile data after consent)
- * with a 10 second timeout. Time is virtual, so the 400 ms and 10 s rules are tested exactly.
+ * The search flow: saved data first, then the online search (Wi-Fi, or mobile data after consent)
+ * with a 10 second timeout. Time is virtual, so the 10 s rule is tested exactly.
  *
  * Emission contract: [SearchState.Loading] is emitted immediately (t=0) and stays until the online result arrives.
- * The online call itself starts after the 400 ms debounce. The UI draws the loading line only after the debounce.
+ * The online call starts right after it: the typing pause (400 ms) is handled earlier, in SearchViewModel.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TitleSearchTest {
@@ -119,18 +119,14 @@ class TitleSearchTest {
     // ---- online on Wi-Fi ----
 
     @Test
-    fun `online search starts only after the 400 ms debounce`() = runTest {
+    fun `online search starts at once because the typing pause is handled by SearchViewModel`() = runTest {
         val calls = mutableListOf<Long>()
         val loaded = listOf(title(id = "a", name = "Dark One"))
         titleSearch(online = listOf(onlineShow("o1")), callTimes = calls).search(request(loaded = loaded)).test {
             assertEquals(SearchState.Results(loaded), awaitItem())
             assertEquals(SearchState.Loading(loaded), awaitItem())
-            assertTrue("no online call yet", calls.isEmpty())
-            advanceTimeBy(399)
-            assertTrue("still inside the debounce", calls.isEmpty())
-            advanceTimeBy(1)
             runCurrent()
-            assertEquals("both sources start at exactly 400 ms", listOf(400L, 400L), calls)
+            assertEquals("both sources start without any extra wait", listOf(0L, 0L), calls)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -195,21 +191,9 @@ class TitleSearchTest {
         titleSearch(onlineCall = { awaitCancellation() }).search(request()).test {
             assertEquals(SearchState.Loading(emptyList()), awaitItem())
             assertEquals(SearchState.Failed(emptyList()), awaitItem())
-            assertEquals("400 ms debounce + 10 s timeout", 10_400L, testScheduler.currentTime)
+            assertEquals("the 10 s timeout only", 10_000L, testScheduler.currentTime)
             awaitComplete()
         }
-    }
-
-    @Test
-    fun `a search stopped during the debounce never goes online`() = runTest {
-        val calls = mutableListOf<Long>()
-        titleSearch(callTimes = calls).search(request()).test {
-            assertEquals(SearchState.Loading(emptyList()), awaitItem())
-            advanceTimeBy(300)
-            cancelAndIgnoreRemainingEvents()
-        }
-        advanceTimeBy(1_000)
-        assertTrue(calls.isEmpty())
     }
 
     @Test
@@ -218,7 +202,7 @@ class TitleSearchTest {
         val search = titleSearch(onlineCall = { try { awaitCancellation() } finally { cancelled = true } })
         search.search(request()).test {
             assertEquals(SearchState.Loading(emptyList()), awaitItem())
-            advanceTimeBy(1_000) // past the debounce, the online call is hanging
+            runCurrent() // the online call is hanging
             cancelAndIgnoreRemainingEvents()
         }
         assertTrue(cancelled)
@@ -294,7 +278,7 @@ class TitleSearchTest {
     }
     @Test
     fun `an online answer just under 10 seconds still counts`() = runTest {
-        // The source needs 9_999 ms on top of the 400 ms debounce.
+        // The source needs 9_999 ms, just under the 10 s limit.
         titleSearch(online = listOf(onlineShow("o1")), onlineCall = { delay(9_999) }).search(request()).test {
             assertEquals(SearchState.Loading(emptyList()), awaitItem())
             assertEquals(listOf("o1"), (awaitItem() as SearchState.Results).titles.map { it.id })

@@ -3,7 +3,6 @@ package com.tvguide.app.domain.search
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.scan.NetworkStatus
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
@@ -13,8 +12,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * 1. Saved titles of the section that match the text and the filters are shown at once.
  * 2. Off Wi-Fi (and no consent) nothing goes online: with saved matches the screen offers "search with mobile data",
  *    without matches it asks.
- * 3. Otherwise [SearchState.Loading] is emitted immediately; the online call starts after a short debounce
- *    (so typing fast does not search for every letter) and gets a time limit.
+ * 3. Otherwise [SearchState.Loading] is emitted immediately and the online call starts right away with a time limit.
+ *    The typing pause (debounce) is handled before this, in `SearchViewModel`.
  */
 class TitleSearch(
     private val online: OnlineSearch,
@@ -39,7 +38,6 @@ class TitleSearch(
 
         if (saved.isNotEmpty()) emit(SearchState.Results(saved))
         emit(SearchState.Loading(saved))
-        delay(DEBOUNCE_MILLIS)
 
         val result = try {
             withTimeoutOrNull(TIMEOUT_MILLIS) { online.search(query, request.kind, filters) }
@@ -63,7 +61,6 @@ class TitleSearch(
 
     private companion object {
         const val MIN_QUERY_LENGTH = 2
-        const val DEBOUNCE_MILLIS = 400L
         const val TIMEOUT_MILLIS = 10_000L
     }
 }

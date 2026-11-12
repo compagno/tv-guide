@@ -10,6 +10,7 @@ import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.testutil.FakeEpisodeSource
+import com.tvguide.app.testutil.InMemoryWatchedEpisodes
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeUserPreferencesStore
 import com.tvguide.app.testutil.InMemoryTasteStore
@@ -63,7 +64,7 @@ class DislikedPageViewModelTest {
 
     private fun TestScope.start(preferences: FakeUserPreferencesStore = FakeUserPreferencesStore()): MyListViewModel {
         val provider = EpisodeInfoProvider(FakeEpisodeSource(episodes), network, clock)
-        val viewModel = MyListViewModel(TrackingList.DISLIKED, preferences, taste, watchLater, provider, clock)
+        val viewModel = MyListViewModel(TrackingList.DISLIKED, preferences, taste, watchLater, provider, clock, InMemoryWatchedEpisodes())
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -149,7 +150,7 @@ class DislikedPageViewModelTest {
     fun `the Liked page does not list disliked titles`() = runTest {
         dislike(oldShow)
         val provider = EpisodeInfoProvider(FakeEpisodeSource(episodes), network, clock)
-        val liked = MyListViewModel(TrackingList.FAVOURITES, FakeUserPreferencesStore(), taste, watchLater, provider, clock)
+        val liked = MyListViewModel(TrackingList.FAVOURITES, FakeUserPreferencesStore(), taste, watchLater, provider, clock, InMemoryWatchedEpisodes())
         backgroundScope.launch { liked.uiState.collect { } }
         advanceUntilIdle()
         assertFalse(liked.uiState.value.entries.any { it.item.title.id == "tt1" })

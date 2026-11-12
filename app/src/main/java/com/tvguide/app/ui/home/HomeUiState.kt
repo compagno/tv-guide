@@ -36,6 +36,10 @@ data class HomeUiState(
     val topArranged: List<Title>? = null,
     /** The full "For you" list; empty unless the user liked 2+ titles and there are suggestions. */
     val forYou: List<Title> = emptyList(),
+    /** The Because rows built WITHOUT the service and genre filters: what the See all pages show. */
+    val becauseRowsForSeeAll: List<BecauseRow> = emptyList(),
+    /** The For you list built without the service and genre filters (See all). */
+    val forYouForSeeAll: List<Title> = emptyList(),
     /** What the For you row shows after a refresh; null = the first [CAROUSEL_MAX_ITEMS] of [forYou]. */
     val forYouShown: List<Title>? = null,
     /** What a Because row shows after a refresh, by liked title id. Rows without an entry show their first titles. */

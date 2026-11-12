@@ -79,6 +79,7 @@ class HomeRowTitlesTest {
 
     private val becauseState = likedState.copy(
         becauseRows = listOf(BecauseRow(title("tt1", "Silo"), listOf(title("tt9", "Severance")))),
+        becauseRowsForSeeAll = listOf(BecauseRow(title("tt1", "Silo"), listOf(title("tt9", "Severance")))),
         top = listOf(title("tt7", "Andor")),
     )
 
