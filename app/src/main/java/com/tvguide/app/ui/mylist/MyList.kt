@@ -355,11 +355,9 @@ private fun MyListCard(entry: MyListEntry, list: TrackingList, actions: MyListAc
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title.name, style = MaterialTheme.typography.titleMedium)
             Text(metaLine(title), style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
-            EpisodeInfoFormatter.lines(entry.item.episodeInfo, entry.item.newEpisodeWatched).forEach { EpisodeLineRow(it) }
-            // Faint, not a button: tapping it opens the title like the rest of the card. Watch later ignores marks.
-            if (list == TrackingList.FAVOURITES && entry.item.newEpisodeWatched) {
-                Text("Watched", style = MaterialTheme.typography.labelMedium, color = AppColors.NewEpisodeWatched.copy(alpha = 0.7f))
-            }
+            // The "- watched" suffix is part of the New episode line; Watch later ignores marks.
+            val showWatched = list == TrackingList.FAVOURITES && entry.item.newEpisodeWatched
+            EpisodeInfoFormatter.lines(entry.item.episodeInfo, showWatched).forEach { EpisodeLineRow(it) }
             if (entry.alsoInOtherList) {
                 Text(
                     if (list == TrackingList.FAVOURITES) "Also in Watch later" else "Also Liked",

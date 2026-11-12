@@ -204,6 +204,13 @@ class EpisodeInfoFormatterTest {
     }
 
     @Test
+    fun `a watched NEW line ends with - watched and other lines do not`() {
+        val info = EpisodeInfo(EpisodeRef(2, 3), UpcomingEpisode(EpisodeRef(2, 4), LocalDate.of(2026, 11, 14)))
+        val texts = EpisodeInfoFormatter.lines(info, newEpisodeWatched = true).map { it.text }
+        assertEquals(listOf("New episode: Season 2, Episode 3 - watched", "Coming soon: Sat 14 Nov – Season 2, Episode 4"), texts)
+    }
+
+    @Test
     fun `lines are not marked watched by default`() {
         assertEquals(listOf(false), EpisodeInfoFormatter.lines(EpisodeInfo(EpisodeRef(3, 4), null)).map { it.watched })
     }
