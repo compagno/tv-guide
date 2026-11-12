@@ -14,3 +14,6 @@ Tapping a cast member on the title detail screen opens a new page listing everyt
 - Open points: layout (same carousel/grid look as See all?), what a tap on a title does (open its detail screen, presumably), Back behaviour, and whether the English-only and filter rules apply.
 - When built, update the project memory in `CLAUDE.md` (Cast is currently "not tappable").
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
+
+### 3. See all lists ignore filters
+A "See all" list page must never show "no filters applied" and must never apply filters. It shows the complete contents of whichever list the See all arrow was pressed on.
