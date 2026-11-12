@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mark new episode as watched - Last aired tile</title>
+<style>
+:root{--bg:#0B0D12;--surface:#141822;--outline:#2F3647;--on:#F2F4F8;--muted:#9AA3B5;--amber:#FFB020;--amber-dim:#956C21}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--on);font:13px/1.4 Roboto,system-ui,sans-serif;padding:24px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:28px 0 10px}p,li{color:var(--muted)}code{color:var(--on)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;max-width:1000px}
+.cap{font-size:11px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px}
+/* Tile = existing InfoTile: surface, 20dp radius, 1dp border, 12dp padding */
+.tile{display:flex;align-items:flex-start;gap:12px;background:var(--surface);border:1px solid var(--outline);border-radius:20px;padding:12px;transition:border-color .22s}
+.tile .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.kick{font-size:11px;color:var(--muted);transition:color .22s}.head{font-size:13px;font-weight:600}.det{font-size:12px;color:var(--muted)}
+.tile.new{border-color:var(--amber)}.tile.new .kick{color:var(--amber)}
+.tile.new.seen{border-color:var(--amber-dim)}.tile.new.seen .kick{color:var(--amber-dim)}
+/* Control: small muted text button, 48dp touch target (sticks out of the tile padding), 28dp visual */
+.mark{flex:none;min-height:48px;min-width:48px;margin:-12px -12px -12px 0;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0;cursor:pointer;font:inherit}
+.pill{display:flex;align-items:center;gap:4px;height:28px;padding:0 6px;border-radius:8px;font-weight:500;font-size:12px;color:var(--muted);transition:color .22s}
+.pill svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.mark:hover .pill{color:var(--on)}.mark:active .pill{transform:scale(.96);transition:transform .12s}
+.seen .pill,.seen .mark:hover .pill{color:var(--amber-dim)}
+.seen .pill svg path{stroke-dasharray:20;animation:draw .22s ease-out}
+@keyframes draw{from{stroke-dashoffset:20}to{stroke-dashoffset:0}}
+.compact .pill span{display:none}.compact .pill{padding:0;width:28px;justify-content:center}
+.tile.plain{border-color:var(--outline)}.w{max-width:340px}.demo{max-width:420px}
+</style></head><body>
+<h1>Mark a new episode as watched</h1>
+<p>Only the "Last aired" tile of the title detail screen changes. Existing tile: surface fill, 20dp radius, 1dp border, 12dp padding. The control is deliberately quiet.</p>
+
+<h2>States</h2>
+<div class="grid">
+ <div><div class="cap">1. Unwatched (NEW)</div>
+  <div class="tile new"><div class="txt"><div class="kick">Last aired · NEW</div><div class="head">Season 3, Episode 4</div><div class="det">The Long Night · 10 Nov 2026</div></div>
+   <button class="mark"><span class="pill"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Mark watched</span></span></button></div></div>
+ <div><div class="cap">2. Watched (dimmer amber)</div>
+  <div class="tile new seen"><div class="txt"><div class="kick">Last aired · NEW · Watched</div><div class="head">Season 3, Episode 4</div><div class="det">The Long Night · 10 Nov 2026</div></div>
+   <button class="mark"><span class="pill"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Watched</span></span></button></div></div>
+ <div><div class="cap">3. RECENT / OLD episode (no control, unchanged)</div>
+  <div class="tile plain"><div class="txt"><div class="kick">Last aired · RECENT</div><div class="head">Season 3, Episode 3</div><div class="det">Winter Gate · 2 Nov 2026</div></div></div></div>
+ <div><div class="cap">4. Narrow phone (icon only)</div>
+  <div class="tile new compact w"><div class="txt"><div class="kick">Last aired · NEW</div><div class="head">Season 3, Episode 4</div><div class="det">A very long episode title that wraps onto a second line · 10 Nov 2026</div></div>
+   <button class="mark"><span class="pill"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Mark watched</span></span></button></div></div>
+</div>
+
+<h2>Un-mark (explicit)</h2>
+<div class="grid"><div><div class="cap">5. Watched: tap "Watched" again</div>
+ <div class="tile new seen"><div class="txt"><div class="kick">Last aired · NEW · Watched</div><div class="head">Season 3, Episode 4</div><div class="det">The Long Night · 10 Nov 2026</div></div>
+  <button class="mark"><span class="pill"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Watched</span></span></button></div>
+ <p>&darr; the mark is removed and the tile returns to state 1: bright amber, "Mark watched", "· Watched" gone.</p>
+ <div class="tile new"><div class="txt"><div class="kick">Last aired · NEW</div><div class="head">Season 3, Episode 4</div><div class="det">The Long Night · 10 Nov 2026</div></div>
+  <button class="mark"><span class="pill"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Mark watched</span></span></button></div></div></div>
+
+<h2>Try it (tap the control; tap again to un-mark)</h2>
+<div class="demo"><div class="tile new" id="t"><div class="txt"><div class="kick" id="k">Last aired · NEW</div><div class="head">Season 3, Episode 4</div><div class="det">The Long Night · 10 Nov 2026</div></div>
+ <button class="mark" id="b" aria-pressed="false"><span class="pill"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="l">Mark watched</span></span></button></div></div>
+<script>
+const t=document.getElementById('t'),k=document.getElementById('k'),l=document.getElementById('l'),b=document.getElementById('b');
+b.onclick=()=>{const s=t.classList.toggle('seen');b.setAttribute('aria-pressed',s);k.textContent=s?'Last aired · NEW · Watched':'Last aired · NEW';l.textContent=s?'Watched':'Mark watched';
+ const p=b.querySelector('path');p.style.animation='none';p.getBoundingClientRect();p.style.animation=''};
+</script>
+
+<h2>Behaviour</h2>
+<ul>
+ <li><b>Control</b>: small low-contrast text button with a 14dp check icon at the top end of the tile (muted grey, 12sp, no outline, no fill), so the tile still reads as Last aired info. 28dp visual size inside a 48dp touch target. Shown only on NEW tiles.</li>
+ <li><b>Tap</b>: marks watched. Icon and label turn dim amber and read "Watched" (check draws in, 220ms); tile border and kicker fade to dim amber (220ms, <code>Motion.STATE_CHANGE</code>); kicker gains "· Watched". Press scale 0.96, 120ms. No snackbar or dialog.</li>
+ <li><b>Un-mark</b>: tapping "Watched" again removes the mark and returns to the unwatched look (state 5). It is a toggle (semantics: toggleable), so a mis-tap costs nothing.</li>
+ <li><b>Persistence</b>: tied to that specific episode (season + number). A newer episode shows a bright, unwatched tile again.</li>
+ <li><b>New token</b>: <code>AppColors.NewEpisodeWatched = #956C21</code> (NewEpisode amber at 55% over Surface), used for the watched border, kicker, icon and label. Unwatched control colour is the existing <code>OnMuted</code>.</li>
+ <li><b>Adaptation</b>: tile is full width, so no change by orientation or size. Text wraps; under about 320dp the control collapses to the check icon only (28dp, same 48dp target, content description "Mark watched" / "Watched"). On tablets the tile keeps its existing max content width.</li>
+</ul>
+</body></html>
