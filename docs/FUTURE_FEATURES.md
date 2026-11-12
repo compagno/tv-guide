@@ -17,3 +17,6 @@ Tapping a cast member on the title detail screen opens a new page listing everyt
 
 ### 3. See all lists ignore filters
 A "See all" list page must never show "no filters applied" and must never apply filters. It shows the complete contents of whichever list the See all arrow was pressed on.
+
+### 4. Debounce the search field
+The search field appears to search immediately on every keystroke. Add a debounce so the search only runs once the owner pauses typing.
