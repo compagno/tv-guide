@@ -1,7 +1,6 @@
 package com.tvguide.app.ui.mylist
 
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -125,33 +124,35 @@ abstract class MyListContentTestBase {
     }
 
     @Test
-    fun `Liked card with a watched new episode shows a faint Watched label`() {
+    fun `Liked card with a watched new episode appends watched to the New episode line`() {
         show(MyListUiState(list = likedList, count = 1, entries = listOf(entry(oldShow, info = newEpisodeInfo, watched = true))))
-        compose.onAllNodesWithText("Watched").assertCountEquals(1)
+        assertTextExists("New episode: Season 3, Episode 4 - watched")
+        compose.onAllNodesWithText("Watched").assertCountEquals(0) // no separate label any more
     }
 
     @Test
-    fun `the Watched label is not a button and the card keeps its click`() {
+    fun `the watched line keeps the card click`() {
         val opened = mutableListOf<Title>()
         show(
             MyListUiState(list = likedList, count = 1, entries = listOf(entry(oldShow, info = newEpisodeInfo, watched = true))),
             MyListActions(onOpenTitle = { opened += it }),
         )
-        compose.onNode(hasText("Watched"), useUnmergedTree = true).assertHasNoClickAction()
-        compose.onNode(hasText("Watched"), useUnmergedTree = true).performClick() // taps the card behind the label
+        compose.onNodeWithText("New episode: Season 3, Episode 4 - watched", useUnmergedTree = true).performClick()
         assertEquals(listOf(oldShow), opened)
     }
 
     @Test
-    fun `Liked card with an unwatched new episode shows no Watched label`() {
+    fun `Liked card with an unwatched new episode has a plain New episode line`() {
         show(MyListUiState(list = likedList, count = 1, entries = listOf(entry(oldShow, info = newEpisodeInfo))))
-        compose.onAllNodesWithText("Watched").assertCountEquals(0)
+        assertTextExists("New episode: Season 3, Episode 4")
+        compose.onAllNodesWithText("watched", substring = true).assertCountEquals(0)
     }
 
     @Test
-    fun `Watch later cards never show the Watched label`() {
+    fun `Watch later cards never show watched`() {
         show(MyListUiState(list = laterList, count = 1, entries = listOf(entry(oldShow, info = newEpisodeInfo, watched = true))))
-        compose.onAllNodesWithText("Watched").assertCountEquals(0)
+        assertTextExists("New episode: Season 3, Episode 4")
+        compose.onAllNodesWithText("watched", substring = true).assertCountEquals(0)
     }
 
     @Test

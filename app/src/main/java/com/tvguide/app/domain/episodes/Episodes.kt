@@ -114,7 +114,10 @@ object EpisodeInfoFormatter {
     /** Lines for a Liked or Watch later card; the NEW line is marked watched when [newEpisodeWatched]. Never empty: falls back to a single NONE line. */
     fun lines(info: EpisodeInfo, newEpisodeWatched: Boolean = false): List<EpisodeLine> {
         val lines = buildList {
-            info.newEpisode?.let { add(EpisodeLine(EpisodeLineKind.NEW, "New episode: ${spelledOut(it)}", newEpisodeWatched)) }
+            info.newEpisode?.let {
+                val watchedSuffix = if (newEpisodeWatched) " - watched" else ""
+                add(EpisodeLine(EpisodeLineKind.NEW, "New episode: ${spelledOut(it)}$watchedSuffix", newEpisodeWatched))
+            }
             info.recentEpisode?.let { add(EpisodeLine(EpisodeLineKind.RECENT, "Recent episode: ${spelledOut(it)}")) }
             info.upcoming?.let {
                 val day = DAY_FORMAT.format(it.date)
