@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TV Guide - Cast member page (filmography)</title>
+<style>
+/* Tokens = docs/designs/design-system.md */
+:root{--bg:#0B0D12;--surface:#141822;--s2:#1E2330;--s3:#2A3040;--outline:#2F3647;--on:#F2F4F8;--muted:#9AA3B5;--accent:#8B7BFF;--sec:#5EC8FF;--amber:#FFB020;--ease:cubic-bezier(.2,0,0,1)}
+*{box-sizing:border-box}body{margin:0;background:#050608;color:var(--on);font:14px/1.4 Roboto,system-ui,sans-serif}
+.bar{position:sticky;top:0;z-index:50;background:#111;border-bottom:1px solid #333;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12px}
+.bar .g{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.bar .g>b{color:#778;font-weight:500;margin-right:2px}
+.bar button{background:#222;color:#ddd;border:1px solid #444;border-radius:14px;padding:4px 10px;cursor:pointer;font:inherit}
+.bar button.on{background:var(--accent);color:#0B0D12;border-color:var(--accent)}
+.stage{padding:16px;display:flex;justify-content:center}
+.scaler{transform-origin:top center}
+.frame{background:var(--bg);border:2px solid #333;border-radius:22px;overflow:hidden;position:relative;container-type:size;display:flex;flex-direction:column}
+.dim{color:#778;font-size:11px;text-align:center;margin-top:6px}
+.notes{max-width:900px;margin:0 auto;padding:8px 24px 48px;color:#aab;font-size:13px;line-height:1.55}.notes h2{color:#fff;font-size:16px;margin:24px 0 6px}.notes code{color:#fff}
+/* ---------- screens ---------- */
+.screen{flex:1;min-height:0;overflow:auto;position:relative}
+.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:8px;padding:0 8px;background:#0B0D12ee;backdrop-filter:blur(8px)}
+.ib{width:40px;height:40px;border-radius:50%;border:0;background:var(--s2);color:#fff;font-size:18px;cursor:pointer;flex:none;transition:transform .12s}.ib:active{transform:scale(.9)}
+.top .t{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pad{padding:0 16px}
+@container (min-width:900px){.pad{padding:0 24px}}
+/* detail mock (only the part that changes: cast row) */
+.dhero{height:150px;background:linear-gradient(160deg,#3b2f7a,#0B0D12);display:flex;align-items:flex-end;padding:16px}
+.dhero h1{margin:0;font-size:26px}
+.sec{margin-top:24px}.sec h3{font-size:17px;margin:0 0 12px}
+.cast{display:flex;gap:12px;overflow-x:auto;padding-bottom:4px}
+.cm{flex:none;width:76px;text-align:center;background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:4px 0;border-radius:12px;min-height:48px;transition:background .12s}
+.cm:hover,.cm:active{background:#ffffff10}
+.cm .role{display:block;color:var(--muted);font-size:11px}.cm .nm{display:block;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;overflow:hidden;flex:none}
+.cm .av{width:64px;height:64px;margin:0 auto 6px;font-size:20px}
+.hint{margin-top:10px;font-size:12px;color:var(--muted)}
+/* filmography */
+.person{display:flex;gap:16px;align-items:center;padding:8px 16px 16px}
+.person .av{width:96px;height:96px;font-size:30px;box-shadow:0 8px 24px #000a}
+.person h1{margin:0;font-size:clamp(22px,6cqw,30px);font-weight:800;line-height:1.1;overflow-wrap:anywhere}
+.person p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.seg{position:relative;display:inline-flex;background:var(--s2);border-radius:999px;padding:3px}
+.seg button{position:relative;z-index:1;border:0;background:none;color:var(--muted);font:600 13px Roboto,system-ui;padding:8px 18px;border-radius:999px;cursor:pointer;min-height:36px;transition:color .22s}
+.seg button.on{color:#0B0D12}.seg i{position:absolute;top:3px;bottom:3px;border-radius:999px;background:var(--accent);transition:left .22s var(--ease),width .22s var(--ease)}
+.seg small{opacity:.7;font-weight:500;margin-left:4px}
+.tog{padding:0 16px 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:16px 12px;padding:0 16px 32px}
+@container (min-width:600px){.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+@container (min-width:900px){.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.person,.tog{padding-left:24px;padding-right:24px}.grid{padding:0 24px 32px}}
+.card{cursor:pointer;animation:rise .45s var(--ease) both;min-width:0}.card:active .pt{transform:scale(.97)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.pt{aspect-ratio:2/3;border-radius:12px;position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:8px;font-weight:700;font-size:13px;line-height:1.15;transition:transform .12s;box-shadow:0 4px 14px #0008}
+.pt::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#000a,transparent 60%)}.pt span{position:relative;z-index:1}
+.card .c1{font-size:12px;margin-top:6px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .c2{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk{position:absolute;top:6px;left:6px;z-index:2;background:#000c;font-size:10px;font-weight:700;padding:2px 6px;border-radius:8px}
+.card.dis .pt{opacity:.45}.card.dis .mk{color:var(--muted)}
+/* states */
+.note{margin:0 16px 12px;padding:10px 12px;background:var(--surface);border:1px solid var(--outline);border-radius:12px;font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:flex-start}
+.note::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--amber);margin-top:5px}
+.empty{text-align:center;padding:48px 24px;color:var(--muted)}.empty b{display:block;color:var(--on);font-size:16px;margin:10px 0 4px}
+.empty .ic{width:56px;height:56px;border-radius:50%;background:var(--s2);margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:24px}
+.btn{margin-top:16px;background:var(--accent);color:#0B0D12;border:0;border-radius:999px;font:700 13px Roboto,system-ui;padding:10px 20px;min-height:44px;cursor:pointer}
+.btn.ghost{background:var(--s2);color:var(--on);border:1px solid var(--outline)}
+.sk{background:linear-gradient(90deg,var(--s2),var(--s3),var(--s2));background-size:200% 100%;animation:sh 1.3s infinite linear;border-radius:12px}
+@keyframes sh{to{background-position:-200% 0}}
+.sk.av{border-radius:50%}
+.fade{animation:fin .45s var(--ease)}@keyframes fin{from{opacity:0}}
+.avin{animation:avin .28s var(--ease)}@keyframes avin{from{transform:scale(.7);opacity:.4}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* two panes: landscape and wide (>= 600dp wide, wider than tall) */
+.frame.land .split{display:flex;flex:1;min-height:0}
+.frame.land .side{width:min(36%,340px);flex:none;overflow:auto;border-right:1px solid var(--outline)}
+.frame.land .side .person{flex-direction:column;align-items:flex-start;padding-top:0}
+.frame.land .main{flex:1;min-width:0;overflow:auto}
+.frame.land .side .tog{padding-bottom:16px}
+.frame.land .grid{padding-top:12px}
+</style></head><body>
+<div class="bar">
+ <div class="g"><b>Device</b><span id="dev"></span></div>
+ <div class="g"><b>Orientation</b><span id="ori"></span></div>
+ <div class="g"><b>Screen</b><span id="scr"></span></div>
+ <div class="g"><b>State</b><span id="st"></span></div>
+</div>
+<div class="stage"><div><div class="scaler" id="scaler"><div class="frame" id="frame"></div></div><div class="dim" id="dim"></div></div></div>
+
+<div class="notes">
+<h2>What changes</h2>
+<ul>
+<li><b>Detail screen</b>: each cast item (photo/initials, name, role) becomes a tappable 48dp+ target with a press highlight. Nothing else on the detail screen changes. The "not tappable" rule is replaced.</li>
+<li><b>New page "Cast member"</b> (no bottom bar / rail, like detail): back arrow, photo, name, a count line, the TV Shows | Movies toggle (existing SegmentedToggle), then the See all poster grid (same adaptive columns and back-to-top arrow). Cards carry no heart/bookmark (like the Liked page); caption = title and "year - role". A small "Liked" / "Watch later" / "Disliked" marker is allowed on the poster so the owner sees what they already track. Disliked titles are dimmed as in search.</li>
+<li><b>Landscape and wide windows</b>: two panes. Left = photo, name, toggle (fixed); right = the grid scrolls. Portrait: header on top, toggle and grid scroll below.</li>
+</ul>
+<h2>Behaviour</h2>
+<ul>
+<li><b>Toggle default</b> = section of the title the owner came from (a TV show detail opens on TV Shows). The toggle is local to the page: it does NOT change the app's global section or trigger a scan. If the default section is empty and the other has credits, the page stays on the chosen section and the empty state offers "Show Movies (n)".</li>
+<li><b>Sort</b>: newest first by premiere/release year; unknown year last, then name.</li>
+<li><b>Filters</b>: English-only always applies (non-English titles are dropped). The Home filters (genre, service) and Show disliked are NOT applied: a filmography is a fact list, like Liked and See all. Disliked titles stay visible but dimmed and marked.</li>
+<li><b>Animation</b>: photo scales/fades in 280 ms (shared-element feel from the cast row), grid cards fade and rise 8dp (450 ms, short stagger), toggle thumb slides 220 ms and the grid cross-fades; reduced motion = instant.</li>
+</ul>
+<h2>Navigation and Back</h2>
+<pre style="color:#cfd">Home > Detail(A) > Cast(P) > Detail(B)         Back -> Cast(P) -> Detail(A) -> Home
+Detail(B) > tap Similar card C                 REPLACES Detail(B) only: Home > Detail(A) > Cast(P) > Detail(C)
+Detail(B) > tap cast member Q                  pushes Cast(Q) (Back returns to Detail(B))
+Detail(X) > tap cast member P already in stack POP back to the existing Cast(P) (no loops)</pre>
+<p>So the existing "Similar replaces detail" rule stays, but it only replaces the topmost detail; a Cast page is never replaced. Tapping a title on the Cast page always PUSHES a detail (so Back returns to the filmography). Tapping the already-open title is ignored. Saved stack entry: <code>cast:&lt;personKey&gt;</code> (TVmaze id, or the name when there is no id) plus the chosen section.</p>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const DEV={'Small phone':[360,640],'Large phone':[412,915],'Tablet':[800,1280]};
+let S={dev:'Small phone',land:false,scr:'Filmography',st:'Loaded',sec:'TV'};
+const STATES=['Loaded','Loading','Empty section','Offline (saved)','Offline (not saved)','No photo','Name only (no id)','Error'];
+const TV=[['Harbour Lights','2026','Detective Mara Voss','Streaming service','Liked'],['The Long Night','2025','Ella Marsh','HBO'],['Winter Gate','2024','Ella Marsh','Netflix','Later'],['Night Shift','2022','Guest: Nurse Kay','Apple TV+'],['Cold Water','2019','Ana Ruiz','Prime Video'],['Paper Town','2016','Ana (voice)','Unknown service','Disliked'],['The Quiet Hour','2012','Lena','Unknown service'],['Old Harbour','2009','Mrs Dale','Unknown service']];
+const MOV=[['Salt and Stone','2025','Mara','','Liked'],['Last Train North','2023','Ella','' ],['Blue Hour','2021','Dr Ames','','Later'],['The Glass Year','2017','Ana','']];
+const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
+const grad=s=>`linear-gradient(160deg,hsl(${hue(s)} 55% 38%),hsl(${(hue(s)+50)%360} 60% 18%))`;
+const ini=n=>n.split(' ').map(x=>x[0]).slice(0,2).join('');
+const NAME='Ella Marsh';
+function btns(el,items,key,fn){$(el).innerHTML=items.map(i=>`<button class="${S[key]===i?'on':''}" data-i="${i}">${i}</button>`).join('');$(el).onclick=e=>{const i=e.target.dataset.i;if(i){fn(i);render()}}}
+function avatar(cls=''){const nophoto=['No photo','Name only (no id)'].includes(S.st);return nophoto?`<div class="av ${cls}" style="background:var(--s3);color:var(--muted)">${ini(NAME)}</div>`:`<div class="av avin ${cls}" style="background:${grad(NAME)}">${ini(NAME)}</div>`}
+function cards(list){return `<div class="grid">${list.map((t,i)=>`<div class="card ${t[4]==='Disliked'?'dis':''}" style="animation-delay:${Math.min(i,8)*30}ms"><div class="pt" style="background:${grad(t[0])}">${t[4]?`<div class="mk">${t[4]==='Later'?'Watch later':t[4]}</div>`:''}<span>${t[0]}</span></div><div class="c1">${t[0]}</div><div class="c2">${t[1]} - ${t[2]}</div></div>`).join('')}</div>`}
+function skeleton(){return `<div class="grid">${Array(9).fill('<div><div class="sk" style="aspect-ratio:2/3"></div><div class="sk" style="height:10px;margin-top:8px;width:80%"></div></div>').join('')}</div>`}
+function header(){
+ const loading=S.st==='Loading',nid=S.st==='Name only (no id)';
+ const tvn=S.st==='Empty section'?0:TV.length,mvn=(S.st==='Empty section'||nid)?(nid?MOV.length:0):MOV.length;
+ const cnt=loading?'Loading credits...':nid?'Movies only, TV credits not found':`${tvn} TV shows - ${S.st==='Empty section'?4:mvn} movies`;
+ return `<div class="person">${avatar()}<div style="min-width:0"><h1>${NAME}</h1><p>${cnt}</p></div></div>`}
+function toggle(){const tv=S.sec==='TV';return `<div class="tog"><div class="seg" id="seg"><i id="thumb"></i><button class="${tv?'on':''}" data-s="TV">TV Shows</button><button class="${tv?'':'on'}" data-s="Movies">Movies</button></div></div>`}
+function body(){
+ const tv=S.sec==='TV',st=S.st;let h='';
+ if(st==='Loading')return skeleton();
+ if(st==='Error')return `<div class="empty"><div class="ic">!</div><b>Couldn't load credits</b>Check your connection and try again.<br><button class="btn">Retry</button></div>`;
+ if(st==='Offline (not saved)')return `<div class="empty"><div class="ic">&#8767;</div><b>Credits not saved yet</b>Not on Wi-Fi, so nothing is loaded.<br><button class="btn">Load with mobile data</button><div style="font-size:11px;margin-top:8px">Asked every time, never remembered</div></div>`;
+ if(st==='Offline (saved)')h+=`<div class="note">Offline - showing saved credits</div>`;
+ if(st==='Empty section'||(st==='Name only (no id)'&&tv))return h+`<div class="empty"><div class="ic">${tv?'&#9645;':'&#127902;'}</div><b>No credits in this section</b>${NAME} has no ${tv?'TV shows':'movies'} we can list.${st==='Empty section'?`<br><button class="btn ghost" data-go="1">Show ${tv?'Movies (4)':'TV Shows (8)'}</button>`:''}</div>`;
+ return h+cards(tv?TV:MOV)}
+function personScreen(){
+ const f=$('frame').classList.contains('land');
+ const t=`<div class="top"><button class="ib">&#8592;</button><div class="t">${NAME}</div></div>`;
+ if(f)return `<div class="top" style="position:static"><button class="ib">&#8592;</button><div class="t">${NAME}</div></div><div class="split"><div class="side">${header()}${toggle()}</div><div class="main">${body()}</div></div>`;
+ return `<div class="screen" id="sc">${t}${header()}${toggle()}${body()}</div>`}
+function detailScreen(){
+ const cast=['Ella Marsh','Ana Ruiz','Tom Reyes','Lena Park','Sam Okoye','Mia Chen'];const roles=['Mara Voss','Kay','Dr Hale','Lena','Sam','Guest'];
+ return `<div class="screen"><div class="top" style="position:absolute;width:100%"><button class="ib">&#8592;</button></div><div class="dhero"><h1>Harbour Lights</h1></div><div class="pad"><div class="sec"><h3>Cast</h3><div class="cast">${cast.map((c,i)=>`<button class="cm" data-open="${c}"><div class="av" style="background:${i===3?'var(--s3)':grad(c)};${i===3?'color:var(--muted)':''}">${ini(c)}</div><span class="nm">${c}</span><span class="role">${roles[i]}</span></button>`).join('')}</div><div class="hint">Tap a cast member (Ella Marsh) to open the cast page. Lena has no photo: initials on a neutral circle, still tappable. Movie-only cast (names only) is tappable too.</div></div></div></div>`}
+function render(){
+ const f=$('frame');let [w,h]=DEV[S.dev];if(S.land)[w,h]=[h,w];
+ f.style.width=w+'px';f.style.height=h+'px';f.classList.toggle('land',w>=h&&w>=560);
+ f.innerHTML=S.scr==='Filmography'?personScreen():detailScreen();
+ const k=Math.min(1,(innerWidth-32)/(w+4));$('scaler').style.transform=`scale(${k})`;$('scaler').style.height=(h+4)*k+'px';$('scaler').style.width=(w+4)+'px';
+ $('dim').textContent=`${w} x ${h} dp`+(f.classList.contains('land')?' - two panes':'');
+ btns('dev',Object.keys(DEV),'dev',v=>S.dev=v);btns('ori',['Portrait','Landscape'],'o',v=>S.land=v==='Landscape');
+ $('ori').querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.i==='Landscape')===S.land));
+ btns('scr',['Detail (cast row)','Filmography'],'scrX',v=>S.scr=v==='Filmography'?'Filmography':'Detail');
+ $('scr').querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.i==='Filmography')===(S.scr==='Filmography')));
+ btns('st',STATES,'st',v=>{S.st=v;S.scr='Filmography'});
+ f.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{S.scr='Filmography';S.st='Loading';S.sec='TV';render();setTimeout(()=>{S.st='Loaded';render()},900)});
+ f.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{S.sec=b.dataset.s;render()});
+ f.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{S.sec=S.sec==='TV'?'Movies':'TV';S.st='Loaded';render()});
+ const seg=f.querySelector('#seg');if(seg){const on=seg.querySelector('.on'),th=seg.querySelector('#thumb');th.style.left=on.offsetLeft+'px';th.style.width=on.offsetWidth+'px'}
+}
+addEventListener('resize',render);render();
+</script></body></html>
