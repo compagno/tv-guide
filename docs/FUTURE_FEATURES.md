@@ -21,3 +21,14 @@ A new **Settings** item in the "More" menu with a few basic settings (suggest so
 - When it is on and there is no Wi-Fi, show a small notice on every page (in the menu or as a bar at the top) with a way to switch the setting off right from the notice.
 - When it is on and Wi-Fi is off (mobile data already in use), the "use mobile data once" option must not show (may need no change).
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
+
+### 4. Fix texts that get cut off
+Some texts are truncated (ellipsis "…" or clipped). **Ask the owner where when it starts**, suggesting these likely places (code uses ellipsis/maxLines there):
+- Poster card titles in carousels and grids (`Poster.kt`).
+- Hero banner title and description (`Hero.kt`).
+- Title detail screen: title, episode text, cast names, service tile (`TitleDetailContent.kt`).
+- Collections: collection names, card titles, "Add to collection" sheet (`ui/collections/`).
+- Export / Import screens and sheets (`ui/exchange/`).
+- List pages and search results (`ListScreens.kt`) and the nav bar / More menu labels (`AppShell.kt`).
+- Also check large font size / small phones / landscape, where text is most likely to clip.
+- Use the designer? Not yet answered (ask when it starts). Not approved for building.
