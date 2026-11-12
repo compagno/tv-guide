@@ -89,10 +89,10 @@ object EpisodeInfoResolver {
 enum class EpisodeLineKind { NEW, RECENT, UPCOMING, NONE }
 
 /** One line of episode text. */
-data class EpisodeLine(val kind: EpisodeLineKind, val text: String)
+data class EpisodeLine(val kind: EpisodeLineKind, val text: String, val watched: Boolean = false)
 
 /** Badge drawn on a poster card or hero: amber NEW or grey RECENT, with the short episode label. */
-data class CardBadge(val kind: EpisodeLineKind, val label: String)
+data class CardBadge(val kind: EpisodeLineKind, val label: String, val watched: Boolean = false)
 
 /** Turns [EpisodeInfo] into the text shown on the Liked and Watch later pages and badges. */
 object EpisodeInfoFormatter {
@@ -101,17 +101,20 @@ object EpisodeInfoFormatter {
     /** Short badge label, e.g. "S3 E4". */
     fun badge(ref: EpisodeRef): String = "S${ref.season} E${ref.number}"
 
-    /** Card badge: "NEW S3 E4" (amber) or "RECENT S3 E12" (grey); null when neither applies. */
-    fun cardBadge(info: EpisodeInfo): CardBadge? = when {
-        info.newEpisode != null -> CardBadge(EpisodeLineKind.NEW, "NEW ${badge(info.newEpisode)}")
+    /**
+     * Card badge: "NEW S3 E4" (amber, dimmer when [newEpisodeWatched]) or "RECENT S3 E12" (grey); null when neither
+     * applies. The flag only matters for a NEW episode.
+     */
+    fun cardBadge(info: EpisodeInfo, newEpisodeWatched: Boolean = false): CardBadge? = when {
+        info.newEpisode != null -> CardBadge(EpisodeLineKind.NEW, "NEW ${badge(info.newEpisode)}", newEpisodeWatched)
         info.recentEpisode != null -> CardBadge(EpisodeLineKind.RECENT, "RECENT ${badge(info.recentEpisode)}")
         else -> null
     }
 
-    /** Lines for a Liked or Watch later card. Never empty: falls back to a single NONE line. */
-    fun lines(info: EpisodeInfo): List<EpisodeLine> {
+    /** Lines for a Liked or Watch later card; the NEW line is marked watched when [newEpisodeWatched]. Never empty: falls back to a single NONE line. */
+    fun lines(info: EpisodeInfo, newEpisodeWatched: Boolean = false): List<EpisodeLine> {
         val lines = buildList {
-            info.newEpisode?.let { add(EpisodeLine(EpisodeLineKind.NEW, "New episode: ${spelledOut(it)}")) }
+            info.newEpisode?.let { add(EpisodeLine(EpisodeLineKind.NEW, "New episode: ${spelledOut(it)}", newEpisodeWatched)) }
             info.recentEpisode?.let { add(EpisodeLine(EpisodeLineKind.RECENT, "Recent episode: ${spelledOut(it)}")) }
             info.upcoming?.let {
                 val day = DAY_FORMAT.format(it.date)

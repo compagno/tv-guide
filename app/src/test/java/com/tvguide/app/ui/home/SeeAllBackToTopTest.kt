@@ -44,9 +44,7 @@ abstract class SeeAllBackToTopTestBase {
     private val homeState = HomeUiState(
         isScanning = false,
         becauseRows = listOf(BecauseRow(title("tt-liked", "Silo"), titles)),
-        becauseRowsForSeeAll = listOf(BecauseRow(title("tt-liked", "Silo"), titles)),
         forYou = titles,
-        forYouForSeeAll = titles,
     )
 
     private fun showTop() {

@@ -181,6 +181,34 @@ class EpisodeInfoFormatterTest {
     }
 
     @Test
+    fun `a watched new episode gives a NEW badge marked watched`() {
+        assertEquals(
+            CardBadge(EpisodeLineKind.NEW, "NEW S3 E4", watched = true),
+            EpisodeInfoFormatter.cardBadge(EpisodeInfo(EpisodeRef(3, 4), null), newEpisodeWatched = true),
+        )
+    }
+
+    @Test
+    fun `the watched flag does not change a RECENT badge`() {
+        assertEquals(
+            CardBadge(EpisodeLineKind.RECENT, "RECENT S3 E12"),
+            EpisodeInfoFormatter.cardBadge(EpisodeInfo(null, null, recentEpisode = EpisodeRef(3, 12)), newEpisodeWatched = true),
+        )
+    }
+
+    @Test
+    fun `only the NEW line is marked watched`() {
+        val info = EpisodeInfo(EpisodeRef(3, 4), UpcomingEpisode(EpisodeRef(3, 5), LocalDate.of(2026, 11, 14)))
+        val lines = EpisodeInfoFormatter.lines(info, newEpisodeWatched = true)
+        assertEquals(listOf(true, false), lines.map { it.watched })
+    }
+
+    @Test
+    fun `lines are not marked watched by default`() {
+        assertEquals(listOf(false), EpisodeInfoFormatter.lines(EpisodeInfo(EpisodeRef(3, 4), null)).map { it.watched })
+    }
+
+    @Test
     fun `recent episode gives a grey RECENT badge with the short label`() {
         assertEquals(
             CardBadge(EpisodeLineKind.RECENT, "RECENT S3 E12"),

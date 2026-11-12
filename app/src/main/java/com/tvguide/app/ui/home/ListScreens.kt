@@ -81,14 +81,17 @@ fun SeeAllScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val row = state.becauseRowsForSeeAll.firstOrNull { it.becauseOf.id == likedId }
+    val row = state.becauseRow(likedId)
     val title = "Because you liked ${row?.becauseOf?.name ?: ""}".trim()
     val titles = SeeAllLimit.cap(row?.titles.orEmpty())
     val captions = row?.let { r -> titles.associate { it.id to sharedGenres(it, r.becauseOf) } }.orEmpty()
     val likedIds = state.liked.map { it.title.id }.toSet()
+    val filters = state.filters.forKind(state.kind)
+    val filterNames = filters.services.map { it.displayName } + filters.genres
 
     Column(modifier.fillMaxSize()) {
         ScreenBar(title, row?.subtitle(state.kind) ?: "0 similar ${state.kind.plural()}", onBack)
+        FilterSummary(filterNames)
         if (titles.isEmpty()) {
             EmptyMessage("Nothing here yet.")
         } else {
@@ -105,12 +108,15 @@ fun SeeAllForYouScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val titles = SeeAllLimit.cap(state.forYouForSeeAll)
+    val titles = SeeAllLimit.cap(state.forYou)
     val likedIds = state.liked.map { it.title.id }.toSet()
     val likedGenres = state.liked.flatMap { it.title.genres }.map { it.lowercase() }.toSet()
+    val filters = state.filters.forKind(state.kind)
+    val filterNames = filters.services.map { it.displayName } + filters.genres
 
     Column(modifier.fillMaxSize()) {
         ScreenBar(ForYou.TITLE, "${titles.size} ${state.kind.plural()}", onBack)
+        FilterSummary(filterNames)
         if (titles.isEmpty()) {
             EmptyMessage("Nothing here yet.")
         } else {
@@ -177,6 +183,19 @@ internal fun WithBackToTop(
     }
 }
 
+/** "Filtered by: ..." line under the bar of the See all screens; nothing is shown when no filter is applied. */
+@Composable
+internal fun FilterSummary(filterNames: List<String>) {
+    if (filterNames.isEmpty()) return
+    val layout = LocalLayoutSpec.current
+    Text(
+        "Filtered by: " + filterNames.joinToString(", "),
+        style = MaterialTheme.typography.bodySmall,
+        color = AppColors.OnMuted,
+        modifier = Modifier.padding(horizontal = layout.gutter).padding(bottom = Spacing.Md),
+    )
+}
+
 internal fun metaLine(title: Title): String =
     listOfNotNull(title.service?.displayName, title.genres.take(2).joinToString(", ").ifEmpty { null }, title.year?.toString())
         .joinToString(" · ")
@@ -184,7 +203,7 @@ internal fun metaLine(title: Title): String =
 @Composable
 internal fun EpisodeLineRow(line: EpisodeLine) {
     val color = when (line.kind) {
-        EpisodeLineKind.NEW -> AppColors.NewEpisode
+        EpisodeLineKind.NEW -> if (line.watched) AppColors.NewEpisodeWatched else AppColors.NewEpisode
         EpisodeLineKind.UPCOMING -> AppColors.AccentSecondary
         EpisodeLineKind.RECENT, EpisodeLineKind.NONE -> AppColors.OnMuted
     }

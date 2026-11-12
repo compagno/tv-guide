@@ -60,9 +60,12 @@ fun SeeAllTopScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val likedIds = home.liked.map { it.title.id }.toSet()
+    val filters = home.filters.forKind(home.kind)
+    val filterNames = filters.services.map { it.displayName } + filters.genres
 
     Column(modifier.fillMaxSize()) {
         ScreenBar("Top ${home.kind.plural()}", "${state.titles.size} ${home.kind.plural()}", onBack)
+        FilterSummary(filterNames)
         SeeAllTopContent(
             state, likedIds,
             SeeAllTopActions(viewModel::onNearBottom, viewModel::retry, actions.onTitleClick, actions.onToggleLike),

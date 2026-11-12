@@ -348,14 +348,18 @@ private fun MyListCard(entry: MyListEntry, list: TrackingList, actions: MyListAc
     ) {
         Box(Modifier.width(if (layout.isExpanded) 110.dp else 84.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium)) {
             PosterImage(title, Modifier.fillMaxSize(), showScrim = false)
-            EpisodeInfoFormatter.cardBadge(entry.item.episodeInfo)?.let {
+            EpisodeInfoFormatter.cardBadge(entry.item.episodeInfo, entry.item.newEpisodeWatched)?.let {
                 EpisodeBadge(it, Modifier.align(Alignment.TopStart).padding(4.dp))
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title.name, style = MaterialTheme.typography.titleMedium)
             Text(metaLine(title), style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
-            EpisodeInfoFormatter.lines(entry.item.episodeInfo).forEach { EpisodeLineRow(it) }
+            EpisodeInfoFormatter.lines(entry.item.episodeInfo, entry.item.newEpisodeWatched).forEach { EpisodeLineRow(it) }
+            // Faint, not a button: tapping it opens the title like the rest of the card. Watch later ignores marks.
+            if (list == TrackingList.FAVOURITES && entry.item.newEpisodeWatched) {
+                Text("Watched", style = MaterialTheme.typography.labelMedium, color = AppColors.NewEpisodeWatched.copy(alpha = 0.7f))
+            }
             if (entry.alsoInOtherList) {
                 Text(
                     if (list == TrackingList.FAVOURITES) "Also in Watch later" else "Also Liked",
