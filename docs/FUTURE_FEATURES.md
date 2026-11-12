@@ -24,3 +24,8 @@ Some texts are truncated (ellipsis "…" or clipped). **Ask the owner where when
 - List pages and search results (`ListScreens.kt`) and the nav bar / More menu labels (`AppShell.kt`).
 - Also check large font size / small phones / landscape, where text is most likely to clip.
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
+
+### 5. Quick way to go Home (bottom bar always visible)
+Going show → cast member → another show etc. means pressing back many times to reach Home. Keep the **bottom bar always showing** so Home is one tap away.
+- Add a setting (in the Settings page, see #3, not yet developed) to **auto-hide the bottom bar when not on Home**; drag up from the bottom edge to reveal it.
+- Use the designer? Not yet answered (ask when it starts). Not approved for building.
