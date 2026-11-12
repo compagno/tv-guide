@@ -3,6 +3,7 @@ package com.tvguide.app.data.remote
 import com.tvguide.app.data.remote.cinemeta.CinemetaCatalogApi
 import com.tvguide.app.data.remote.tvmaze.TvMazeApi
 import com.tvguide.app.data.remote.tvmaze.TvMazeCastApi
+import com.tvguide.app.data.remote.tvmaze.TvMazePeopleApi
 import com.tvguide.app.data.remote.tvmaze.TvMazeShowIdLookup
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
@@ -28,6 +29,12 @@ interface TvMazeService {
 
     @GET("shows/{id}/cast")
     suspend fun cast(@Path("id") showId: Long): String
+
+    @GET("people/{id}/castcredits?embed[]=show&embed[]=character")
+    suspend fun castCredits(@Path("id") personId: Long): String
+
+    @GET("search/people")
+    suspend fun searchPeople(@Query("q") query: String): String
 
     @GET("search/shows")
     suspend fun search(@Query("q") query: String): String
@@ -79,7 +86,11 @@ class CinemetaRemote(private val service: CinemetaService) : CinemetaCatalogApi,
  * TVmaze over Retrofit: episodes, search and lookup by IMDb id. The lookup answers null on 404
  * (TVmaze does not know the show).
  */
-class TvMazeRemote(private val service: TvMazeService) : TvMazeApi, TvMazeSearchApi, TvMazeLookupApi, TvMazeShowIdLookup, TvMazeCastApi {
+class TvMazeRemote(private val service: TvMazeService) : TvMazeApi, TvMazeSearchApi, TvMazeLookupApi, TvMazeShowIdLookup, TvMazeCastApi, TvMazePeopleApi {
+    override suspend fun castCredits(personId: Long): String = service.castCredits(personId)
+
+    override suspend fun searchPeople(name: String): String = service.searchPeople(name)
+
     override suspend fun cast(showId: Long): String = service.cast(showId)
 
     override suspend fun episodes(showId: Long): String = service.episodes(showId)

@@ -17,6 +17,14 @@ import com.tvguide.app.data.local.db.MIGRATION_2_3
 import com.tvguide.app.data.local.db.MIGRATION_3_4
 import com.tvguide.app.data.local.db.MIGRATION_4_5
 import com.tvguide.app.data.local.db.MIGRATION_5_6
+import com.tvguide.app.data.local.db.MIGRATION_6_7
+import com.tvguide.app.data.local.db.RoomCreditsStore
+import com.tvguide.app.data.remote.tvmaze.TvMazeCreditsSource
+import com.tvguide.app.data.remote.wikidata.RetrofitWikidataSearchApi
+import com.tvguide.app.data.remote.wikidata.WikidataMovieCreditsSource
+import com.tvguide.app.data.remote.wikidata.WikidataSearchService
+import com.tvguide.app.domain.cast.CastCreditsRepository
+import com.tvguide.app.domain.cast.FilmographySource
 import com.tvguide.app.data.local.db.RoomCollectionStore
 import com.tvguide.app.domain.collections.CollectionRepository
 import com.tvguide.app.data.local.db.RoomScanLog
@@ -95,10 +103,14 @@ object AppModule {
     private const val TVMAZE_URL = "https://api.tvmaze.com/"
     private const val CINEMETA_URL = "https://v3-cinemeta.strem.io/"
     private const val WIKIDATA_URL = "https://query.wikidata.org/"
+    private const val WIKIDATA_SEARCH_URL = "https://www.wikidata.org/"
     private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14) TVGuide"
 
     /** Hosts that get their own User-Agent: Wikidata wants a descriptive one with contact-like information. */
-    internal val userAgentsByHost = mapOf("query.wikidata.org" to "TVGuide/1.0 (personal app)")
+    internal val userAgentsByHost = mapOf(
+        "query.wikidata.org" to "TVGuide/1.0 (personal app)",
+        "www.wikidata.org" to "TVGuide/1.0 (personal app)",
+    )
     private const val RATE_LIMIT_WAIT_MILLIS = 1_000L
 
     @Provides @Singleton fun clock(): Clock = Clock.systemDefaultZone()
@@ -122,7 +134,7 @@ object AppModule {
     @Provides @Singleton
     fun database(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "tv_guide.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .build()
 
     @Provides @Singleton
@@ -251,6 +263,27 @@ object AppModule {
     ) = TitleDetailsRepository(
         RemoteTitleDetails(cinemeta, tvMaze, episodes, TvMazeCastSource(tvMaze, tvMaze)),
         RoomTitleDetailsStore(db.titleDetailsDao()),
+        network,
+        clock,
+    )
+
+    /** Cast page: TV credits from TVmaze, movie credits from Wikidata, saved per person in Room, Wi-Fi only. */
+    @Provides @Singleton
+    fun castCredits(
+        tvMaze: TvMazeRemote,
+        client: OkHttpClient,
+        db: AppDatabase,
+        network: NetworkStatus,
+        clock: Clock,
+    ) = CastCreditsRepository(
+        FilmographySource(
+            TvMazeCreditsSource(tvMaze),
+            WikidataMovieCreditsSource(
+                RetrofitWikidataSearchApi(retrofit(client, WIKIDATA_SEARCH_URL).create(WikidataSearchService::class.java)),
+                RetrofitWikidataApi(retrofit(client, WIKIDATA_URL).create(WikidataService::class.java)),
+            ),
+        ),
+        RoomCreditsStore(db.personCreditsDao()),
         network,
         clock,
     )

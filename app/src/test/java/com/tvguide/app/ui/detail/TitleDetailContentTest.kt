@@ -581,11 +581,11 @@ abstract class TitleDetailContentTestBase {
     }
 
     @Test
-    fun `cast members cannot be tapped`() {
+    fun `cast members are tappable and open the Cast page (design cast-filmography)`() {
         show(stateOf(details = detailsOf(cast = cast)))
         compose.onNodeWithText("Rebecca Ferguson").assertExists()
         compose.onAllNodes(hasClickAction() and androidx.compose.ui.test.hasText("Rebecca Ferguson", substring = true))
-            .assertCountEquals(0)
+            .assertCountEquals(1)
     }
 
     // ---- trailer ----

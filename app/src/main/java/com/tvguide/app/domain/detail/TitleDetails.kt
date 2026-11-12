@@ -13,8 +13,11 @@ import java.time.Instant
 /** Which title the detail screen shows. The kind is needed because an IMDb id alone does not say TV or movie. */
 data class TitleRef(val id: String, val kind: TitleKind)
 
-/** One person in the Cast row. TV: photo from TVmaze. Movies: name only (Cinemeta), so no photo and no character. */
-data class CastMember(val name: String, val character: String?, val photoUrl: String?)
+/**
+ * One person in the Cast row. TV: photo and [tvMazeId] from TVmaze. Movies: name only (Cinemeta), so no photo,
+ * no character and no id. Tapping a person opens the Cast page.
+ */
+data class CastMember(val name: String, val character: String?, val photoUrl: String?, val tvMazeId: Long? = null)
 
 /** Finds the cast of a show (TVmaze). Movies and unknown shows give an empty list. Problems are thrown. */
 interface TvCastSource {

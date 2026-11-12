@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.tracking.TrackingList
+import com.tvguide.app.ui.cast.CastScreen
 import com.tvguide.app.ui.collections.CollectionDetailScreen
 import com.tvguide.app.ui.collections.CollectionsAppViewModel
 import com.tvguide.app.ui.collections.CollectionsScreen
@@ -148,12 +149,18 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
             AppDestination.SeeAllTop -> SeeAllTopScreen(state, actions, onBack = goBack)
             AppDestination.SeeAllForYou -> SeeAllForYouScreen(state, actions, onBack = goBack)
             is AppDestination.SeeAllBecause -> SeeAllScreen(state, destination.likedId, actions, onBack = goBack)
+            is AppDestination.Cast -> CastScreen(
+                destination = destination,
+                onBack = goBack,
+                onOpenTitle = ::openDetail,
+            )
             is AppDestination.Detail -> TitleDetailScreen(
                 ref = destination.ref,
                 openId = destination.openId,
                 snackbarHost = snackbarHost,
                 onBack = goBack,
                 onOpenTitle = ::openDetail,
+                onOpenCast = { person -> show(stack.open(AppDestination.Cast(person, destination.ref, nextOpenId++))) },
             )
         }
     }

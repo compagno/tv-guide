@@ -11,7 +11,12 @@ import com.tvguide.app.data.remote.leadingYear
 import com.tvguide.app.data.remote.serviceFromChannelName
 import com.tvguide.app.data.remote.toHttps
 import com.tvguide.app.domain.episodes.EpisodeSource
+import com.tvguide.app.domain.cast.Credit
+import com.tvguide.app.domain.cast.PersonRef
+import com.tvguide.app.domain.cast.TvCredits
+import com.tvguide.app.domain.cast.TvCreditsSource
 import com.tvguide.app.domain.detail.CastMember
+import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.detail.TvCastSource
 import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.Service
@@ -104,7 +109,61 @@ object TvMazeParser {
                 name = name,
                 character = entry["character"].asObject()?.get("name").asText()?.trim()?.ifEmpty { null },
                 photoUrl = photo,
+                tvMazeId = person["id"].asLong(),
             )
+        }
+
+    /**
+     * `/people/{id}/castcredits?embed[]=show&embed[]=character`: one [Credit] per show. Shows without an IMDb id are
+     * skipped (the detail screen needs it). A show listed twice (several characters) becomes one credit with the roles
+     * joined by ", ". Language and country are kept for the English-only rule.
+     */
+    fun parseCastCredits(json: String): List<Credit> {
+        val credits = LinkedHashMap<String, Credit>()
+        for (element in LenientJson.parseArray(json)) {
+            val credit = (element as? JsonObject)?.let(::parseCastCredit) ?: continue
+            val earlier = credits[credit.title.id]
+            credits[credit.title.id] = if (earlier == null) credit else earlier.copy(role = joinRoles(earlier.role, credit.role))
+        }
+        return credits.values.toList()
+    }
+
+    private fun joinRoles(first: String?, second: String?): String? =
+        listOfNotNull(first, second).distinct().joinToString(", ").ifEmpty { null }
+
+    private fun parseCastCredit(entry: JsonObject): Credit? {
+        val embedded = entry["_embedded"].asObject() ?: return null
+        val show = embedded["show"].asObject() ?: return null
+        val imdbId = show["externals"].asObject()?.get("imdb").asText() ?: return null
+        val name = show["name"].asText() ?: return null
+        val country = show["network"].asObject()?.get("country").asObject()?.get("name").asText()
+            ?: show["webChannel"].asObject()?.get("country").asObject()?.get("name").asText()
+        val character = embedded["character"].asObject()?.get("name").asText()
+            ?: entry["_links"].asObject()?.get("character").asObject()?.get("name").asText()
+        val title = Title(
+            id = imdbId,
+            kind = TitleKind.TV,
+            name = name,
+            service = serviceOf(show),
+            genres = show["genres"].asTextList(),
+            imageUrl = show["image"].asObject()?.get("medium").asText()?.toHttps(),
+            year = show["premiered"].asText().leadingYear(),
+            rating = show["rating"].asObject()?.get("average").asDouble(),
+            premiered = show["premiered"].asText()?.takeIf { it.leadingYear() != null },
+            isEnded = show["status"].asText().equals("Ended", ignoreCase = true),
+            country = country,
+            language = show["language"].asText(),
+        )
+        return Credit(title, character?.trim()?.ifEmpty { null })
+    }
+
+    /** `/search/people` hits (id, name, photo). Entries without an id or name are skipped. */
+    fun parsePeopleSearch(json: String): List<PersonHit> =
+        LenientJson.parseArray(json).mapNotNull { hit ->
+            val person = hit.asObject()?.get("person").asObject() ?: return@mapNotNull null
+            val id = person["id"].asLong() ?: return@mapNotNull null
+            val name = person["name"].asText()?.trim()?.ifEmpty { null } ?: return@mapNotNull null
+            PersonHit(id, name, person["image"].asObject()?.get("medium").asText()?.toHttps())
         }
 
     /** Episodes without a number (specials) are skipped. */
@@ -151,5 +210,41 @@ class TvMazeCastSource(private val api: TvMazeCastApi, private val lookup: TvMaz
         if (title.kind != TitleKind.TV || !title.id.startsWith("tt")) return emptyList()
         val showId = lookup.showIdByImdb(title.id) ?: return emptyList()
         return TvMazeParser.parseCast(api.cast(showId))
+    }
+}
+
+/** One `/search/people` hit. */
+data class PersonHit(val id: Long, val name: String, val photoUrl: String?)
+
+/** Raw TVmaze people calls. */
+interface TvMazePeopleApi {
+    suspend fun castCredits(personId: Long): String
+    suspend fun searchPeople(name: String): String
+}
+
+/**
+ * TV credits from TVmaze. With a TVmaze id the credits are fetched directly. Without one the person is searched by
+ * name (at most [MAX_NAME_CANDIDATES] exact name matches) and accepted only when their credits contain the title the
+ * owner came from, so a different person with the same name is never shown. A movie origin cannot confirm anyone.
+ */
+class TvMazeCreditsSource(private val api: TvMazePeopleApi) : TvCreditsSource {
+    override suspend fun tvCredits(person: PersonRef, origin: TitleRef): TvCredits {
+        person.tvMazeId?.let { id -> return TvCredits(TvMazeParser.parseCastCredits(api.castCredits(id)), found = true, tvMazeId = id) }
+        // A movie cannot confirm a person on TVmaze, so searching would only produce an unverifiable guess.
+        if (origin.kind != TitleKind.TV) return NOT_FOUND
+        val wanted = person.name.trim()
+        val candidates = TvMazeParser.parsePeopleSearch(api.searchPeople(wanted))
+            .filter { it.name.equals(wanted, ignoreCase = true) }
+            .take(MAX_NAME_CANDIDATES)
+        for (candidate in candidates) {
+            val credits = TvMazeParser.parseCastCredits(api.castCredits(candidate.id))
+            if (credits.any { it.title.id == origin.id }) return TvCredits(credits, found = true, tvMazeId = candidate.id)
+        }
+        return NOT_FOUND
+    }
+
+    companion object {
+        const val MAX_NAME_CANDIDATES = 3
+        private val NOT_FOUND = TvCredits(emptyList(), found = false, tvMazeId = null)
     }
 }

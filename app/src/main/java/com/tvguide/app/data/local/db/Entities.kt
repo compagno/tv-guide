@@ -214,3 +214,16 @@ internal fun CollectionTitleEntity.toEntry() = CollectionEntry(
     ),
     addedAt = java.time.Instant.ofEpochMilli(addedAtMillis),
 )
+
+/**
+ * Saved credits of one person (Cast page). [key] is `PersonRef.key`. The two lists are JSON text (read and written
+ * as a whole, like the cast in `title_details`); [savedAtMillis] is when the copy was made.
+ */
+@Entity(tableName = "person_credits")
+data class PersonCreditsEntity(
+    @PrimaryKey val key: String,
+    val tvFound: Boolean,
+    val tvJson: String,
+    val moviesJson: String,
+    val savedAtMillis: Long,
+)

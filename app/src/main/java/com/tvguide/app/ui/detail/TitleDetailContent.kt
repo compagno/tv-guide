@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.tvguide.app.domain.detail.EpisodeDateText
 import com.tvguide.app.domain.detail.AiredEpisodeTile
+import com.tvguide.app.domain.cast.PersonRef
 import com.tvguide.app.domain.detail.CastMember
 import com.tvguide.app.domain.detail.DetailsState
 import com.tvguide.app.domain.detail.EpisodeFreshness
@@ -525,7 +526,7 @@ private fun LoadedBody(state: TitleDetailUiState, details: TitleDetails, actions
         about()
         where()
     }
-    if (details.cast.isNotEmpty()) CastRow(details.cast)
+    if (details.cast.isNotEmpty()) CastRow(details.cast, actions.onOpenCast)
     if (state.similar.isNotEmpty()) SimilarRow(state, actions)
 }
 
@@ -759,21 +760,28 @@ private fun InfoTile(
 // ---- cast and similar --------------------------------------------------------------------------------------
 
 @Composable
-private fun CastRow(cast: List<CastMember>) {
+private fun CastRow(cast: List<CastMember>, onOpenCast: (PersonRef) -> Unit) {
     val layout = LocalLayoutSpec.current
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
         SectionTitle("Cast")
         LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Md), contentPadding = PaddingValues(end = layout.gutter)) {
             // The same actor can play several characters, so the name alone is not a unique key (a duplicate key crashes the row).
-            itemsIndexed(cast, key = { index, person -> "$index:${person.name}" }) { _, person -> CastPerson(person) }
+            itemsIndexed(cast, key = { index, person -> "$index:${person.name}" }) { _, person -> CastPerson(person, onOpenCast) }
         }
     }
 }
 
-/** Round photo (initials when there is no photo), name and character. Not tappable. */
+/** Round photo (initials when there is no photo), name and character. Tapping it opens the person's Cast page. */
 @Composable
-private fun CastPerson(person: CastMember) {
-    Column(Modifier.width(Sizes.CastItemWidth), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun CastPerson(person: CastMember, onOpenCast: (PersonRef) -> Unit) {
+    Column(
+        Modifier
+            .width(Sizes.CastItemWidth)
+            .defaultMinSize(minHeight = Sizes.TouchTarget)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable { onOpenCast(PersonRef(person.name, person.tvMazeId, person.photoUrl)) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Box(Modifier.size(Sizes.CastAvatar).clip(CircleShape).background(fallbackGradient(person.name)), contentAlignment = Alignment.Center) {
             Text(initialsOf(person.name), style = MaterialTheme.typography.titleMedium)
             if (person.photoUrl != null) {
@@ -791,7 +799,7 @@ private fun CastPerson(person: CastMember) {
 }
 
 /** "Rebecca Ferguson" -> "RF"; the first letters of the first two words. */
-private fun initialsOf(name: String): String =
+internal fun initialsOf(name: String): String =
     name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
 
 @Composable
