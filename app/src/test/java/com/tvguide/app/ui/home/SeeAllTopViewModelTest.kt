@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.tvguide.app.data.local.UserPreferences
 import com.tvguide.app.data.remote.cinemeta.CinemetaTopSource
 import com.tvguide.app.domain.model.Filters
+import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.CatalogPageSource
@@ -34,6 +35,7 @@ import java.time.Instant
 private class ScriptedPages : CatalogPageSource {
     private val answers = mutableMapOf<Pair<TitleKind, Int>, Result<TopPage>>()
     val calls = mutableListOf<Pair<TitleKind, Int>>()
+    val requests = mutableListOf<ScanRequest.Top>()
     var gate: CompletableDeferred<Unit>? = null
 
     fun page(kind: TitleKind, number: Int, titles: List<Title>, isLast: Boolean = false) {
@@ -46,6 +48,7 @@ private class ScriptedPages : CatalogPageSource {
 
     override suspend fun fetchPage(request: ScanRequest.Top, page: Int): TopPage {
         calls += request.kind to page
+        requests += request
         gate?.await()
         return (answers[request.kind to page] ?: Result.success(TopPage(emptyList(), isLast = true))).getOrThrow()
     }
@@ -258,23 +261,33 @@ class SeeAllTopViewModelTest {
     }
 
     @Test
-    fun `a filter change clears the loaded titles and starts again at the first lazy page`() = runTest {
+    fun `a filter change does not clear the list or restart lazy loading`() = runTest {
         pages.page(TitleKind.TV, FIRST, shows(0..29))
         pages.page(TitleKind.TV, FIRST + 1, shows(30..59))
-        val savedState = SavedStateHandle()
-        val viewModel = viewModel(savedState)
+        val viewModel = viewModel()
         viewModel.onNearBottom()
         advanceUntilIdle()
 
-        preferences.setFilters(Filters(genres = setOf("Comedy"))) // the loaded Drama titles do not match
+        preferences.setFilters(Filters(genres = setOf("Comedy"))) // See all ignores filters
         advanceUntilIdle()
-        assertEquals(emptyList<Title>(), viewModel.uiState.value.titles)
-        assertTrue(viewModel.uiState.value.hasMore)
+        assertEquals((0..29).map { "tt$it" }, viewModel.uiState.value.titles.map { it.id })
 
         viewModel.onNearBottom()
         advanceUntilIdle()
-        // The call after the reset starts at the first lazy page again (not at FIRST + 1).
-        assertEquals(FIRST, pages.calls[1].second)
+        // Loading simply continues with the next page (not back at the first lazy page).
+        assertEquals(listOf(FIRST, FIRST + 1), pages.calls.map { it.second })
+        assertEquals((0..59).map { "tt$it" }, viewModel.uiState.value.titles.map { it.id })
+    }
+
+    @Test
+    fun `loading asks for the general top list whatever the service and genre filters are`() = runTest {
+        pages.page(TitleKind.TV, FIRST, shows(0..29))
+        preferences.setFilters(Filters(services = setOf(Service.NETFLIX), genres = setOf("Comedy", "Horror")))
+        val viewModel = viewModel()
+        viewModel.onNearBottom()
+        advanceUntilIdle()
+
+        assertEquals(listOf(ScanRequest.Top(TitleKind.TV, null)), pages.requests)
     }
 
     @Test
@@ -296,7 +309,7 @@ class SeeAllTopViewModelTest {
     }
 
     @Test
-    fun `a load still running when the filters change does not add its titles to the new list`() = runTest {
+    fun `a load still running when the filters change still adds its titles`() = runTest {
         pages.gate = CompletableDeferred()
         pages.page(TitleKind.TV, FIRST, shows(0..29))
         val viewModel = viewModel()
@@ -308,19 +321,19 @@ class SeeAllTopViewModelTest {
         pages.gate!!.complete(Unit)
         advanceUntilIdle()
 
-        assertEquals(emptyList<Title>(), viewModel.uiState.value.titles)
+        assertEquals((0..29).map { "tt$it" }, viewModel.uiState.value.titles.map { it.id })
         assertFalse(viewModel.uiState.value.isLoading)
     }
 
     @Test
-    fun `titles that do not match the filters are not shown`() = runTest {
+    fun `titles that do not match the filters are still shown`() = runTest {
         pages.page(TitleKind.TV, FIRST, shows(0..29, genre = "Drama") + shows(30..59, genre = "Comedy"), isLast = true)
         preferences.setFilters(Filters(genres = setOf("Comedy")))
         val viewModel = viewModel()
         advanceUntilIdle()
         viewModel.onNearBottom()
         advanceUntilIdle()
-        assertEquals((30..59).map { "tt$it" }, viewModel.uiState.value.titles.map { it.id })
+        assertEquals((0..59).map { "tt$it" }, viewModel.uiState.value.titles.map { it.id })
     }
 
     @Test
@@ -364,7 +377,7 @@ class SeeAllTopViewModelTest {
     }
 
     @Test
-    fun `a filter change clears an earlier failure`() = runTest {
+    fun `a filter change does not clear an earlier failure`() = runTest {
         pages.fail(TitleKind.TV, FIRST)
         val viewModel = viewModel()
         viewModel.onNearBottom()
@@ -372,7 +385,7 @@ class SeeAllTopViewModelTest {
         assertTrue(viewModel.uiState.value.failed)
         preferences.setFilters(Filters(genres = setOf("Comedy")))
         advanceUntilIdle()
-        assertFalse(viewModel.uiState.value.failed)
+        assertTrue(viewModel.uiState.value.failed) // Retry is the only way out, as before
     }
 
     @Test
@@ -406,7 +419,7 @@ class SeeAllTopViewModelTest {
     }
 
     @Test
-    fun `scan titles that are not relevant or do not match the filters are hidden like in the Top row`() = runTest {
+    fun `scan titles that are not relevant are hidden but the filters are not applied`() = runTest {
         cache.replaceAll(
             TitleKind.TV,
             listOf(
@@ -418,7 +431,7 @@ class SeeAllTopViewModelTest {
         preferences.setFilters(Filters(genres = setOf("Comedy")))
         val viewModel = viewModel()
         advanceUntilIdle()
-        assertEquals(listOf("ok"), viewModel.uiState.value.titles.map { it.id })
+        assertEquals(listOf("ok", "wrong-genre"), viewModel.uiState.value.titles.map { it.id })
     }
 
     @Test

@@ -7,6 +7,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import com.tvguide.app.data.local.DataStoreLastExportStore
 import com.tvguide.app.data.local.DataStoreNotifiedEpisodes
+import com.tvguide.app.data.local.DataStoreWatchedEpisodes
+import com.tvguide.app.domain.episodes.WatchedEpisodes
 import com.tvguide.app.data.local.DataStoreUserPreferencesStore
 import com.tvguide.app.data.local.UserPreferencesStore
 import com.tvguide.app.data.local.db.AppDatabase
@@ -112,6 +114,10 @@ object AppModule {
 
     @Provides @Singleton
     fun notifiedEpisodes(dataStore: DataStore<Preferences>): NotifiedEpisodes = DataStoreNotifiedEpisodes(dataStore)
+
+    @Provides
+    @Singleton
+    fun watchedEpisodes(dataStore: DataStore<Preferences>): WatchedEpisodes = DataStoreWatchedEpisodes(dataStore)
 
     @Provides @Singleton
     fun database(@ApplicationContext context: Context): AppDatabase =

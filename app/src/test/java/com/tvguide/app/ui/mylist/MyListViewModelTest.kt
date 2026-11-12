@@ -3,6 +3,7 @@ package com.tvguide.app.ui.mylist
 import com.tvguide.app.data.local.UserPreferences
 import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.domain.model.Episode
+import com.tvguide.app.domain.model.EpisodeRef
 import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.Title
@@ -11,6 +12,7 @@ import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.testutil.FakeEpisodeSource
+import com.tvguide.app.testutil.InMemoryWatchedEpisodes
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeUserPreferencesStore
 import com.tvguide.app.testutil.InMemoryTasteStore
@@ -69,8 +71,9 @@ class MyListViewModelTest {
         list: TrackingList = TrackingList.FAVOURITES,
         preferences: FakeUserPreferencesStore = FakeUserPreferencesStore(),
         episodeSource: FakeEpisodeSource = FakeEpisodeSource(episodes),
+        watched: InMemoryWatchedEpisodes = InMemoryWatchedEpisodes(),
     ): MyListViewModel {
-        val viewModel = MyListViewModel(list, preferences, taste, watchLater, EpisodeInfoProvider(episodeSource, network, clock), clock)
+        val viewModel = MyListViewModel(list, preferences, taste, watchLater, EpisodeInfoProvider(episodeSource, network, clock), clock, watched)
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -210,10 +213,70 @@ class MyListViewModelTest {
     fun `the first state already shows the saved section so the toggle does not start on TV`() = runTest {
         val preferences = FakeUserPreferencesStore(UserPreferences(kind = TitleKind.MOVIE))
         val viewModel = MyListViewModel(
-            TrackingList.FAVOURITES, preferences, taste, watchLater, EpisodeInfoProvider(FakeEpisodeSource(episodes), network, clock), clock,
+            TrackingList.FAVOURITES, preferences, taste, watchLater, EpisodeInfoProvider(FakeEpisodeSource(episodes), network, clock), clock, InMemoryWatchedEpisodes(),
         )
 
         // Read before anything is collected: this is what the very first frame draws.
         assertEquals(TitleKind.MOVIE, viewModel.uiState.value.kind)
+    }
+
+    // ---- watched new episodes go to the end of the new-episode group (Liked page only) ----
+
+    private val newestShow = title("tt4", "Newest show")
+    private val newEpisodes = episodes + ("tt4" to listOf(Episode(2, 7, LocalDate.of(2026, 11, 4))))
+
+    @Test
+    fun `without marks the newest new episode is first`() = runTest {
+        add(freshShow, newestShow, to = TrackingList.FAVOURITES)
+        assertEquals(listOf("Newest show", "Fresh show"), start(episodeSource = FakeEpisodeSource(newEpisodes)).names())
+    }
+
+    @Test
+    fun `a show whose new episode is watched moves behind the unwatched new show`() = runTest {
+        add(freshShow, newestShow, thirdShow, to = TrackingList.FAVOURITES)
+        val watched = InMemoryWatchedEpisodes(mapOf("tt4" to EpisodeRef(2, 7)))
+
+        val names = start(episodeSource = FakeEpisodeSource(newEpisodes), watched = watched).names()
+
+        assertEquals(listOf("Fresh show", "Newest show", "Third show"), names)
+    }
+
+    @Test
+    fun `a mark of an older episode does not move the show`() = runTest {
+        add(freshShow, newestShow, to = TrackingList.FAVOURITES)
+        val watched = InMemoryWatchedEpisodes(mapOf("tt4" to EpisodeRef(2, 6)))
+
+        assertEquals(listOf("Newest show", "Fresh show"), start(episodeSource = FakeEpisodeSource(newEpisodes), watched = watched).names())
+    }
+
+    @Test
+    fun `a mark on a show whose episode is no longer new does not move it`() = runTest {
+        add(oldShow, thirdShow, to = TrackingList.FAVOURITES)
+        val watched = InMemoryWatchedEpisodes(mapOf("tt1" to EpisodeRef(1, 1))) // aired in 2020
+
+        assertEquals(listOf("Old show", "Third show"), start(watched = watched).names())
+    }
+
+    @Test
+    fun `marking a show while the page is open reorders it at once`() = runTest {
+        add(freshShow, newestShow, to = TrackingList.FAVOURITES)
+        val watched = InMemoryWatchedEpisodes()
+        val viewModel = start(episodeSource = FakeEpisodeSource(newEpisodes), watched = watched)
+        assertEquals(listOf("Newest show", "Fresh show"), viewModel.names())
+
+        watched.mark("tt4", EpisodeRef(2, 7))
+        advanceUntilIdle()
+
+        assertEquals(listOf("Fresh show", "Newest show"), viewModel.names())
+    }
+
+    @Test
+    fun `the Watch later page ignores watched marks`() = runTest {
+        add(freshShow, newestShow, to = TrackingList.WATCH_LATER)
+        val watched = InMemoryWatchedEpisodes(mapOf("tt4" to EpisodeRef(2, 7)))
+
+        val names = start(TrackingList.WATCH_LATER, episodeSource = FakeEpisodeSource(newEpisodes), watched = watched).names()
+
+        assertEquals(listOf("Newest show", "Fresh show"), names)
     }
 }

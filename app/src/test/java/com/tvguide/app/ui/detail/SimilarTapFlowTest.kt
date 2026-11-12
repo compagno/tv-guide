@@ -81,7 +81,7 @@ class SimilarTapFlowTest {
         val taste = TasteRepository(InMemoryTasteStore(), clock)
         val watchLater = WatchLaterRepository(InMemoryWatchLaterStore(), clock)
         val factory = viewModelFactory {
-            initializer { TitleDetailViewModel(createSavedStateHandle(), repository, taste, watchLater, cache, clock, network) }
+            initializer { TitleDetailViewModel(createSavedStateHandle(), repository, taste, watchLater, cache, clock, network, com.tvguide.app.testutil.InMemoryWatchedEpisodes()) }
             initializer { AddToCollectionViewModel(CollectionRepository(InMemoryCollectionStore(), clock)) }
         }
         return object : ViewModelStoreOwner, HasDefaultViewModelProviderFactory {

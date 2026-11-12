@@ -12,6 +12,8 @@ import com.tvguide.app.domain.detail.TitleDetailsRepository
 import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.taste.Taste
 import com.tvguide.app.domain.taste.TasteRepository
+import com.tvguide.app.domain.episodes.WatchedEpisodes
+import com.tvguide.app.domain.model.EpisodeRef
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.TitleCache
@@ -57,6 +59,8 @@ data class TitleDetailUiState(
     val lastChange: TrackingChange? = null,
     /** Live: true while the device is on Wi-Fi. Drives the trailer button (it is disabled whenever this is false). */
     val onWifi: Boolean = true,
+    /** The NEW last aired episode is marked as watched. Always false when the episode is not new. */
+    val lastAiredWatched: Boolean = false,
 ) {
     /** The trailer opens YouTube, which needs Wi-Fi: the button is shown but disabled otherwise. */
     val trailerEnabled: Boolean get() = onWifi
@@ -78,6 +82,8 @@ data class TitleDetailActions(
     val onOpenTitle: (Title) -> Unit = {},
     /** Opens the YouTube link outside the app. */
     val onOpenTrailer: (String) -> Unit = {},
+    /** Marks the NEW last aired episode as watched, or removes the mark. */
+    val onToggleLastAiredWatched: () -> Unit = {},
 )
 
 /**
@@ -95,6 +101,7 @@ class TitleDetailViewModel @Inject constructor(
     private val titleCache: TitleCache,
     private val clock: Clock,
     wifi: WifiMonitor,
+    private val watchedEpisodes: WatchedEpisodes,
 ) : ViewModel() {
 
     /** One load: the number makes a Retry different from the previous request; [allowMobileData] covers this load only. */
@@ -114,11 +121,13 @@ class TitleDetailViewModel @Inject constructor(
     /** The saved scan list of this section: the first source of a title to show, and the pool for "Similar". */
     private val cachedTitles = flow { emit(titleCache.load(ref.kind)) }
 
-    private data class Lists(val likedIds: Set<String>, val dislikedIds: Set<String>, val watchLaterIds: Set<String>, val onWifi: Boolean)
+    private data class Lists(val likedIds: Set<String>, val dislikedIds: Set<String>, val watchLaterIds: Set<String>, val onWifi: Boolean, val watched: Map<String, EpisodeRef>)
 
     private val tasteIds = combine(taste.observeIds(Taste.LIKED), taste.observeIds(Taste.DISLIKED)) { liked, disliked -> liked to disliked }
 
-    private val lists = combine(tasteIds, watchLater.observeIds(), wifi.wifiChanges) { (liked, disliked), w, onWifi -> Lists(liked, disliked, w, onWifi) }
+    private val lists = combine(tasteIds, watchLater.observeIds(), wifi.wifiChanges, watchedEpisodes.watched) { (liked, disliked), w, onWifi, watched ->
+        Lists(liked, disliked, w, onWifi, watched)
+    }
 
     /** Everything the screen draws. */
     val uiState: StateFlow<TitleDetailUiState> = combine(
@@ -152,6 +161,7 @@ class TitleDetailViewModel @Inject constructor(
             overviewExpanded = isExpanded,
             lastChange = change,
             onWifi = lists.onWifi,
+            lastAiredWatched = tiles?.lastAired.let { it != null && it.freshness == EpisodeFreshness.NEW && lists.watched[ref.id] == it.ref },
         )
     }
 
@@ -230,6 +240,18 @@ class TitleDetailViewModel @Inject constructor(
     /** Toggles Watch later for the title on screen. Does nothing while the title is still unknown. */
     fun toggleShownWatchLater() {
         uiState.value.title?.let { toggleWatchLater(it) }
+    }
+
+    /**
+     * Marks the NEW last aired episode as watched, or removes the mark. Does nothing when there is no new episode
+     * (the button is only shown for one).
+     */
+    fun toggleLastAiredWatched() {
+        val state = uiState.value
+        val tile = state.episodeTiles?.lastAired?.takeIf { it.freshness == EpisodeFreshness.NEW } ?: return
+        viewModelScope.launch {
+            if (state.lastAiredWatched) watchedEpisodes.unmark(ref.id) else watchedEpisodes.mark(ref.id, tile.ref)
+        }
     }
 
     /** Reverses the last Like / Dislike / Watch later change. */

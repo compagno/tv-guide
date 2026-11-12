@@ -8,12 +8,16 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 
-/** A favourite with its episode information (movies always have none). */
-data class FavouriteItem(val title: Title, val episodeInfo: EpisodeInfo)
+/**
+ * A favourite with its episode information (movies always have none). [newEpisodeWatched] is true when the user marked
+ * the show's CURRENT new episode as watched; it only matters while the episode is still new.
+ */
+data class FavouriteItem(val title: Title, val episodeInfo: EpisodeInfo, val newEpisodeWatched: Boolean = false)
 
 /**
  * Puts the Liked and Watch later pages in "most current first" order (one section at a time):
- * 1. a new episode (see [EpisodeInfo.newEpisode]) or a movie released in the last 30 days, newest first;
+ * 1. a new episode (see [EpisodeInfo.newEpisode]) or a movie released in the last 30 days, newest first; shows whose
+ *    new episode is marked watched come after the unwatched ones (newest first inside each part);
  * 2. an upcoming episode of a show that has not ended, soonest first;
  * 3. everything else, most recent release first.
  * No date goes last; ties are broken by name so the order is stable.
@@ -28,6 +32,7 @@ object MyListSorter {
     fun sort(items: List<FavouriteItem>, today: LocalDate): List<FavouriteItem> {
         return items.sortedWith(
             compareBy<FavouriteItem> { groupOf(it, today).ordinal }
+                .thenBy { if (isWatchedNewEpisode(it)) 1 else 0 }
                 .thenComparator { a, b -> compareInGroup(a, b, today) }
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title.name }
                 .thenBy { it.title.id },
@@ -39,6 +44,10 @@ object MyListSorter {
         upcomingDate(item) != null -> Group.UPCOMING
         else -> Group.OTHER
     }
+
+    /** Only a show with a NEW episode can have it watched; the flag of any other item is ignored. */
+    private fun isWatchedNewEpisode(item: FavouriteItem): Boolean =
+        item.newEpisodeWatched && item.title.kind == TitleKind.TV && item.episodeInfo.newEpisode != null
 
     /** Shows use the episode rules; movies count as new for 30 days after a full release date. */
     private fun isNew(item: FavouriteItem, today: LocalDate): Boolean {

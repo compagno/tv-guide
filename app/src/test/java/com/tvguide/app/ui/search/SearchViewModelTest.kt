@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,7 +44,7 @@ private class FakeSearcher(
 
 /**
  * The ViewModel only wires things together: saved text + section + filters + saved titles go into the search,
- * and whatever the search emits is shown. The 400 ms debounce and the timeout live in `TitleSearch`.
+ * and whatever the search emits is shown. The typing pause (debounce) lives here, the timeout in `TitleSearch`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModelTest {
@@ -56,6 +58,7 @@ class SearchViewModelTest {
         searcher: FakeSearcher = FakeSearcher(),
         preferences: FakeUserPreferencesStore = FakeUserPreferencesStore(),
         savedState: SavedStateHandle = SavedStateHandle(),
+        letTimePass: Boolean = true,
     ): SearchViewModel {
         val cache = InMemoryTitleCache()
         // The cache is filled before the ViewModel exists, like the scan filled it before the user typed.
@@ -65,7 +68,7 @@ class SearchViewModelTest {
         }
         val viewModel = SearchViewModel(preferences, cache, TasteRepository(InMemoryTasteStore(), MutableClock(java.time.Instant.EPOCH)), searcher, savedState)
         backgroundScope.launch { viewModel.uiState.collect { } }
-        advanceUntilIdle()
+        if (letTimePass) advanceUntilIdle() else runCurrent()
         return viewModel
     }
 
@@ -381,5 +384,167 @@ class SearchViewModelTest {
         viewModel.retry()
         advanceUntilIdle()
         assertTrue(searcher.requests.isEmpty())
+    }
+
+    // ---- the search only runs once the user pauses typing ----
+
+    private val pause = SearchViewModel.QUERY_DEBOUNCE_MILLIS
+
+    private fun FakeSearcher.queries() = requests.map { it.query }
+
+    @Test
+    fun `the pause is 400 ms`() {
+        assertEquals(400L, SearchViewModel.QUERY_DEBOUNCE_MILLIS)
+    }
+
+    @Test
+    fun `typed text shows at once but nothing is searched before the pause is over`() = runTest {
+        val searcher = FakeSearcher()
+        val viewModel = start(searcher)
+
+        viewModel.setQuery("dark")
+        runCurrent()
+        advanceTimeBy(pause - 1)
+
+        assertEquals("dark", viewModel.uiState.value.query)
+        assertTrue(searcher.requests.isEmpty())
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(listOf("dark"), searcher.queries())
+    }
+
+    @Test
+    fun `rapid keystrokes start one search with the final text`() = runTest {
+        val searcher = FakeSearcher()
+        val viewModel = start(searcher)
+
+        listOf("d", "da", "dar", "dark").forEach {
+            viewModel.setQuery(it)
+            advanceTimeBy(100) // faster than the pause
+        }
+        advanceUntilIdle()
+
+        assertEquals(listOf("dark"), searcher.queries())
+    }
+
+    @Test
+    fun `every keystroke restarts the wait`() = runTest {
+        val searcher = FakeSearcher()
+        val viewModel = start(searcher)
+
+        viewModel.setQuery("da")
+        advanceTimeBy(pause - 100)
+        viewModel.setQuery("dar")
+        advanceTimeBy(pause - 100) // 300 ms after the last key: still waiting
+        runCurrent()
+        assertTrue(searcher.requests.isEmpty())
+
+        advanceTimeBy(100)
+        runCurrent()
+        assertEquals(listOf("dar"), searcher.queries())
+    }
+
+    @Test
+    fun `text typed after a finished search waits for its own pause`() = runTest {
+        val searcher = FakeSearcher()
+        val viewModel = start(searcher)
+        viewModel.setQuery("dark")
+        advanceUntilIdle()
+
+        viewModel.setQuery("darkness")
+        runCurrent()
+        advanceTimeBy(pause - 1)
+        assertEquals(listOf("dark"), searcher.queries())
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(listOf("dark", "darkness"), searcher.queries())
+    }
+
+    @Test
+    fun `clearing the field goes idle at once without waiting for the pause`() = runTest {
+        val searcher = FakeSearcher { flow { emit(SearchState.Results(listOf(savedTv))) } }
+        val viewModel = start(searcher)
+        viewModel.setQuery("dark")
+        advanceUntilIdle()
+        assertEquals(SearchState.Results(listOf(savedTv)), viewModel.uiState.value.state)
+
+        viewModel.setQuery("")
+        runCurrent() // no virtual time passes
+
+        assertEquals(SearchState.Idle, viewModel.uiState.value.state)
+        assertEquals("", viewModel.uiState.value.query)
+        advanceUntilIdle()
+        assertEquals(1, searcher.requests.size)
+    }
+
+    @Test
+    fun `clearing the field during the pause means no search at all`() = runTest {
+        val searcher = FakeSearcher()
+        val viewModel = start(searcher)
+
+        viewModel.setQuery("dark")
+        advanceTimeBy(100)
+        viewModel.setQuery("")
+        advanceUntilIdle()
+
+        assertTrue(searcher.requests.isEmpty())
+        assertEquals(SearchState.Idle, viewModel.uiState.value.state)
+    }
+
+    @Test
+    fun `the same text typed again does not search again`() = runTest {
+        val searcher = FakeSearcher()
+        val viewModel = start(searcher)
+        viewModel.setQuery("dark")
+        advanceUntilIdle()
+
+        viewModel.setQuery("darks")
+        advanceTimeBy(100)
+        viewModel.setQuery("dark") // back to what was already searched, inside the pause
+        advanceUntilIdle()
+
+        assertEquals(listOf("dark"), searcher.queries())
+    }
+
+    @Test
+    fun `the same text set twice in a row searches once`() = runTest {
+        val searcher = FakeSearcher()
+        val viewModel = start(searcher)
+
+        viewModel.setQuery("dark")
+        viewModel.setQuery("dark")
+        advanceUntilIdle()
+
+        assertEquals(1, searcher.requests.size)
+    }
+
+    @Test
+    fun `a new section searches at once without a typing pause`() = runTest {
+        val searcher = FakeSearcher()
+        val preferences = FakeUserPreferencesStore()
+        val viewModel = start(searcher, preferences)
+        viewModel.setQuery("dark")
+        advanceUntilIdle()
+
+        preferences.setKind(TitleKind.MOVIE)
+        runCurrent() // no virtual time passes
+
+        assertEquals(listOf(TitleKind.TV, TitleKind.MOVIE), searcher.requests.map { it.kind })
+    }
+
+    @Test
+    fun `a restored text is searched exactly when the pause is over, without any typing`() = runTest {
+        val searcher = FakeSearcher()
+        start(searcher, savedState = SavedStateHandle(mapOf("search_query" to "dark")), letTimePass = false)
+
+        advanceTimeBy(pause - 1)
+        runCurrent()
+        assertTrue(searcher.requests.isEmpty())
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(listOf("dark"), searcher.queries())
     }
 }

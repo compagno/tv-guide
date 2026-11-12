@@ -9,6 +9,7 @@ import com.tvguide.app.domain.scan.ScanStatus
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.testutil.FakeEpisodeSource
+import com.tvguide.app.testutil.InMemoryWatchedEpisodes
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeTitleScanner
 import com.tvguide.app.testutil.FakeUserPreferencesStore
@@ -51,7 +52,7 @@ class HomeViewModelLikeHintTest {
     private fun TestScope.start(): HomeViewModel {
         val scanner = FakeTitleScanner { kind, _ -> ScanOutcome(if (kind == TitleKind.TV) listOf(silo, andor) else listOf(coraline), ScanStatus.Fresh) }
         val provider = EpisodeInfoProvider(FakeEpisodeSource(), FakeNetwork(), clock)
-        val viewModel = HomeViewModel(preferences, taste, watchLater, scanner, provider, clock, SavedStateHandle())
+        val viewModel = HomeViewModel(preferences, taste, watchLater, scanner, provider, clock, SavedStateHandle(), InMemoryWatchedEpisodes())
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -143,7 +144,7 @@ class HomeViewModelLikeHintTest {
     fun `before the first build is ready there is no hint and the rows are not ready`() = runTest {
         val scanner = FakeTitleScanner { _, _ -> ScanOutcome(listOf(silo), ScanStatus.Fresh) }
         val provider = EpisodeInfoProvider(FakeEpisodeSource(), FakeNetwork(), clock)
-        val viewModel = HomeViewModel(preferences, taste, watchLater, scanner, provider, clock, SavedStateHandle())
+        val viewModel = HomeViewModel(preferences, taste, watchLater, scanner, provider, clock, SavedStateHandle(), InMemoryWatchedEpisodes())
         // The test dispatcher has not run anything yet: this is the very first frame of the app.
         assertFalse(viewModel.uiState.value.showLikeHint)
         assertFalse(viewModel.uiState.value.rowsLoaded)
@@ -162,7 +163,7 @@ class HomeViewModelLikeHintTest {
     fun `the state asks for the hint even when the scan found no hero titles, the screen decides about the hero`() = runTest {
         val scanner = FakeTitleScanner { _, _ -> ScanOutcome(emptyList(), ScanStatus.Fresh) }
         val provider = EpisodeInfoProvider(FakeEpisodeSource(), FakeNetwork(), clock)
-        val viewModel = HomeViewModel(preferences, taste, watchLater, scanner, provider, clock, SavedStateHandle())
+        val viewModel = HomeViewModel(preferences, taste, watchLater, scanner, provider, clock, SavedStateHandle(), InMemoryWatchedEpisodes())
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.hero.isEmpty())

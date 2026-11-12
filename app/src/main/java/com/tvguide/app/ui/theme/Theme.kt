@@ -31,6 +31,9 @@ object AppColors {
     val Disliked = Color(0xFF5A6478)
     val NewEpisode = Color(0xFFFFB020)
 
+    /** [NewEpisode] amber at 55% over the surface: border, kicker and control of a new episode marked as watched. */
+    val NewEpisodeWatched = Color(0xFF956C21)
+
     /** The star next to a rating (amber). */
     val Rating = Color(0xFFFFB020)
 

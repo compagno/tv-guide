@@ -1,6 +1,7 @@
 package com.tvguide.app.ui.detail
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -62,7 +64,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -508,7 +514,7 @@ private fun LoadedBody(state: TitleDetailUiState, details: TitleDetails, actions
         OverviewSection(details.overview, title.genres, state.overviewExpanded, actions.onToggleOverview)
         details.trailerUrl?.let { TrailerSection(it, state.trailerEnabled, actions.onOpenTrailer) }
     }
-    val where: @Composable () -> Unit = { WhereToWatchSection(state, title) }
+    val where: @Composable () -> Unit = { WhereToWatchSection(state, title, actions.onToggleLastAiredWatched) }
     if (twoColumns) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Xl)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.Lg)) { about() }
@@ -589,7 +595,7 @@ private fun TrailerSection(url: String, enabled: Boolean, onOpen: (String) -> Un
 }
 
 @Composable
-private fun WhereToWatchSection(state: TitleDetailUiState, title: Title) {
+private fun WhereToWatchSection(state: TitleDetailUiState, title: Title, onToggleWatched: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
         SectionTitle("Where to watch")
         val service = title.service
@@ -610,19 +616,19 @@ private fun WhereToWatchSection(state: TitleDetailUiState, title: Title) {
                 }
             }
         }
-        if (title.kind == TitleKind.TV) EpisodeTilesSection(state, title) else ReleaseTile(title, state.badge == DetailBadge.NEW_RELEASE)
+        if (title.kind == TitleKind.TV) EpisodeTilesSection(state, title, onToggleWatched) else ReleaseTile(title, state.badge == DetailBadge.NEW_RELEASE)
     }
 }
 
 @Composable
-private fun EpisodeTilesSection(state: TitleDetailUiState, title: Title) {
+private fun EpisodeTilesSection(state: TitleDetailUiState, title: Title, onToggleWatched: () -> Unit) {
     val tiles = state.episodeTiles
     if (tiles == null) {
         InfoTile(kicker = "Episodes", heading = "No episode information yet", detail = null, highlight = false)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
-        tiles.lastAired?.let { LastAiredTile(it) }
+        tiles.lastAired?.let { LastAiredTile(it, state.lastAiredWatched, onToggleWatched) }
         val next = tiles.next
         if (next != null) UpcomingTile(next)
         else InfoTile("Next episode", if (title.isEnded) "Show has ended" else "No upcoming episode with a known date", null, false)
@@ -630,18 +636,66 @@ private fun EpisodeTilesSection(state: TitleDetailUiState, title: Title) {
 }
 
 @Composable
-private fun LastAiredTile(tile: AiredEpisodeTile) {
+private fun LastAiredTile(tile: AiredEpisodeTile, watchedFlag: Boolean, onToggleWatched: () -> Unit) {
+    val isNew = tile.freshness == EpisodeFreshness.NEW
+    // A mark only counts while the episode is NEW, so a stale flag is ignored here too.
+    val watched = isNew && watchedFlag
     val tag = when (tile.freshness) {
         EpisodeFreshness.NEW -> "NEW"
         EpisodeFreshness.RECENT -> "RECENT"
         EpisodeFreshness.OLD -> null
     }
     InfoTile(
-        kicker = "Last aired" + tag?.let { " · $it" }.orEmpty(),
+        kicker = "Last aired" + tag?.let { " · $it" }.orEmpty() + if (watched) " · Watched" else "",
         heading = spelledOut(tile.ref),
         detail = listOfNotNull(tile.name, EpisodeDateText.lastAired(tile.date)).joinToString(" · "),
-        highlight = tile.freshness == EpisodeFreshness.NEW,
+        highlight = isNew,
+        accent = if (watched) AppColors.NewEpisodeWatched else AppColors.NewEpisode,
+        trailing = if (isNew) { { MarkWatchedControl(watched, onToggleWatched) } } else null,
     )
+}
+
+/** Below this screen width the control shows only its check icon (design: "under about 320dp"). */
+private const val NARROW_SCREEN_DP = 320
+
+/** The check icon of the control is smaller than the text next to it. */
+private val WatchedIconSize = 14.dp
+
+/** Visual height of the control; its touch target is 48dp high. */
+private val WatchedControlHeight = 28.dp
+
+/** Minimum touch target size (Material guideline). */
+private val WatchedTouchTarget = 48.dp
+
+/**
+ * Quiet text button at the end of the NEW "Last aired" tile: "Mark watched" (muted) or "Watched" (dim amber).
+ * It is a toggle, so tapping "Watched" again removes the mark. Icon only on narrow screens.
+ */
+@Composable
+private fun MarkWatchedControl(watched: Boolean, onToggle: () -> Unit) {
+    val label = if (watched) "Watched" else "Mark watched"
+    val color by animateColorAsState(
+        if (watched) AppColors.NewEpisodeWatched else AppColors.OnMuted, tween(Motion.STATE_CHANGE), label = "watched-color",
+    )
+    val iconOnly = LocalConfiguration.current.screenWidthDp < NARROW_SCREEN_DP
+    Box(
+        Modifier
+            // The touch target sticks out of the tile padding so the tile does not grow.
+            .offset(x = Spacing.Md, y = -Spacing.Md)
+            .size(width = WatchedTouchTarget, height = WatchedTouchTarget)
+            .toggleable(value = watched, role = Role.Button, onValueChange = { onToggle() })
+            .then(if (iconOnly) Modifier.semantics { contentDescription = label } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.height(WatchedControlHeight).padding(horizontal = Spacing.Xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Xs),
+        ) {
+            Icon(Icons.Filled.Check, contentDescription = null, tint = color, modifier = Modifier.size(WatchedIconSize))
+            if (!iconOnly) Text(label, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+        }
+    }
 }
 
 @Composable
@@ -671,19 +725,32 @@ private fun parseFullDate(text: String): LocalDate? = try {
 }
 
 @Composable
-private fun InfoTile(kicker: String, heading: String, detail: String?, highlight: Boolean) {
-    Column(
+private fun InfoTile(
+    kicker: String,
+    heading: String,
+    detail: String?,
+    highlight: Boolean,
+    accent: Color = AppColors.NewEpisode,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    // The highlight colour fades when it changes (for example amber to dim amber after "Mark watched").
+    val highlightColor by animateColorAsState(accent, tween(Motion.STATE_CHANGE), label = "tile-accent")
+    Row(
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
             .background(AppColors.Surface)
-            .border(BorderStroke(1.dp, if (highlight) AppColors.NewEpisode else AppColors.Outline), MaterialTheme.shapes.large)
+            .border(BorderStroke(1.dp, if (highlight) highlightColor else AppColors.Outline), MaterialTheme.shapes.large)
             .padding(Spacing.Md),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
+        verticalAlignment = Alignment.Top,
     ) {
-        Text(kicker, style = MaterialTheme.typography.labelMedium, color = if (highlight) AppColors.NewEpisode else AppColors.OnMuted)
-        Text(heading, style = MaterialTheme.typography.labelLarge)
-        if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(kicker, style = MaterialTheme.typography.labelMedium, color = if (highlight) highlightColor else AppColors.OnMuted)
+            Text(heading, style = MaterialTheme.typography.labelLarge)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
+        }
+        trailing?.invoke()
     }
 }
 

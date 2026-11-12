@@ -13,6 +13,7 @@ import com.tvguide.app.domain.search.TitleSearcher
 import com.tvguide.app.domain.taste.Taste
 import com.tvguide.app.domain.taste.TasteRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -46,8 +48,10 @@ data class SearchUiState(
  * Owns the search text (SavedStateHandle, so it survives rotation) and the one-search mobile data consent
  * (memory only, so it is never remembered). Section and filters come from [preferences]; saved titles of the
  * section from [cache]. Whenever the text, the section or the filters change, a new search replaces the old one
- * and the consent is forgotten. The debounce and the timeout live in `TitleSearch`.
+ * and the consent is forgotten. A typed text only starts a search after the user paused for [QUERY_DEBOUNCE_MILLIS]
+ * (clearing the field and section/filter changes act at once); the timeout lives in `TitleSearch`.
  */
+@OptIn(FlowPreview::class)
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val preferences: UserPreferencesStore,
@@ -62,18 +66,26 @@ class SearchViewModel @Inject constructor(
     private data class Input(val query: String, val kind: TitleKind, val filters: Filters)
 
     private val queryFlow = savedState.getStateFlow(KEY_QUERY, "")
+
+    /**
+     * The text the search runs for: [queryFlow] after a typing pause. An empty text passes at once (so clearing the
+     * field never waits and cancels a pending search), and the same text twice in a row is dropped.
+     */
+    private val settledQuery = queryFlow
+        .debounce { text -> if (text.isBlank()) 0L else QUERY_DEBOUNCE_MILLIS }
+        .distinctUntilChanged()
     private val commands = MutableSharedFlow<Command>(extraBufferCapacity = COMMAND_BUFFER)
     private val _uiState = MutableStateFlow(SearchUiState(query = queryFlow.value))
 
     /** Everything the search UI draws: the search state plus the like / dislike marks (which can change at any time). */
     val uiState: StateFlow<SearchUiState> = combine(
-        _uiState, taste.observeIds(Taste.LIKED), taste.observeIds(Taste.DISLIKED),
-    ) { state, liked, disliked -> state.copy(likedIds = liked, dislikedIds = disliked) }
+        _uiState, queryFlow, taste.observeIds(Taste.LIKED), taste.observeIds(Taste.DISLIKED),
+    ) { state, typed, liked, disliked -> state.copy(query = typed, likedIds = liked, dislikedIds = disliked) } // the field shows every keystroke at once
         .stateIn(viewModelScope, SharingStarted.Eagerly, SearchUiState(query = queryFlow.value))
 
     init {
         val inputs = combine(
-            queryFlow,
+            settledQuery,
             // "Show disliked" is dropped (forScan): searching ignores dislikes, so toggling it must not restart the search.
             preferences.preferences.map { it.kind to it.filters.forScan(it.kind) }.distinctUntilChanged(),
         ) { query, (kind, filters) -> Input(query, kind, filters) }
@@ -132,8 +144,11 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    private companion object {
-        const val KEY_QUERY = "search_query"
-        const val COMMAND_BUFFER = 8
+    companion object {
+        /** How long the user must stop typing before a search starts. */
+        const val QUERY_DEBOUNCE_MILLIS = 400L
+
+        private const val KEY_QUERY = "search_query"
+        private const val COMMAND_BUFFER = 8
     }
 }

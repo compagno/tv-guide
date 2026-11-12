@@ -46,7 +46,9 @@ import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.domain.favourites.FavouriteItem
 import com.tvguide.app.domain.taste.Taste
 import com.tvguide.app.domain.taste.TasteRepository
+import com.tvguide.app.domain.episodes.WatchedEpisodes
 import com.tvguide.app.domain.favourites.MyListSorter
+import com.tvguide.app.domain.model.EpisodeRef
 import com.tvguide.app.domain.model.EpisodeInfo
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
@@ -122,6 +124,7 @@ class MyListViewModel @AssistedInject constructor(
     private val watchLater: WatchLaterRepository,
     private val episodeInfo: EpisodeInfoProvider,
     private val clock: Clock,
+    private val watchedEpisodes: WatchedEpisodes,
 ) : ViewModel() {
 
     /** Creates the ViewModel of the Liked page or of the Watch later page. */
@@ -154,11 +157,11 @@ class MyListViewModel @AssistedInject constructor(
         .combine(taste.observe(TitleKind.MOVIE, Taste.DISLIKED)) { saved, movies -> saved.copy(dislikedMovies = movies) }
 
     /** Everything the screen draws. */
-    val uiState: StateFlow<MyListUiState> = combine(preferences.preferences, saved) { prefs, saved -> prefs to saved }
-        .mapLatest { (prefs, saved) -> build(prefs, saved) }
+    val uiState: StateFlow<MyListUiState> = combine(preferences.preferences, saved, watchedEpisodes.watched) { prefs, saved, watched -> Triple(prefs, saved, watched) }
+        .mapLatest { (prefs, saved, watched) -> build(prefs, saved, watched) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, MyListUiState(list = list, kind = preferences.lastKnownKind))
 
-    private suspend fun build(prefs: UserPreferences, saved: Saved): MyListUiState {
+    private suspend fun build(prefs: UserPreferences, saved: Saved, watched: Map<String, EpisodeRef>): MyListUiState {
         val kind = prefs.kind
         // The "Also in ..." hint only exists between Liked and Watch later; the Disliked page marks nothing.
         val otherList = when (list) {
@@ -169,7 +172,11 @@ class MyListViewModel @AssistedInject constructor(
         val otherIds = otherList?.let { other -> saved.of(other, kind).map { it.id }.toSet() }.orEmpty()
         val today = LocalDate.now(clock)
         val items = MyListSorter.sort(
-            episodeInfoFor(saved.of(list, kind)).map { (title, info) -> FavouriteItem(title, info) },
+            episodeInfoFor(saved.of(list, kind)).map { (title, info) ->
+                // Only the Liked page lets a watched new episode move a show down.
+                val watchedMark = list == TrackingList.FAVOURITES && WatchedEpisodes.isNewEpisodeWatched(info.newEpisode, watched[title.id])
+                FavouriteItem(title, info, newEpisodeWatched = watchedMark)
+            },
             today,
         )
         return MyListUiState(

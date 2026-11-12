@@ -11,6 +11,7 @@ import com.tvguide.app.domain.scan.ScanStatus
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.testutil.FakeEpisodeSource
+import com.tvguide.app.testutil.InMemoryWatchedEpisodes
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeTitleScanner
 import com.tvguide.app.testutil.FakeUserPreferencesStore
@@ -56,7 +57,7 @@ class HomeViewModelBecauseRowsTest {
     ): HomeViewModel {
         val scanner = FakeTitleScanner { _, _ -> ScanOutcome(catalog, ScanStatus.Fresh) }
         val provider = EpisodeInfoProvider(FakeEpisodeSource(), FakeNetwork(), clock)
-        val viewModel = HomeViewModel(preferences, taste, watchLater, scanner, provider, clock, SavedStateHandle())
+        val viewModel = HomeViewModel(preferences, taste, watchLater, scanner, provider, clock, SavedStateHandle(), InMemoryWatchedEpisodes())
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -272,7 +273,7 @@ class HomeViewModelBecauseRowsTest {
         }
         val viewModel = HomeViewModel(
             FakeUserPreferencesStore(), taste, watchLater, scanner,
-            EpisodeInfoProvider(FakeEpisodeSource(), FakeNetwork(), clock), clock, SavedStateHandle(),
+            EpisodeInfoProvider(FakeEpisodeSource(), FakeNetwork(), clock), clock, SavedStateHandle(), InMemoryWatchedEpisodes(),
         )
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()

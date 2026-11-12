@@ -6,6 +6,7 @@ import com.tvguide.app.domain.taste.Taste
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.testutil.InMemoryWatchLaterStore
+import com.tvguide.app.testutil.InMemoryWatchedEpisodes
 import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.EpisodeInfo
 import com.tvguide.app.domain.model.EpisodeRef
@@ -95,7 +96,7 @@ class HomeViewModelTest {
         episodes: FakeEpisodeSource = FakeEpisodeSource(),
         savedState: SavedStateHandle = SavedStateHandle(),
     ): HomeViewModel {
-        val viewModel = HomeViewModel(preferences, tasteRepository, watchLaterRepository, scanner, provider(episodes), clock, savedState, RandomSource { 0.0 })
+        val viewModel = HomeViewModel(preferences, tasteRepository, watchLaterRepository, scanner, provider(episodes), clock, savedState, InMemoryWatchedEpisodes(), RandomSource { 0.0 })
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -268,7 +269,7 @@ class HomeViewModelTest {
         }
         val scanner = defaultScanner { _, _ -> stuck.await(); fresh(tvCatalog) }
         val viewModel = HomeViewModel(
-            FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, scanner, provider(slowEpisodes), clock, SavedStateHandle(),
+            FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, scanner, provider(slowEpisodes), clock, SavedStateHandle(), InMemoryWatchedEpisodes(),
         )
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
@@ -998,7 +999,7 @@ class HomeViewModelTest {
         val source = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(1)))))
         val viewModel = HomeViewModel(
             FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(),
-            provider(source, FakeNetwork(onWifi = false)), clock, SavedStateHandle(),
+            provider(source, FakeNetwork(onWifi = false)), clock, SavedStateHandle(), InMemoryWatchedEpisodes(),
         )
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
@@ -1013,10 +1014,10 @@ class HomeViewModelTest {
         val source = FakeEpisodeSource(mapOf("tv4" to listOf(Episode(3, 4, today.minusDays(1)))))
         val shared = provider(source)
         val home = HomeViewModel(
-            FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(), shared, clock, SavedStateHandle(),
+            FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(), shared, clock, SavedStateHandle(), InMemoryWatchedEpisodes(),
         )
         val myList = com.tvguide.app.ui.mylist.MyListViewModel(
-            com.tvguide.app.domain.tracking.TrackingList.FAVOURITES, FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, shared, clock,
+            com.tvguide.app.domain.tracking.TrackingList.FAVOURITES, FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, shared, clock, InMemoryWatchedEpisodes(),
         )
         backgroundScope.launch { home.uiState.collect { } }
         backgroundScope.launch { myList.uiState.collect { } }
@@ -1032,7 +1033,7 @@ class HomeViewModelTest {
         val source = object : com.tvguide.app.domain.episodes.EpisodeSource {
             override suspend fun episodes(title: Title) = episodesNow
         }
-        val viewModel = HomeViewModel(FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(), provider(source), clock, SavedStateHandle())
+        val viewModel = HomeViewModel(FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(), provider(source), clock, SavedStateHandle(), InMemoryWatchedEpisodes())
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         assertEquals(EpisodeInfo.NONE.copy(latestAiredDate = today.minusDays(40)), viewModel.state().liked.single().episodeInfo)
@@ -1051,7 +1052,7 @@ class HomeViewModelTest {
         val source = object : com.tvguide.app.domain.episodes.EpisodeSource {
             override suspend fun episodes(title: Title) = episodes
         }
-        val viewModel = HomeViewModel(FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(), provider(source), clock, SavedStateHandle())
+        val viewModel = HomeViewModel(FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(), provider(source), clock, SavedStateHandle(), InMemoryWatchedEpisodes())
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         assertNull(viewModel.state().liked.single().episodeInfo.newEpisode)
@@ -1113,7 +1114,7 @@ class HomeViewModelTest {
     fun `the first state already shows the saved section so the toggle does not start on TV`() = runTest {
         val preferences = FakeUserPreferencesStore(UserPreferences(kind = TitleKind.MOVIE))
         val viewModel = HomeViewModel(
-            preferences, tasteRepository, watchLaterRepository, defaultScanner(), provider(FakeEpisodeSource()), clock, SavedStateHandle(),
+            preferences, tasteRepository, watchLaterRepository, defaultScanner(), provider(FakeEpisodeSource()), clock, SavedStateHandle(), InMemoryWatchedEpisodes(),
         )
 
         assertEquals(TitleKind.MOVIE, viewModel.state().kind)

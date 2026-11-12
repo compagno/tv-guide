@@ -54,7 +54,8 @@ data class SeeAllTopUiState(
 /**
  * Lazy loading for See all (Top). The screen calls [onNearBottom]; this class decides whether to load.
  * The next page number is kept in [SavedStateHandle] so it survives rotation and process death.
- * A filter or section change starts over (cancels a running load, clears extras, back to the first lazy page).
+ * See all never applies the service or genre filters. A section change starts over (cancels a running load, clears
+ * extras, back to the first lazy page).
  */
 @HiltViewModel
 class SeeAllTopViewModel @Inject constructor(
@@ -70,13 +71,12 @@ class SeeAllTopViewModel @Inject constructor(
     /** Everything that changes while the list is open. */
     private data class Session(
         val kind: TitleKind = TitleKind.TV,
-        val filters: Filters = Filters.NONE,
         val scanTitles: List<Title> = emptyList(),
         val loadedTitles: List<Title> = emptyList(),
         val isLoading: Boolean = false,
         val failed: Boolean = false,
         val endReached: Boolean = false,
-        /** The saved scan titles were read from the cache for this section and these filters. */
+        /** The saved scan titles were read from the cache for this section. */
         val savedTitlesLoaded: Boolean = false,
     )
 
@@ -112,10 +112,10 @@ class SeeAllTopViewModel @Inject constructor(
         viewModelScope.launch {
             var first = true
             preferences.preferences
-                .map { it.kind to it.filters.forScan(it.kind) } // "Show disliked" only changes the display, not the loading
+                .map { it.kind } // filters are ignored here on purpose
                 .distinctUntilChanged()
-                .collect { (kind, filters) ->
-                    startOver(kind, filters, isFirst = first)
+                .collect { kind ->
+                    startOver(kind, isFirst = first)
                     first = false
                     ready.complete(Unit)
                 }
@@ -142,26 +142,25 @@ class SeeAllTopViewModel @Inject constructor(
 
     private fun nextPage(): Int = savedState[KEY_NEXT_PAGE] ?: FIRST_LAZY_PAGE
 
-    private suspend fun startOver(kind: TitleKind, filters: Filters, isFirst: Boolean) {
+    private suspend fun startOver(kind: TitleKind, isFirst: Boolean) {
         // The very first call is the start of the screen: keep a load that was already asked for and the saved page
         // number (the saved titles in the cache already include earlier loads).
         if (!isFirst) {
             loadJob?.cancel()
             savedState[KEY_NEXT_PAGE] = FIRST_LAZY_PAGE
         }
-        // Publish the NEW section and filters first: the cache read below suspends, and a scroll in that gap must
-        // not start a load for the old ones.
+        // Publish the NEW section first: the cache read below suspends, and a scroll in that gap must not start a load
+        // for the old one.
         val keepLoading = isFirst && loadJob?.isActive == true
-        session.value = Session(kind, filters, isLoading = keepLoading)
-        val saved = visibleSavedTitles(kind, filters)
+        session.value = Session(kind, isLoading = keepLoading)
+        val saved = visibleSavedTitles(kind)
         session.value = session.value.copy(scanTitles = saved, savedTitlesLoaded = true)
     }
 
-    /** The titles the scan saved, with the same rules as the Top row. */
-    private suspend fun visibleSavedTitles(kind: TitleKind, filters: Filters): List<Title> {
+    /** The titles the scan saved: the relevance rule of the Top row, but no filters. */
+    private suspend fun visibleSavedTitles(kind: TitleKind): List<Title> {
         val today = LocalDate.now(clock)
-        val relevant = cache.load(kind).filter { kind == TitleKind.MOVIE || TitleRelevance.isRelevant(it, today) }
-        return relevant.filter { filters.matches(it) }
+        return cache.load(kind).filter { kind == TitleKind.MOVIE || TitleRelevance.isRelevant(it, today) }
     }
 
     private fun load() {
@@ -170,9 +169,9 @@ class SeeAllTopViewModel @Inject constructor(
             val start = session.value.copy(isLoading = true)
             val knownIds = (start.scanTitles + start.loadedTitles).map { it.id }.toSet()
             session.value = start
-            val result = pager.loadMore(start.kind, start.filters, nextPage(), knownIds)
+            val result = pager.loadMore(start.kind, Filters.NONE, nextPage(), knownIds)
             val current = session.value
-            if (current.kind != start.kind || current.filters != start.filters) return@launch // a newer list took over
+            if (current.kind != start.kind) return@launch // a newer list took over
             savedState[KEY_NEXT_PAGE] = result.nextPage
             session.value = session.value.let { now ->
                 now.copy(

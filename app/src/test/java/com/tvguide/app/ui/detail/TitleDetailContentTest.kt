@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -81,10 +82,11 @@ abstract class TitleDetailContentTestBase {
         watchLaterIds: Set<String> = emptySet(),
         overviewExpanded: Boolean = false,
         onWifi: Boolean = true,
+        lastAiredWatched: Boolean = false,
     ) = TitleDetailUiState(
         ref = TitleRef(title?.id ?: "tt1", kind), title = title, load = load, details = details, episodeTiles = tiles,
         badge = badge, similar = similar, likedIds = likedIds, dislikedIds = dislikedIds, watchLaterIds = watchLaterIds,
-        overviewExpanded = overviewExpanded, onWifi = onWifi,
+        overviewExpanded = overviewExpanded, onWifi = onWifi, lastAiredWatched = lastAiredWatched,
     )
 
     private fun show(state: TitleDetailUiState, actions: TitleDetailActions = TitleDetailActions()) {
@@ -215,6 +217,83 @@ abstract class TitleDetailContentTestBase {
         assertTextMissing("Cast")
         assertTextMissing("Trailer")
         assertTextMissing("Similar")
+    }
+
+    // ---- mark the new episode as watched (design docs/designs/mark-episode-watched) ----
+
+    private fun tilesWith(freshness: EpisodeFreshness) = EpisodeTiles(
+        lastAired = AiredEpisodeTile(EpisodeRef(3, 4), "Cold Open", LocalDate.of(2026, 11, 2), freshness),
+        next = null,
+    )
+
+    /** The tile texts are merged into one node, so the kicker is matched as a part of the text, the button by its click action. */
+    private fun markControl(label: String) = hasText(label, substring = false) and hasClickAction()
+
+    @Test
+    fun `an unwatched new episode offers Mark watched and its kicker has no Watched`() {
+        show(stateOf(tiles = newEpisodeTiles, badge = DetailBadge.NEW_EPISODE))
+        compose.onNode(markControl("Mark watched")).assertExists()
+        assertTextExists("Last aired \u00b7 NEW")
+        assertTextMissing("NEW \u00b7 Watched")
+    }
+
+    @Test
+    fun `a watched new episode says Watched on the button and in the kicker`() {
+        show(stateOf(tiles = newEpisodeTiles, badge = DetailBadge.NEW_EPISODE, lastAiredWatched = true))
+        compose.onNode(markControl("Watched")).assertExists()
+        assertTextExists("Last aired \u00b7 NEW \u00b7 Watched")
+        assertTextMissing("Mark watched")
+    }
+
+    @Test
+    fun `tapping Mark watched asks the screen to toggle once`() {
+        var toggles = 0
+        show(
+            stateOf(tiles = newEpisodeTiles, badge = DetailBadge.NEW_EPISODE),
+            TitleDetailActions(onToggleLastAiredWatched = { toggles++ }),
+        )
+        compose.onNode(markControl("Mark watched")).performClick()
+        assertEquals(1, toggles)
+    }
+
+    @Test
+    fun `tapping Watched again asks the screen to toggle so the mark can be removed`() {
+        var toggles = 0
+        show(
+            stateOf(tiles = newEpisodeTiles, badge = DetailBadge.NEW_EPISODE, lastAiredWatched = true),
+            TitleDetailActions(onToggleLastAiredWatched = { toggles++ }),
+        )
+        compose.onNode(markControl("Watched")).performClick()
+        assertEquals(1, toggles)
+    }
+
+    @Test
+    fun `a recent episode has no watched control`() {
+        show(stateOf(tiles = tilesWith(EpisodeFreshness.RECENT), badge = DetailBadge.RECENT_EPISODE))
+        assertTextExists("Last aired \u00b7 RECENT")
+        assertTextMissing("Mark watched")
+        assertTextMissing("Watched")
+    }
+
+    @Test
+    fun `an old episode has no watched control`() {
+        show(stateOf(tiles = tilesWith(EpisodeFreshness.OLD)))
+        assertTextExists("Last aired")
+        assertTextMissing("Mark watched")
+    }
+
+    @Test
+    fun `a stale watched flag on a recent episode shows nothing`() {
+        // The ViewModel never sets the flag for a non-new episode, but the tile must not trust it either.
+        show(stateOf(tiles = tilesWith(EpisodeFreshness.RECENT), lastAiredWatched = true))
+        assertTextMissing("Watched")
+    }
+
+    @Test
+    fun `only the Last aired tile has a watched control, not Coming soon`() {
+        show(stateOf(tiles = newEpisodeTiles, badge = DetailBadge.NEW_EPISODE))
+        assertTextExists("Coming soon")
+        compose.onAllNodes(markControl("Mark watched")).assertCountEquals(1)
     }
 
     // ---- movie ----
@@ -597,3 +676,47 @@ class TitleDetailContentTabletPortraitTest : TitleDetailContentTestBase()
 /** Tablet landscape. */
 @Config(sdk = [34], qualifiers = "w1280dp-h800dp-land")
 class TitleDetailContentTabletLandscapeTest : TitleDetailContentTestBase()
+
+/**
+ * Under about 320dp wide the Mark watched control shows only its check icon (design: mark-episode-watched), so it
+ * still has to be reachable by its content description and keep working.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w300dp-h640dp-port")
+class TitleDetailContentNarrowPhoneTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val silo = title("tt1", "Silo", service = Service.APPLE_TV_PLUS, genres = listOf("Drama"), year = 2023)
+    private val tiles = EpisodeTiles(
+        lastAired = AiredEpisodeTile(EpisodeRef(3, 4), "Cold Open", LocalDate.of(2026, 11, 2), EpisodeFreshness.NEW),
+        next = null,
+    )
+
+    private fun show(watched: Boolean, actions: TitleDetailActions = TitleDetailActions()) {
+        val details = TitleDetails(silo, "Overview", 55)
+        val state = TitleDetailUiState(
+            ref = TitleRef("tt1", TitleKind.TV), title = silo, load = DetailsState.Loaded(details), details = details,
+            episodeTiles = tiles, badge = DetailBadge.NEW_EPISODE, lastAiredWatched = watched,
+        )
+        compose.setContent { TvGuideTheme { TitleDetailContent(state, actions) } }
+    }
+
+    @Test
+    fun `the control shows only an icon but is found by its description and toggles`() {
+        var toggles = 0
+        show(watched = false, TitleDetailActions(onToggleLastAiredWatched = { toggles++ }))
+
+        compose.onAllNodesWithText("Mark watched").assertCountEquals(0) // no text label
+        compose.onNodeWithTag(BODY_TAG).performScrollToNode(hasContentDescription("Mark watched")) // small screen: scroll to it
+        compose.onNode(hasContentDescription("Mark watched") and hasClickAction()).performClick()
+        assertEquals(1, toggles)
+    }
+
+    @Test
+    fun `the watched icon control is described as Watched and the kicker still says so`() {
+        show(watched = true)
+        compose.onNode(hasContentDescription("Watched") and hasClickAction()).assertExists()
+        compose.onAllNodesWithText("Last aired · NEW · Watched", substring = true).onFirst().assertExists()
+    }
+}

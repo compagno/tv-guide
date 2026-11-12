@@ -81,17 +81,14 @@ fun SeeAllScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val row = state.becauseRow(likedId)
+    val row = state.becauseRowsForSeeAll.firstOrNull { it.becauseOf.id == likedId }
     val title = "Because you liked ${row?.becauseOf?.name ?: ""}".trim()
     val titles = SeeAllLimit.cap(row?.titles.orEmpty())
     val captions = row?.let { r -> titles.associate { it.id to sharedGenres(it, r.becauseOf) } }.orEmpty()
     val likedIds = state.liked.map { it.title.id }.toSet()
-    val filters = state.filters.forKind(state.kind)
-    val filterNames = filters.services.map { it.displayName } + filters.genres
 
     Column(modifier.fillMaxSize()) {
         ScreenBar(title, row?.subtitle(state.kind) ?: "0 similar ${state.kind.plural()}", onBack)
-        FilterSummary(filterNames)
         if (titles.isEmpty()) {
             EmptyMessage("Nothing here yet.")
         } else {
@@ -108,15 +105,12 @@ fun SeeAllForYouScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val titles = SeeAllLimit.cap(state.forYou)
+    val titles = SeeAllLimit.cap(state.forYouForSeeAll)
     val likedIds = state.liked.map { it.title.id }.toSet()
     val likedGenres = state.liked.flatMap { it.title.genres }.map { it.lowercase() }.toSet()
-    val filters = state.filters.forKind(state.kind)
-    val filterNames = filters.services.map { it.displayName } + filters.genres
 
     Column(modifier.fillMaxSize()) {
         ScreenBar(ForYou.TITLE, "${titles.size} ${state.kind.plural()}", onBack)
-        FilterSummary(filterNames)
         if (titles.isEmpty()) {
             EmptyMessage("Nothing here yet.")
         } else {
@@ -181,18 +175,6 @@ internal fun WithBackToTop(
             modifier = Modifier.align(Alignment.TopEnd).padding(top = Spacing.Sm, end = Spacing.Md),
         )
     }
-}
-
-/** "Filtered by: ..." line under the bar of the See all screens. */
-@Composable
-internal fun FilterSummary(filterNames: List<String>) {
-    val layout = LocalLayoutSpec.current
-    Text(
-        if (filterNames.isEmpty()) "No filters applied" else "Filtered by: " + filterNames.joinToString(", "),
-        style = MaterialTheme.typography.bodySmall,
-        color = AppColors.OnMuted,
-        modifier = Modifier.padding(horizontal = layout.gutter).padding(bottom = Spacing.Md),
-    )
 }
 
 internal fun metaLine(title: Title): String =
