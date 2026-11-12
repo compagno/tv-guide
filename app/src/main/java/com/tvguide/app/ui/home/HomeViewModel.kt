@@ -363,10 +363,6 @@ class HomeViewModel @Inject constructor(
         val watchLaterIds = watchLater.map { it.id }.toSet()
         val becauseRows = BecauseYouLiked.rows(relevant, liked, filters, disliked, watchLaterIds)
         val forYou = ForYou.titles(relevant, liked, filters, disliked, watchLaterIds, becauseRows)
-        // See all pages never apply the service and genre filters ("Show disliked" is not one of them).
-        val seeAllFilters = filters.copy(services = emptySet(), genres = emptySet())
-        val becauseRowsForSeeAll = BecauseYouLiked.rows(relevant, liked, seeAllFilters, disliked, watchLaterIds)
-        val forYouForSeeAll = ForYou.titles(relevant, liked, seeAllFilters, disliked, watchLaterIds, becauseRowsForSeeAll)
 
         return HomeUiState(
             kind = kind,
@@ -383,8 +379,6 @@ class HomeViewModel @Inject constructor(
                 rememberedRow(becauseKey(row.becauseOf.id), row.titles)?.let { row.becauseOf.id to it }
             }.toMap(),
             forYou = forYou,
-            becauseRowsForSeeAll = becauseRowsForSeeAll,
-            forYouForSeeAll = forYouForSeeAll,
             forYouShown = rememberedRow(FOR_YOU_KEY, forYou),
             top = top,
             topArranged = arrangedTop(kind, top),

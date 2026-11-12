@@ -190,9 +190,11 @@ fun DislikedMarker(modifier: Modifier = Modifier) {
 @Composable
 fun EpisodeBadge(badge: CardBadge, modifier: Modifier = Modifier) {
     val isNew = badge.kind == EpisodeLineKind.NEW
+    // A watched new episode keeps the NEW look but dimmer, and does not pulse (nothing to draw attention to).
+    val newColor = if (badge.watched) AppColors.NewEpisodeWatched else AppColors.NewEpisode
     // The pulse is a State that is only read while drawing (drawBehind), never in composition: otherwise every NEW
     // badge on screen recomposed 60 times a second, all the time, which made scrolling jittery.
-    val pulse: State<Float> = if (isNew && !rememberReducedMotion()) {
+    val pulse: State<Float> = if (isNew && !badge.watched && !rememberReducedMotion()) {
         rememberInfiniteTransition(label = "badgePulse").animateFloat(
             initialValue = 0f, targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(2_400), RepeatMode.Restart),
@@ -213,7 +215,7 @@ fun EpisodeBadge(badge: CardBadge, modifier: Modifier = Modifier) {
                     // A halo that grows up to 6dp and fades out: the "pulse" of the design.
                     val grow = 6.dp.toPx() * progress
                     drawRoundRect(
-                        color = AppColors.NewEpisode.copy(alpha = 0.53f * (1f - progress)),
+                        color = newColor.copy(alpha = 0.53f * (1f - progress)),
                         topLeft = Offset(-grow, -grow),
                         size = Size(size.width + 2 * grow, size.height + 2 * grow),
                         cornerRadius = CornerRadius(8.dp.toPx() + grow),
@@ -221,7 +223,7 @@ fun EpisodeBadge(badge: CardBadge, modifier: Modifier = Modifier) {
                 }
             }
             .clip(shape)
-            .background(if (isNew) AppColors.NewEpisode else AppColors.SurfaceHighest)
+            .background(if (isNew) newColor else AppColors.SurfaceHighest)
             .padding(horizontal = 7.dp, vertical = 3.dp),
     )
 }

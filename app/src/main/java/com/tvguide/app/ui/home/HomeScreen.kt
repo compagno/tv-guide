@@ -170,7 +170,7 @@ fun HomeScreen(
     val likedIds = remember(state.liked) { state.liked.map { it.title.id }.toSet() }
     val badges = remember(state.liked) {
         state.liked.mapNotNull { item ->
-            EpisodeInfoFormatter.cardBadge(item.episodeInfo)?.let { item.title.id to it }
+            EpisodeInfoFormatter.cardBadge(item.episodeInfo, item.newEpisodeWatched)?.let { item.title.id to it }
         }.toMap()
     }
     val rows = rememberHomeRows(state, reducedMotion)

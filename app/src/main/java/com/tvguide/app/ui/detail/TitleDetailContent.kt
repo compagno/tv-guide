@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -681,19 +682,20 @@ private fun MarkWatchedControl(watched: Boolean, onToggle: () -> Unit) {
     Box(
         Modifier
             // The touch target sticks out of the tile padding so the tile does not grow.
-            .offset(x = Spacing.Md, y = -Spacing.Md)
-            .size(width = WatchedTouchTarget, height = WatchedTouchTarget)
+            .offset(x = Spacing.Sm, y = -Spacing.Md)
+            // Natural width (the label must never be cut off); only the minimum is the touch target size.
+            .defaultMinSize(minWidth = WatchedTouchTarget, minHeight = WatchedTouchTarget)
             .toggleable(value = watched, role = Role.Button, onValueChange = { onToggle() })
             .then(if (iconOnly) Modifier.semantics { contentDescription = label } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.height(WatchedControlHeight).padding(horizontal = Spacing.Xs),
+            Modifier.height(WatchedControlHeight).padding(horizontal = Spacing.Sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.Xs),
         ) {
             Icon(Icons.Filled.Check, contentDescription = null, tint = color, modifier = Modifier.size(WatchedIconSize))
-            if (!iconOnly) Text(label, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+            if (!iconOnly) Text(label, style = MaterialTheme.typography.labelMedium, color = color, softWrap = false)
         }
     }
 }

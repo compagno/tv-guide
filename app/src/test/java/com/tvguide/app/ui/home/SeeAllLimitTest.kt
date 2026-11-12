@@ -171,8 +171,7 @@ class SeeAllLimitNotShownTest {
 
     @Test
     fun `Because grid with more than 500 titles shows only the first 500 and no limit text`() {
-        val row = BecauseRow(title("tt-liked", "Silo"), numbered(0 until 540))
-        val state = HomeUiState(isScanning = false, becauseRows = listOf(row), becauseRowsForSeeAll = listOf(row))
+        val state = HomeUiState(isScanning = false, becauseRows = listOf(BecauseRow(title("tt-liked", "Silo"), numbered(0 until 540))))
         compose.setContent { TvGuideTheme { SeeAllScreen(state, "tt-liked", actions, onBack = {}) } }
 
         compose.onNode(hasScrollAction()).performScrollToIndex(499)
@@ -183,7 +182,7 @@ class SeeAllLimitNotShownTest {
 
     @Test
     fun `For you grid with more than 500 titles shows only the first 500 and no limit text`() {
-        val state = HomeUiState(isScanning = false, forYou = numbered(0 until 540), forYouForSeeAll = numbered(0 until 540))
+        val state = HomeUiState(isScanning = false, forYou = numbered(0 until 540))
         compose.setContent { TvGuideTheme { SeeAllForYouScreen(state, actions, onBack = {}) } }
 
         compose.onNode(hasScrollAction()).performScrollToIndex(499)

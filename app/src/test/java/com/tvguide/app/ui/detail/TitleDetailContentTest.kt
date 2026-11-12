@@ -30,7 +30,13 @@ import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.testutil.title
 import com.tvguide.app.ui.theme.TvGuideTheme
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -718,5 +724,65 @@ class TitleDetailContentNarrowPhoneTest {
         show(watched = true)
         compose.onNode(hasContentDescription("Watched") and hasClickAction()).assertExists()
         compose.onAllNodesWithText("Last aired · NEW · Watched", substring = true).onFirst().assertExists()
+    }
+}
+
+/**
+ * The Mark watched / Watched label must never be cut off (owner screenshot showed "Mar" / "Wat" on a normal phone).
+ * Robolectric draws text with tiny fake glyph widths that do not grow with the font, so the screen density is shrunk
+ * instead: the old fixed 48dp control then becomes narrower than its label. A clipped label is laid out narrower than
+ * the width its own text needs.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h740dp-port")
+class TitleDetailContentLabelNotClippedTest {
+    private val TINY_DENSITY_FACTOR = 0.25f
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val silo = title("tt1", "Silo", service = Service.APPLE_TV_PLUS, genres = listOf("Drama"), year = 2023)
+    private val tiles = EpisodeTiles(
+        lastAired = AiredEpisodeTile(EpisodeRef(3, 4), "Cold Open", LocalDate.of(2026, 11, 2), EpisodeFreshness.NEW),
+        next = null,
+    )
+
+    private fun show(watched: Boolean) {
+        val details = TitleDetails(silo, "Overview", 55)
+        val state = TitleDetailUiState(
+            ref = TitleRef("tt1", TitleKind.TV), title = silo, load = DetailsState.Loaded(details), details = details,
+            episodeTiles = tiles, badge = DetailBadge.NEW_EPISODE, lastAiredWatched = watched,
+        )
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density * TINY_DENSITY_FACTOR)) {
+                TvGuideTheme { TitleDetailContent(state, TitleDetailActions()) }
+            }
+        }
+    }
+
+    private fun assertLabelFullyShown(label: String) {
+        compose.onNodeWithTag(BODY_TAG).performScrollToNode(hasText(label) and hasClickAction())
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNode(hasText(label) and hasClickAction()).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
+            .action?.invoke(results)
+        val layout = results.single()
+        assertEquals(1, layout.lineCount)
+        assertTrue(
+            "label is clipped: width ${layout.size.width} < needed ${layout.multiParagraph.maxIntrinsicWidth}",
+            layout.size.width >= Math.ceil(layout.multiParagraph.maxIntrinsicWidth.toDouble()).toInt(),
+        )
+    }
+
+    @Test
+    fun `the Mark watched label is shown completely`() {
+        show(watched = false)
+        assertLabelFullyShown("Mark watched")
+    }
+
+    @Test
+    fun `the Watched label is shown completely`() {
+        show(watched = true)
+        assertLabelFullyShown("Watched")
     }
 }

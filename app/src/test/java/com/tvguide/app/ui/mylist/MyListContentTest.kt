@@ -1,6 +1,7 @@
 package com.tvguide.app.ui.mylist
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -37,8 +38,10 @@ abstract class MyListContentTestBase {
     private val oldShow = title("tt1", "Old show")
     private val freshShow = title("tt2", "Fresh show")
 
-    private fun entry(title: Title, also: Boolean = false, info: EpisodeInfo = EpisodeInfo.NONE) =
-        MyListEntry(FavouriteItem(title, info), also)
+    private fun entry(title: Title, also: Boolean = false, info: EpisodeInfo = EpisodeInfo.NONE, watched: Boolean = false) =
+        MyListEntry(FavouriteItem(title, info, newEpisodeWatched = watched), also)
+
+    private val newEpisodeInfo = EpisodeInfo(newEpisode = EpisodeRef(3, 4), upcoming = null)
 
     private fun show(state: MyListUiState, actions: MyListActions = MyListActions()) {
         compose.setContent { TvGuideTheme { MyListContent(state, actions) } }
@@ -119,6 +122,36 @@ abstract class MyListContentTestBase {
         compose.onAllNodesWithText("Old show").onFirst().performClick()
 
         assertEquals(listOf(oldShow), opened)
+    }
+
+    @Test
+    fun `Liked card with a watched new episode shows a faint Watched label`() {
+        show(MyListUiState(list = likedList, count = 1, entries = listOf(entry(oldShow, info = newEpisodeInfo, watched = true))))
+        compose.onAllNodesWithText("Watched").assertCountEquals(1)
+    }
+
+    @Test
+    fun `the Watched label is not a button and the card keeps its click`() {
+        val opened = mutableListOf<Title>()
+        show(
+            MyListUiState(list = likedList, count = 1, entries = listOf(entry(oldShow, info = newEpisodeInfo, watched = true))),
+            MyListActions(onOpenTitle = { opened += it }),
+        )
+        compose.onNode(hasText("Watched"), useUnmergedTree = true).assertHasNoClickAction()
+        compose.onNode(hasText("Watched"), useUnmergedTree = true).performClick() // taps the card behind the label
+        assertEquals(listOf(oldShow), opened)
+    }
+
+    @Test
+    fun `Liked card with an unwatched new episode shows no Watched label`() {
+        show(MyListUiState(list = likedList, count = 1, entries = listOf(entry(oldShow, info = newEpisodeInfo))))
+        compose.onAllNodesWithText("Watched").assertCountEquals(0)
+    }
+
+    @Test
+    fun `Watch later cards never show the Watched label`() {
+        show(MyListUiState(list = laterList, count = 1, entries = listOf(entry(oldShow, info = newEpisodeInfo, watched = true))))
+        compose.onAllNodesWithText("Watched").assertCountEquals(0)
     }
 
     @Test
