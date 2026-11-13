@@ -49,7 +49,7 @@ class ListsExporterCollectionsTest {
         makeCollection("Road trip", a, b)
         val selection = ExportSelection.initial(transfer.counts(), transfer.collectionCounts())
         val result = exporter.export(selection) as ExportResult.Success
-        assertEquals("tv-guide-export-2026-11-07.json", result.file.fileName)
+        assertEquals("nudge-export-2026-11-07.json", result.file.fileName)
         assertEquals(2, result.titleCount)
         assertEquals(listOf("Road trip"), decoded().collections.map { it.name })
     }
@@ -69,7 +69,7 @@ class ListsExporterCollectionsTest {
         val id = makeCollection("Sunday night", a, b)
         makeCollection("Other", a)
         val result = exporter.exportCollection(id) as ExportResult.Success
-        assertEquals("tv-guide-collection-sunday-night-2026-11-07.json", result.file.fileName)
+        assertEquals("nudge-collection-sunday-night-2026-11-07.json", result.file.fileName)
         assertEquals(2, result.titleCount)
         val file = decoded()
         assertEquals(listOf("Sunday night"), file.collections.map { it.name })
@@ -112,7 +112,7 @@ class ListsExporterCollectionsTest {
         makeCollection("Empty")
         makeCollection("Two", a, b)
         val result = exporter.exportAllCollections() as ExportResult.Success
-        assertEquals("tv-guide-collections-2026-11-07.json", result.file.fileName)
+        assertEquals("nudge-collections-2026-11-07.json", result.file.fileName)
         assertEquals(3, result.titleCount)
         assertEquals(setOf("One", "Two"), decoded().collections.map { it.name }.toSet())
     }

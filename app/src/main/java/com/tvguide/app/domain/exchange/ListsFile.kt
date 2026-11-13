@@ -52,17 +52,17 @@ sealed interface DecodeResult {
     data class NewerVersion(val version: Int) : DecodeResult
 }
 
-/** Names the export files after the day they were made, e.g. `tv-guide-export-2026-11-06.json`. */
+/** Names the export files after the day they were made, e.g. `nudge-export-2026-11-06.json`. */
 object ExportFileName {
     /** File name of the main export made on [date]. */
-    fun forDate(date: LocalDate): String = "tv-guide-export-$date.json"
+    fun forDate(date: LocalDate): String = "nudge-export-$date.json"
 
-    /** Quick share of one collection: `tv-guide-collection-<name>-<date>.json`, the name in lower case with dashes. */
+    /** Quick share of one collection: `nudge-collection-<name>-<date>.json`, the name in lower case with dashes. */
     fun forCollection(name: String, date: LocalDate): String {
         val slug = name.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
-        return if (slug.isEmpty()) "tv-guide-collection-$date.json" else "tv-guide-collection-$slug-$date.json"
+        return if (slug.isEmpty()) "nudge-collection-$date.json" else "nudge-collection-$slug-$date.json"
     }
 
     /** Quick share of all collections. */
-    fun forAllCollections(date: LocalDate): String = "tv-guide-collections-$date.json"
+    fun forAllCollections(date: LocalDate): String = "nudge-collections-$date.json"
 }
