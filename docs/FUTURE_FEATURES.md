@@ -33,3 +33,9 @@ Going show → cast member → another show etc. means pressing back many times 
 ### 6. Give the app a better name
 The app needs a better name than the current one. Suggest some options when it starts.
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
+
+### 7. Demo video explaining how to use the app
+A short demo video that explains how to use the app, focused on its USP (to be confirmed with the owner when it starts).
+- Likely build: `adb shell screenrecord` on an emulator or phone, scripted `adb` taps and swipes to drive the app, `ffmpeg` to trim, join and caption the clips.
+- Needs `adb`, `ffmpeg`, and an emulator or phone on Wi-Fi (scans are Wi-Fi only).
+- Use the designer? Not yet answered (ask when it starts). Not approved for building.
