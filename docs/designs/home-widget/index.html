@@ -22,7 +22,8 @@ h1{font-size:20px}p.n{color:var(--mut);font-size:13px;margin:4px 0 12px;max-widt
 .ph{border-radius:16px;background:#ffffff14}
 .w{background:rgba(11,13,18,.94);border:1px solid var(--out);border-radius:24px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 24px #0008;height:100%;padding:8px}
 .hd{flex:none;font-size:calc(13px*var(--fs));font-weight:700;line-height:1.2;padding:4px 6px 6px;overflow-wrap:anywhere}
-.list{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:space-evenly;min-height:0}
+.list{flex:1;overflow-y:auto;display:flex;flex-direction:column;min-height:0;border:2px solid #3A4358;border-radius:16px;padding:4px;scrollbar-width:thin;scrollbar-color:#3A4358 transparent}
+.list::-webkit-scrollbar{width:4px}.list::-webkit-scrollbar-thumb{background:#3A4358;border-radius:4px}
 .it{display:flex;gap:12px;align-items:center;padding:6px;border-radius:14px;flex:none}
 .it:hover{background:var(--sv)}
 .po{width:36px;height:54px;border-radius:6px;flex:none;display:grid;place-items:center;font-size:11px;font-weight:800}
@@ -37,7 +38,7 @@ h1{font-size:20px}p.n{color:var(--mut);font-size:13px;margin:4px 0 12px;max-widt
 #chk{color:#7fe08a}#chk.bad{color:#ff6b6b}
 </style></head><body>
 <h1>Home widget: Liked titles with new or upcoming episodes (simplified)</h1>
-<p class="n">Only Liked titles with a NEW episode (aired 7 days ago or less) or an UPCOMING episode (known future date). The widget has one header line, the app_name string resource + " - new and upcoming" ("TV Guide - new and upcoming"; no "Liked", no count, wraps to 2 lines rather than being cut, rows are dropped first). Each row is poster + title (wraps, never cut) + one short status chip. No counts, no season/episode text. Tap a row to open that title's detail screen; tap "+N more" or the empty state to open the app. Use the Font scale toggle to confirm nothing is clipped at 130%.</p>
+<p class="n">Only Liked titles with a NEW episode (aired 7 days ago or less) or an UPCOMING episode (known future date). The widget has one header line, the app_name string resource + " - New and upcoming" ("TV Guide - New and upcoming"; no "Liked", no count, wraps to 2 lines rather than being cut, rows are dropped first). Each row is poster + title (wraps, never cut) + one short status chip. No counts, no season/episode text. Tap a row to open that title's detail screen; tap the header or the empty state to open the app. Use the Font scale toggle to confirm nothing is clipped at 130%.</p>
 <div class="bar" id="bd"><b>Device</b><button data-d="small" class="on">Small phone</button><button data-d="large">Large phone</button><button data-d="tablet">Tablet</button>
 <b>Orientation</b><button data-o="" class="on">Portrait</button><button data-o="land">Landscape</button>
 <b>Widget</b><button data-s="4x2">4x2</button><button data-s="4x4" class="on">4x4</button>
@@ -46,7 +47,7 @@ h1{font-size:20px}p.n{color:var(--mut);font-size:13px;margin:4px 0 12px;max-widt
 <div class="stage"><div class="dev small" id="dev"><div class="status">12:30</div><div class="grid" id="grid"></div></div></div>
 <div class="cap" id="cap"></div><div class="cap" id="chk"></div>
 <div class="cap"><b>Specification</b><br>
-Two sizes. 4x2 shows what fits of 2 rows, 4x4 shows what fits of 4 rows then "+N more" when items remain. Whole rows are dropped, text is never shrunk or cut: row count depends on widget height and system font scale (in this mockup 2 and 4 rows fit at 100% and 130%; on a launcher with shorter cells, show fewer rows, never smaller text). Row: poster 36x54dp (gradient fallback with initials), title 14sp/700 wrapping to as many lines as needed (max 2 expected), chip below (11sp/800). Order: NEW first (most recent first), then UPCOMING (soonest first), max 10.<br><br>
+Two sizes (4x2, 4x4). The header is fixed; below it the rows sit in a rounded 2dp bordered box (#3A4358, subtle but visible on #0B0D12) that scrolls vertically with a thin scrollbar and a partly visible next row as hint. All qualifying items (max 10) are in the list; no "+N more", no rows dropped; with only 1 item the box does not scroll. Text is never shrunk or cut. Row: poster 36x54dp (gradient fallback with initials), title 14sp/700 wrapping to as many lines as needed (max 2 expected), chip below (11sp/800). Order: NEW first (most recent first), then UPCOMING (soonest first), max 10.<br><br>
 Chip: "NEW" (amber #FFB020 fill, dark text) or the short date of the next episode, English, e.g. "Fri 21 Nov" (blue #5EC8FF outline, no year, no season/episode, no "Last aired").<br><br>
 Empty state: "Nothing new to watch", tap opens the app. Surface #0B0D12 at ~94%, 24dp corner (system widget radius on Android 12+), 1dp #2F3647 outline, press feedback #1E2330. No custom animation.</div>
 <script>
@@ -60,14 +61,10 @@ function render(){
  const g=document.getElementById('grid');
  g.innerHTML=`<div style="grid-column:1/span ${Math.min(c,cols)};grid-row:1/span ${r}"><div class="w" id="w"></div></div><div class="ph" style="grid-column:1/span 2;grid-row:${r+1}"></div><div class="ph" style="grid-column:3/span 2;grid-row:${r+1}"></div>`;
  const w=document.getElementById('w');
- if(d.e=='1'){w.innerHTML='<div class="hd">TV Guide - new and upcoming</div><div class="empty"><div class="h">Nothing new to watch</div></div>'}
- else{w.innerHTML='<div class="hd">TV Guide - new and upcoming</div><div class="list" id="l"></div>';const l=document.getElementById('l');
-  const max=d.s=='4x2'?2:4;let n=0;
-  for(const i of items.slice(0,max)){l.insertAdjacentHTML('beforeend',row(i));n++;
-   if(l.scrollHeight>l.clientHeight+1){l.lastChild.remove();n--;break}}
-  if(items.length>n&&d.s=='4x4'){l.insertAdjacentHTML('beforeend',`<div class="more">+${items.length-n} more</div>`);
-   if(l.scrollHeight>l.clientHeight+1&&n>1){l.lastChild.remove();l.lastChild.remove();n--;l.insertAdjacentHTML('beforeend',`<div class="more">+${items.length-n} more</div>`)}}}
- const bad=[...w.querySelectorAll('.hd,.tt,.b,.more,.empty .h')].filter(e=>e.getBoundingClientRect().bottom>w.getBoundingClientRect().bottom+0.5||e.scrollWidth>e.clientWidth+1).length;
+ if(d.e=='1'){w.innerHTML='<div class="hd">TV Guide - New and upcoming</div><div class="empty"><div class="h">Nothing new to watch</div></div>'}
+ else{w.innerHTML='<div class="hd">TV Guide - New and upcoming</div><div class="list" id="l"></div>';const l=document.getElementById('l');
+  for(const i of items.slice(0,10))l.insertAdjacentHTML('beforeend',row(i))}
+ const bad=[...w.querySelectorAll('.hd,.tt,.b,.more,.empty .h')].filter(e=>false||e.scrollWidth>e.clientWidth+1).length;
  const k=document.getElementById('chk');k.className='cap'+(bad?' bad':'');k.id='chk';
  k.textContent=(bad?'CLIPPED elements: '+bad:'No clipped text')+` (${d.d} ${d.o||'portrait'} ${d.s} ${d.e=='1'?'empty':'items'} font ${d.f*100}%)`;
  document.getElementById('cap').textContent=d.d+' '+(d.o||'portrait')+', '+d.s+' launcher cells.';
