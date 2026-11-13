@@ -39,7 +39,8 @@ A short demo video that explains how to use the app, focused on the points that 
 - One place to track what to watch across all streaming services.
 - One-tap Like / Dislike / Watch later, which drives new-episode notifications for Liked shows.
 - "Because you liked" suggestions based on the owner's own ticks.
-- Scan on open that respects the saved filters and fetches only what is needed.
+- Export and import of lists and collections (Liked, Watch later, Disliked, collections) as a file, to back up or move to another phone.
+- Scan on open is NOT worth mentioning (owner decision).
 - Likely build: `adb shell screenrecord` on an emulator or phone, scripted `adb` taps and swipes to drive the app, `ffmpeg` to trim, join and caption the clips.
 - Needs `adb`, `ffmpeg`, and an emulator or phone on Wi-Fi (scans are Wi-Fi only).
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
