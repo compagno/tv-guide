@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home widget - Liked with new or upcoming episodes</title>
+<style>
+:root{--bg:#0B0D12;--surf:#141822;--sv:#1E2330;--hi:#2A3040;--out:#2F3647;--on:#F2F4F8;--mut:#9AA3B5;--acc:#8B7BFF;--sec:#5EC8FF;--new:#FFB020;--like:#FF4D79}
+*{box-sizing:border-box;margin:0}
+body{background:#05060a;color:var(--on);font:15px Roboto,system-ui,sans-serif;padding:16px}
+h1{font-size:20px}p.n{color:var(--mut);font-size:13px;margin:4px 0 12px;max-width:900px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.bar button{background:var(--sv);color:var(--on);border:1px solid var(--out);border-radius:99px;padding:8px 14px;font-size:13px;cursor:pointer}
+.bar button.on{background:var(--acc);color:#0B0D12;border-color:var(--acc)}
+.bar b{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:1px;align-self:center;margin-left:8px}
+.stage{display:flex;justify-content:center;padding:16px 0;overflow:auto}
+.dev{background:linear-gradient(160deg,#1b2a4a,#3a2a5a 55%,#12303a);border:8px solid #000;border-radius:32px;position:relative;overflow:hidden;flex:none;transition:all .28s cubic-bezier(.2,0,0,1)}
+.dev.small{width:320px;height:640px;--cols:4;--cell:70px}
+.dev.large{width:412px;height:860px;--cols:4;--cell:86px}
+.dev.tablet{width:800px;height:1180px;--cols:6;--cell:112px;border-radius:24px}
+.dev.small.land{width:640px;height:320px;--cols:8;--cell:50px}
+.dev.large.land{width:860px;height:412px;--cols:8;--cell:58px}
+.dev.tablet.land{width:1180px;height:800px;--cols:8;--cell:100px}
+.status{font-size:12px;padding:8px 16px;color:#fff9}
+.grid{position:absolute;inset:36px 12px 12px;display:grid;gap:8px;grid-template-columns:repeat(var(--cols),1fr);grid-auto-rows:var(--cell)}
+.ph{border-radius:16px;background:#ffffff14}
+.w{background:rgba(11,13,18,.94);border:1px solid var(--out);border-radius:24px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 24px #0008;height:100%}
+.wh{display:flex;align-items:center;gap:8px;padding:10px 14px 6px}
+.wh .t{font-size:13px;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--like)}
+.cnt{background:var(--sv);color:var(--mut);border-radius:8px;font-size:11px;padding:2px 8px}
+.list{flex:1;overflow:hidden;padding:0 8px 8px;display:flex;flex-direction:column;gap:2px}
+.it{display:flex;gap:10px;align-items:center;padding:6px;border-radius:14px;min-height:56px}
+.it:hover{background:var(--sv)}
+.po{width:36px;aspect-ratio:2/3;border-radius:6px;flex:none;display:grid;place-items:center;font-size:11px;font-weight:800}
+.tx{min-width:0;flex:1}.tt{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st{font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.5px;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+.b.new{background:var(--new);color:#0B0D12}.b.up{background:#5EC8FF26;color:var(--sec);border:1px solid #5EC8FF66}
+.dt{color:var(--mut)}
+.more{font-size:12px;color:var(--acc);text-align:center;padding:4px}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px;gap:4px}
+.empty .ic{font-size:26px;color:var(--mut)}.empty .h{font-weight:700;font-size:14px}.empty .s{font-size:12px;color:var(--mut)}
+.tiles{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 8px}
+.tile{border-radius:12px;position:relative;overflow:hidden;display:flex;align-items:flex-end;font-weight:800;font-size:11px}
+.tile i{position:absolute;inset:0;background:linear-gradient(transparent 40%,#000b)}
+.tile span.t2{position:relative;padding:6px;line-height:1.1}
+.tile .b{position:absolute;top:5px;left:5px;margin:0;z-index:1}
+.cap{font-size:12px;color:var(--mut);max-width:900px;margin:12px auto 0}
+</style></head><body>
+<h1>Home widget: Liked titles with new or upcoming episodes</h1>
+<p class="n">Shows ONLY Liked titles that have a NEW episode (aired 7 days ago or less, amber) or an UPCOMING episode (known future date, blue). Tap an item to open that title's detail screen; tap the header to open the app. Dark cinematic look, tokens from docs/designs/design-system.md. Dates are English with year (EpisodeDateText). No data provider is named.</p>
+<div class="bar" id="bd"><b>Device</b><button data-d="small" class="on">Small phone</button><button data-d="large">Large phone</button><button data-d="tablet">Tablet</button>
+<b>Orientation</b><button data-o="" class="on">Portrait</button><button data-o="land">Landscape</button>
+<b>Widget</b><button data-s="2x2">2x2 tiles</button><button data-s="4x2">4x2 list</button><button data-s="4x4" class="on">4x4 list</button><button data-s="wide">Wide 5x3 (tablet)</button>
+<b>State</b><button data-e="0" class="on">Items</button><button data-e="1">Empty</button></div>
+<div class="stage"><div class="dev small" id="dev"><div class="status">12:30</div><div class="grid" id="grid"></div></div></div>
+<div class="cap" id="cap"></div>
+<div class="cap"><b>Specification</b><br>
+Sizes (resizable, min 2x2): 2x2 shows two poster tiles with NEW / SOON badge and title; 4x2 shows 2 rows; 4x4 shows up to 5 rows plus "+N more" (tap opens My List); wide (tablet, 5x3 and larger) uses two columns of rows. Row = poster thumbnail (36dp x 54dp, gradient fallback with initials), title (14/700, one line), badge + text line (12). Order: NEW first (most recent first), then UPCOMING (soonest first). Max 10 items.<br><br>
+Labels: NEW = amber #FFB020 badge + "S3 E4 - Last aired 11 Nov 2026" (date muted). SOON = blue #5EC8FF outlined badge + "S3 E5 - Fri 21 Nov 2026". Unknown date never qualifies as upcoming. Header: heart dot #FF4D79, "Liked - new and upcoming", count chip.<br><br>
+Empty state: "Nothing new to watch" / "New and upcoming episodes of your Liked shows will show up here." Tap opens the app.<br><br>
+Surface: #0B0D12 at ~94% opacity, 24dp corner (use system widget radius on Android 12+), 1dp outline #2F3647. Press feedback: surfaceVariant #1E2330 (120ms). No custom animation (widgets cannot run the app pulse); system list-update fade only. Text follows system font size; rows clip, never wrap.</div>
+<script>
+const items=[["Severance","new","S3 E4","Last aired 11 Nov 2026","#6a5cff,#1d2b5c"],["The Bear","new","S4 E2","Last aired 8 Nov 2026","#ff7a59,#5a1d2b"],["Slow Horses","up","S5 E1","Fri 21 Nov 2026","#3bb08f,#12303a"],["Andor","up","S3 E6","Wed 3 Dec 2026","#e0b040,#3a2a1a"],["Foundation","up","S4 E1","Fri 12 Dec 2026","#5EC8FF,#1b2a4a"],["Reacher","up","S4 E3","Fri 9 Jan 2027","#c05080,#2a1a3a"],["Silo","up","S3 E1","Fri 16 Jan 2027","#80a0ff,#202040"]];
+const d={d:'small',o:'',s:'4x4',e:'0'};
+const lab=i=>i[1]=='new'?'NEW':'SOON';
+const row=i=>`<div class="it"><div class="po" style="background:linear-gradient(160deg,${i[4]})">${i[0].slice(0,2)}</div><div class="tx"><div class="tt">${i[0]}</div><div class="st"><span class="b ${i[1]}">${lab(i)}</span>${i[2]} <span class="dt">- ${i[3]}</span></div></div></div>`;
+const head=n=>`<div class="wh"><span class="dot"></span><span class="t">Liked - new and upcoming</span><span class="cnt">${n}</span></div>`;
+function widget(){
+ if(d.e=='1')return `<div class="w">${head(0)}<div class="empty"><div class="ic">&#9825;</div><div class="h">Nothing new to watch</div><div class="s">New and upcoming episodes of your Liked shows will show up here.</div></div></div>`;
+ const n=items.length;
+ if(d.s=='2x2')return `<div class="w">${head(n)}<div class="tiles">${items.slice(0,2).map(i=>`<div class="tile" style="background:linear-gradient(160deg,${i[4]})"><span class="b ${i[1]}">${lab(i)}</span><i></i><span class="t2">${i[0]}</span></div>`).join('')}</div></div>`;
+ const rows=d.s=='4x2'?2:d.s=='4x4'?5:6;
+ const shown=items.slice(0,rows);
+ if(d.s=='wide')return `<div class="w">${head(n)}<div class="list" style="flex-direction:row"><div style="width:50%">${shown.slice(0,3).map(row).join('')}</div><div style="width:50%">${shown.slice(3).map(row).join('')}</div></div></div>`;
+ return `<div class="w">${head(n)}<div class="list">${shown.map(row).join('')}${n>rows?`<div class="more">+${n-rows} more</div>`:''}</div></div>`}
+const dims={'2x2':[2,2],'4x2':[4,2],'4x4':[4,4],wide:[5,3]};
+function render(){
+ const dev=document.getElementById('dev');dev.className='dev '+d.d+' '+d.o;
+ const [c,r]=dims[d.s];const cols=+getComputedStyle(dev).getPropertyValue('--cols');
+ const g=document.getElementById('grid');
+ g.innerHTML=`<div style="grid-column:1/span ${Math.min(c,cols)};grid-row:1/span ${r}">${widget()}</div>`+
+  `<div class="ph" style="grid-column:1/span 2;grid-row:${r+1}"></div><div class="ph" style="grid-column:3/span 2;grid-row:${r+1}"></div>`;
+ document.getElementById('cap').textContent=d.d+' '+(d.o||'portrait')+', '+d.s+' launcher cells, '+(d.e=='1'?'empty state':'with items')+'. Layout reflows by widget size, never fixed dp.'}
+document.getElementById('bd').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ for(const k of['d','o','s','e'])if(b.dataset[k]!==undefined){d[k]=b.dataset[k];[...b.parentNode.querySelectorAll('[data-'+k+']')].forEach(x=>x.classList.toggle('on',x==b))}
+ render()};
+render();
+</script></body></html>
