@@ -55,7 +55,7 @@ Posters 2:3. Hero 340-420dp tall on compact, 300-440dp on larger; phone landscap
 - **OfflineIndicator**: small muted line with amber dot, "Offline - showing saved data", under the top bar; shown when on mobile data.
 - **ScanStatusPill**, **Skeletons**, **Snackbar** (with Undo), **BottomNav / NavRail** (Home, My List). There is no Search tab (search field is on Home). Settings is a page in the More menu (see the Settings section below).
 
-## Permanent behaviour (no settings page)
+## Permanent behaviour (scan, notifications)
 - New-episode alerts are always on.
 - Scan on open is always on, per section (TV Shows / Movies). Switching section starts a new scan for that section, skipped if it was scanned in the last 24h. Scans respect the saved filters.
 - Scans run on Wi-Fi only. On mobile data the previous saved data is shown with the OfflineIndicator.

@@ -94,7 +94,7 @@ fun SettingsContent(
                 SettingsGroup("Data") {
                     SwitchRow(
                         label = "Always use mobile data when Wi-Fi is unavailable",
-                        subtitle = "Off: scans and loading wait for Wi-Fi",
+                        subtitle = "Scans, search and details load over mobile data instead of waiting for Wi-Fi. This can use your data plan. A notice reminds you while it is active.",
                         checked = state.useMobileData,
                         onCheckedChange = onUseMobileDataChange,
                     )
@@ -102,13 +102,13 @@ fun SettingsContent(
                 SettingsGroup("Navigation") {
                     SwitchRow(
                         label = "Auto-hide bottom bar when not on Home",
-                        subtitle = "Drag up from the bottom edge to show it",
+                        subtitle = "The bar stays on Home. On other pages, drag up from the bottom edge to show it.",
                         checked = state.autoHideBottomBar,
                         onCheckedChange = onAutoHideBottomBarChange,
                     )
                 }
                 SettingsGroup("Alerts and about") {
-                    LinkRow(Icons.Filled.Notifications, "New-episode notifications", "Opens Android settings", onOpenNotificationSettings)
+                    LinkRow(Icons.Filled.Notifications, "New-episode notifications", "Open Android settings to change or turn off", onOpenNotificationSettings)
                     InfoRow(Icons.Filled.Info, "About", "Version $versionName")
                 }
             }

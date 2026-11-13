@@ -132,7 +132,7 @@ fun AppShell(
     val goWatchLater = { onStackChange(stack.selectTopLevel(AppDestination.WatchLater)) }
     val openMore = { showMore = true }
 
-    val autoHide = rememberAutoHideState(autoHideBottomBar, stack.current)
+    val autoHide = rememberAutoHideState(autoHideBottomBar, stack.current, menuOpen = showMore)
     val barShown = BottomBarVisibility.isShown(autoHideBottomBar, stack.current, autoHide.reveal, autoHide.nowMillis)
     val handleShown = BottomBarVisibility.showsHandle(autoHideBottomBar, stack.current, autoHide.reveal, autoHide.nowMillis)
 
@@ -330,13 +330,16 @@ private class AutoHideState(private val scope: CoroutineScope, hintHolder: Mutab
 }
 
 @Composable
-private fun rememberAutoHideState(autoHide: Boolean, page: AppDestination): AutoHideState {
+private fun rememberAutoHideState(autoHide: Boolean, page: AppDestination, menuOpen: Boolean): AutoHideState {
     val scope = rememberCoroutineScope()
     val hintHolder = rememberSaveable { mutableStateOf(HintState.NOT_YET) }
     val state = remember { AutoHideState(scope, hintHolder) }
-    // After 4 seconds untouched the clock moves on, which ends the reveal.
-    LaunchedEffect(state.reveal) {
-        if (state.reveal == BottomBarReveal()) return@LaunchedEffect
+    // A hint that was on screen when the screen was recreated (rotation) is over: its timer is gone.
+    LaunchedEffect(Unit) { if (state.hint == HintState.SHOWING) state.hint = HintState.DONE }
+    // After 4 seconds untouched the clock moves on, which ends the reveal. While the More menu is open the bar is in
+    // use, so the countdown waits and starts again (4 fresh seconds) when the menu closes.
+    LaunchedEffect(state.reveal, menuOpen) {
+        if (state.reveal == BottomBarReveal() || menuOpen) return@LaunchedEffect
         delay(BottomBarReveal.AUTO_HIDE_MILLIS)
         state.nowMillis = withFrameMillis { it }
     }
@@ -348,8 +351,12 @@ private fun rememberAutoHideState(autoHide: Boolean, page: AppDestination): Auto
     LaunchedEffect(handleVisible) {
         if (!handleVisible || state.hint != HintState.NOT_YET) return@LaunchedEffect
         state.hint = HintState.SHOWING
-        delay(HINT_MILLIS)
-        state.hint = HintState.DONE
+        try {
+            delay(HINT_MILLIS)
+        } finally {
+            // Also when this effect is cancelled early (the bar was revealed, the page changed): never stuck on SHOWING.
+            state.hint = HintState.DONE
+        }
     }
     return state
 }

@@ -164,6 +164,39 @@ abstract class AppShellTestBase {
     }
 
     @Test
+    fun `the hint pill shows at first, and once it was cut short it never comes back`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TvGuideTheme {
+                AppShell(NavigationStack().selectTopLevel(AppDestination.Liked), {}, autoHideBottomBar = true) { Text("showing Liked") }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText("Drag up from the bottom edge to show the bar").assertExists()
+
+        // Revealing the bar cuts the 3.5 seconds short; when the bar hides again the pill must stay gone.
+        compose.onNodeWithContentDescription("Show navigation").performClick()
+        settleAnimations()
+        compose.mainClock.advanceTimeBy(6_000)
+        compose.waitForIdle()
+
+        compose.onAllNodesWithContentDescription("Show navigation").assertCountEquals(1)
+        compose.onAllNodesWithText("Drag up from the bottom edge to show the bar").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the 4 second timer does not hide the bar while the More menu is open`() {
+        showAutoHideOnLiked()
+        compose.onAllNodesWithText("More").onFirst().performClick()
+        compose.waitForIdle()
+
+        compose.mainClock.advanceTimeBy(6_000)
+        compose.waitForIdle()
+
+        compose.onAllNodesWithText("Home").onFirst().assertExists()
+    }
+
+    @Test
     fun `a tap outside the bar hides it at once`() {
         showAutoHideOnLiked()
         compose.onNodeWithText("showing Liked").performClick()
