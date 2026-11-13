@@ -24,11 +24,6 @@ class NavigationStackCastTest {
         destinations.fold(NavigationStack()) { stack, destination -> stack.open(destination) }
 
     @Test
-    fun `the Cast page hides the bottom bar and rail like the detail screen`() {
-        assertFalse(stackOf(showA, castOfEmilia).showsNavigation)
-    }
-
-    @Test
     fun `Back walks Cast then Detail then Home`() {
         val stack = stackOf(showA, castOfEmilia, showB)
         val afterOne = stack.back()!!

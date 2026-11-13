@@ -156,7 +156,7 @@ internal fun openShareSheet(context: Context, file: ExportedFile): Boolean {
 }
 
 @Composable
-private fun ExchangePage(
+internal fun ExchangePage(
     state: ExportImportUiState,
     onToggleList: (TransferList) -> Unit,
     onToggleCollection: (Long) -> Unit,
@@ -427,7 +427,7 @@ private fun ExportRow(
     ) {
         Icon(icon, contentDescription = null, tint = AppColors.OnBackground, modifier = iconModifier.size(20.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
         }
         if (canTick) TickBox(ticked)

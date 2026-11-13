@@ -53,7 +53,7 @@ Posters 2:3. Hero 340-420dp tall on compact, 300-440dp on larger; phone landscap
 - Episode states: NEW (amber, pulsing) for <= 7 days; RECENT (neutral badge, e.g. "RECENT S3 E2") for 8-30 days; on My List "New episode: Season 3, Episode 4" (amber) or "Recent episode: Season 3, Episode 2" (muted). Older than 30 days shows no badge.
 - **BackToTopButton**: 40dp accent circle, top right below the top bar, appears after scrolling about 700dp, fades/scales in and out (220ms), jumps instantly to top.
 - **OfflineIndicator**: small muted line with amber dot, "Offline - showing saved data", under the top bar; shown when on mobile data.
-- **ScanStatusPill**, **Skeletons**, **Snackbar** (with Undo), **BottomNav / NavRail** (Home, My List). There is no Search tab (search field is on Home) and no Settings page.
+- **ScanStatusPill**, **Skeletons**, **Snackbar** (with Undo), **BottomNav / NavRail** (Home, My List). There is no Search tab (search field is on Home). Settings is a page in the More menu (see the Settings section below).
 
 ## Permanent behaviour (no settings page)
 - New-episode alerts are always on.

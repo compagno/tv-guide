@@ -38,7 +38,7 @@ abstract class MoreMenuDislikedTestBase {
             TvGuideTheme {
                 MoreMenu(
                     asPopup = asPopup, dislikedCount = dislikedCount, collectionCount = 0, onDismiss = {},
-                    onOpenDisliked = onOpenDisliked, onOpenCollections = {}, onOpenExportImport = onOpenExportImport,
+                    onOpenDisliked = onOpenDisliked, onOpenCollections = {}, onOpenExportImport = onOpenExportImport, onOpenSettings = {},
                 )
             }
         }

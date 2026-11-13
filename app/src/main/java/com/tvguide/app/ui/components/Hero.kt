@@ -278,7 +278,7 @@ private fun HeroSlide(
                     modifier = Modifier.fillMaxWidth(textWidthFraction),
                     style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.sp),
                     color = AppColors.AccentSecondary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 val titleSize = layout.heroTitleSize(heroWidth)
@@ -286,7 +286,8 @@ private fun HeroSlide(
                     title.name,
                     style = MaterialTheme.typography.headlineLarge.copy(fontSize = titleSize, lineHeight = titleSize * 1.1f),
                     color = AppColors.OnBackground,
-                    maxLines = 2,
+                    // Three lines for a long title; short landscape screens keep two so the buttons stay visible.
+                    maxLines = if (layout.isShort) 2 else 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(textWidthFraction).padding(vertical = if (layout.isShort) Spacing.Xs else Spacing.Sm),
                 )

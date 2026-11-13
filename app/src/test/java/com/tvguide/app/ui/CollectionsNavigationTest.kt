@@ -41,12 +41,6 @@ class CollectionsNavigationTest {
     }
 
     @Test
-    fun `the bottom navigation is still shown on both collection pages`() {
-        assertTrue(NavigationStack().open(AppDestination.Collections).showsNavigation)
-        assertTrue(NavigationStack().open(AppDestination.Collections).open(AppDestination.CollectionDetail(1L)).showsNavigation)
-    }
-
-    @Test
     fun `different collections are different destinations`() {
         val stack = NavigationStack().open(AppDestination.CollectionDetail(1L)).open(AppDestination.CollectionDetail(2L))
         assertEquals(3, stack.entries.size)

@@ -37,6 +37,9 @@ import com.tvguide.app.ui.home.SeeAllScreen
 import com.tvguide.app.ui.home.SeeAllTopScreen
 import com.tvguide.app.ui.mylist.MyListScreen
 import com.tvguide.app.ui.search.SearchActions
+import com.tvguide.app.ui.notice.MobileDataNoticeViewModel
+import com.tvguide.app.ui.settings.SettingsScreen
+import com.tvguide.app.ui.settings.SettingsViewModel
 import com.tvguide.app.ui.search.SearchViewModel
 import com.tvguide.app.ui.theme.Motion
 import kotlinx.coroutines.delay
@@ -51,6 +54,10 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val dislikedCount by viewModel.dislikedCount.collectAsStateWithLifecycle()
     val collectionsApp: CollectionsAppViewModel = hiltViewModel()
+    val noticeViewModel: MobileDataNoticeViewModel = hiltViewModel()
+    val settingsViewModel: SettingsViewModel = hiltViewModel()
+    val noticeVisible by noticeViewModel.visible.collectAsStateWithLifecycle()
+    val settings by settingsViewModel.state.collectAsStateWithLifecycle()
     val collections by collectionsApp.collections.collectAsStateWithLifecycle()
     val search by searchViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHost = remember { SnackbarHostState() }
@@ -120,6 +127,26 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         onToggleLike = viewModel::toggleLike,
         onTitleClick = ::openDetail,
     )
+    /** "Turn off" on the notice: switch the setting off and offer Undo for 3 seconds. */
+    fun turnOffMobileData() {
+        noticeViewModel.turnOff()
+        scope.launch {
+            val autoDismiss = launch {
+                delay(Motion.SNACKBAR_MS)
+                snackbarHost.currentSnackbarData?.dismiss()
+            }
+            val result = snackbarHost.showSnackbar("Mobile data turned off. Scans wait for Wi-Fi.", actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
+            autoDismiss.cancel()
+            if (result == SnackbarResult.ActionPerformed) noticeViewModel.undoTurnOff()
+        }
+    }
+
+    /** The X on the notice: hide it until Wi-Fi availability changes, and say so. */
+    fun dismissMobileDataNotice() {
+        noticeViewModel.dismiss()
+        scope.launch { snackbarHost.showBrief("Notice hidden until Wi-Fi changes.") }
+    }
+
     val goBack = { stack.back()?.let(::show); Unit }
     val goHome = { show(stack.selectTopLevel(AppDestination.Home)) }
 
@@ -129,6 +156,10 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
         dislikedCount = dislikedCount,
         collectionCount = collections?.size ?: 0,
         existingCollectionIds = collections?.map { it.id }?.toSet(),
+        autoHideBottomBar = settings.autoHideBottomBar,
+        mobileDataNoticeVisible = noticeVisible,
+        onTurnOffMobileData = ::turnOffMobileData,
+        onDismissMobileDataNotice = ::dismissMobileDataNotice,
         snackbarHost = { SnackbarHost(snackbarHost) { data -> AppSnackbar(data) } },
     ) { destination ->
         when (destination) {
@@ -140,6 +171,7 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
             AppDestination.WatchLater -> MyListScreen(TrackingList.WATCH_LATER, onOpenTitle = ::openDetail, onBrowse = goHome)
             AppDestination.Disliked -> MyListScreen(TrackingList.DISLIKED, onOpenTitle = ::openDetail, onBrowse = goHome, onBack = goBack)
             AppDestination.ExportImport -> ExportImportScreen(snackbarHost)
+            AppDestination.Settings -> SettingsScreen(onBack = goBack)
             AppDestination.Collections -> CollectionsScreen(onOpenCollection = { id -> show(stack.open(AppDestination.CollectionDetail(id))) })
             is AppDestination.CollectionDetail -> CollectionDetailScreen(
                 collectionId = destination.collectionId,

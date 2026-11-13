@@ -66,6 +66,8 @@ import com.tvguide.app.domain.notify.NotifiedEpisodes
 import com.tvguide.app.domain.scan.CatalogSource
 import com.tvguide.app.domain.scan.EnglishOnlyCatalogSource
 import com.tvguide.app.domain.scan.EnglishOnlyPageSource
+import com.tvguide.app.domain.network.MobileDataAwareNetwork
+import com.tvguide.app.domain.network.MobileDataNotice
 import com.tvguide.app.domain.scan.NetworkStatus
 import com.tvguide.app.domain.scan.ResolverServiceEnricher
 import com.tvguide.app.domain.scan.ScanTitles
@@ -244,12 +246,21 @@ object AppModule {
     @Provides @Singleton
     fun androidNetworkStatus(@ApplicationContext context: Context) = AndroidNetworkStatus(context)
 
+    /** What loading and scanning code sees: Wi-Fi, or anywhere when "Always use mobile data" is on. */
     @Provides @Singleton
-    fun networkStatus(network: AndroidNetworkStatus): NetworkStatus = network
+    fun mobileDataAwareNetwork(network: AndroidNetworkStatus, preferences: UserPreferencesStore) =
+        MobileDataAwareNetwork(network, network, preferences)
 
-    /** The live Wi-Fi state (detail screen trailer button). */
     @Provides @Singleton
-    fun wifiMonitor(network: AndroidNetworkStatus): WifiMonitor = network
+    fun networkStatus(network: MobileDataAwareNetwork): NetworkStatus = network
+
+    /** The live "may I load?" state (detail screen trailer button, See all lists). */
+    @Provides @Singleton
+    fun wifiMonitor(network: MobileDataAwareNetwork): WifiMonitor = network
+
+    /** The "Using mobile data" notice needs the REAL Wi-Fi state, so it does not use the two above. */
+    @Provides @Singleton
+    fun mobileDataNotice(network: AndroidNetworkStatus, preferences: UserPreferencesStore) = MobileDataNotice(preferences, network)
 
     /** Detail screen data: Cinemeta + TVmaze online, a saved copy in Room, Wi-Fi only. */
     @Provides @Singleton

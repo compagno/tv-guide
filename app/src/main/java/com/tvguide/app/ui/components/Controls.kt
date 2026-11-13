@@ -342,6 +342,8 @@ fun BackToTopButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 /** Small line shown when saved data is displayed because the device is not on Wi-Fi. */
 @Composable
 fun OfflineIndicator(modifier: Modifier = Modifier) {
+    // The mobile-data strip above the screen already says it, so this line steps aside while the strip shows.
+    if (com.tvguide.app.ui.notice.LocalMobileDataNoticeShown.current) return
     val layout = LocalLayoutSpec.current
     Row(
         modifier.padding(horizontal = layout.gutter).padding(bottom = Spacing.Sm),

@@ -153,7 +153,7 @@ private fun TopBar(name: String, onBack: () -> Unit) {
         IconButton(onClick = onBack, modifier = Modifier.size(Sizes.TouchTarget).clip(CircleShape).background(AppColors.SurfaceVariant)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
         }
-        Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f)) // a person's name is never cut
     }
 }
 

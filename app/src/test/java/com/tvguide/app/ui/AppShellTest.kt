@@ -6,15 +6,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.performSemanticsAction
 import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.ui.theme.TvGuideTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,18 +53,177 @@ abstract class AppShellTestBase {
     }
 
     @Test
-    fun `the detail screen hides the navigation`() {
+    fun `the detail screen keeps the navigation visible so Home is one tap away`() {
         show(NavigationStack().open(detail))
         compose.onAllNodesWithText("showing Detail").onFirst().assertExists()
-        compose.onAllNodesWithText("Home").assertCountEquals(0)
-        compose.onAllNodesWithText("Liked").assertCountEquals(0)
-        compose.onAllNodesWithText("Watch later").assertCountEquals(0)
+        compose.onAllNodesWithText("Home").onFirst().assertExists()
+        compose.onAllNodesWithText("Liked").onFirst().assertExists()
+        compose.onAllNodesWithText("Watch later").onFirst().assertExists()
     }
 
     @Test
-    fun `detail opened from Liked also hides the navigation`() {
-        show(NavigationStack().selectTopLevel(AppDestination.Liked).open(detail))
-        compose.onAllNodesWithText("Liked").assertCountEquals(0)
+    fun `the Cast page keeps the navigation visible too`() {
+        val cast = AppDestination.Cast(com.tvguide.app.domain.cast.PersonRef("Emilia Clarke", 1L, null), TitleRef("tt1", TitleKind.TV))
+        show(NavigationStack().open(detail).open(cast))
+        compose.onAllNodesWithText("Home").onFirst().assertExists()
+    }
+
+    @Test
+    fun `tapping Home on a detail screen goes straight to Home`() {
+        val changes = mutableListOf<NavigationStack>()
+        show(NavigationStack().selectTopLevel(AppDestination.Liked).open(detail)) { changes += it }
+
+        compose.onAllNodesWithText("Home").onFirst().performClick()
+
+        assertEquals(listOf(AppDestination.Home), changes.single().entries)
+    }
+
+    @Test
+    fun `regression guard, already green - tapping the tab that is already open changes nothing`() {
+        val changes = mutableListOf<NavigationStack>()
+        val onLiked = NavigationStack().selectTopLevel(AppDestination.Liked)
+        show(onLiked) { changes += it }
+
+        compose.onAllNodesWithText("Liked").onFirst().performClick()
+
+        // Either nothing is reported, or the very same stack is; a changed stack would be a new behaviour.
+        assertTrue("stack must stay the same, got $changes", changes.isEmpty() || changes.all { it == onLiked })
+    }
+
+    @Test
+    fun `with auto-hide on the detail screen has no bar but a handle to bring it back`() {
+        compose.setContent {
+            TvGuideTheme {
+                AppShell(NavigationStack().open(detail), {}, autoHideBottomBar = true) { Text("showing Detail") }
+            }
+        }
+        compose.onAllNodesWithText("Home").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Show navigation").assertCountEquals(1)
+    }
+
+    @Test
+    fun `with auto-hide on the bar stays on Home`() {
+        compose.setContent {
+            TvGuideTheme {
+                AppShell(NavigationStack(), {}, autoHideBottomBar = true) { Text("showing Home") }
+            }
+        }
+        compose.onAllNodesWithText("Liked").onFirst().assertExists()
+        compose.onAllNodesWithContentDescription("Show navigation").assertCountEquals(0)
+    }
+
+    @Test
+    fun `with auto-hide on tapping the handle reveals the bar`() {
+        compose.setContent {
+            TvGuideTheme {
+                AppShell(NavigationStack().selectTopLevel(AppDestination.Liked), {}, autoHideBottomBar = true) { Text("showing Liked") }
+            }
+        }
+        compose.onNodeWithContentDescription("Show navigation").performClick()
+        compose.onAllNodesWithText("Home").onFirst().assertExists()
+    }
+
+    /**
+     * Auto-hide timing and outside taps. Dragging up from the bottom edge is NOT tested here: a swipe from the system
+     * gesture edge is not reliable in Robolectric, so QA checks the drag on a device; the handle tap above reaches the
+     * same reveal code.
+     */
+    /** Lets the 220 ms slide finish: small clock steps with a sync in between, so every state change is picked up. */
+    private fun settleAnimations() {
+        repeat(10) {
+            compose.mainClock.advanceTimeBy(100)
+            compose.waitForIdle()
+        }
+    }
+
+    private fun showAutoHideOnLiked() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TvGuideTheme {
+                AppShell(NavigationStack().selectTopLevel(AppDestination.Liked), {}, autoHideBottomBar = true) { Text("showing Liked") }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithContentDescription("Show navigation").performClick()
+        compose.mainClock.advanceTimeBy(500) // slide-in
+    }
+
+    @Test
+    fun `a revealed bar is still there just before 4 seconds`() {
+        showAutoHideOnLiked()
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.onAllNodesWithText("Home").onFirst().assertExists()
+    }
+
+    @Test
+    fun `a revealed bar hides again after 4 seconds untouched`() {
+        showAutoHideOnLiked()
+        compose.mainClock.advanceTimeBy(4_000 + 500) // 4s of waiting plus the slide-out
+        compose.onAllNodesWithText("Home").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Show navigation").assertCountEquals(1)
+    }
+
+    @Test
+    fun `a tap outside the bar hides it at once`() {
+        showAutoHideOnLiked()
+        compose.onNodeWithText("showing Liked").performClick()
+        settleAnimations()
+        compose.onAllNodesWithText("Home").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a page change hides a revealed bar`() {
+        var stack by mutableStateOf(NavigationStack().selectTopLevel(AppDestination.Liked))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TvGuideTheme { AppShell(stack, { stack = it }, autoHideBottomBar = true) { Text("showing page") } }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithContentDescription("Show navigation").performClick()
+        settleAnimations()
+
+        compose.runOnIdle { stack = stack.open(detail) }
+        settleAnimations()
+
+        compose.onAllNodesWithText("Home").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the Settings page keeps the bar visible with More selected and Home not`() {
+        show(NavigationStack().open(AppDestination.Settings))
+        compose.onAllNodesWithText("showing Settings").onFirst().assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("More") and androidx.compose.ui.test.isSelectable()).assertIsSelected()
+        compose.onNode(androidx.compose.ui.test.hasText("Home") and androidx.compose.ui.test.isSelectable()).assertIsNotSelected()
+    }
+
+    @Test
+    fun `choosing Settings in the More menu opens it and closes the menu`() {
+        val changes = mutableListOf<NavigationStack>()
+        show(NavigationStack()) { changes += it }
+        compose.onAllNodesWithText("More").onFirst().performClick()
+        // A real touch does not reach the bottom sheet window in Robolectric, so use the semantic click.
+        compose.onNodeWithText("Settings").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+
+        assertEquals(AppDestination.Settings, changes.last().current)
+        compose.onAllNodesWithText("Export and import").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the system Back button closes the More menu without leaving the page`() {
+        var backDispatcher: androidx.activity.OnBackPressedDispatcher? = null
+        val changes = mutableListOf<NavigationStack>()
+        compose.setContent {
+            backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            TvGuideTheme { AppShell(NavigationStack().open(detail), { changes += it }) { Text("content") } }
+        }
+        compose.onAllNodesWithText("More").onFirst().performClick()
+        compose.onNodeWithText("Settings").assertExists()
+
+        compose.runOnUiThread { backDispatcher!!.onBackPressed() }
+        compose.waitForIdle()
+
+        compose.onAllNodesWithText("Settings").assertCountEquals(0)
+        assertTrue("Back only closed the menu", changes.isEmpty())
     }
 
     @Test
@@ -149,6 +314,50 @@ abstract class AppShellTestBase {
 
         compose.onNodeWithText("detail 0").assertExists()
     }
+    private fun showWithNotice(stack: NavigationStack) {
+        compose.setContent {
+            TvGuideTheme {
+                AppShell(stack, {}, mobileDataNoticeVisible = true, onTurnOffMobileData = {}, onDismissMobileDataNotice = {}) { Text("content") }
+            }
+        }
+    }
+
+    @Test
+    fun `the mobile data notice shows on Home when asked`() {
+        showWithNotice(NavigationStack())
+        compose.onNodeWithText("Turn off").assertExists()
+        compose.onNodeWithContentDescription("Dismiss notice").assertExists()
+    }
+
+    @Test
+    fun `the mobile data notice shows on the detail screen too`() {
+        showWithNotice(NavigationStack().open(detail))
+        compose.onNodeWithText("Turn off").assertExists()
+    }
+
+    @Test
+    fun `no notice by default`() {
+        show(NavigationStack())
+        compose.onAllNodesWithText("Turn off").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the notice buttons are passed through`() {
+        var turnedOff = 0
+        var dismissed = 0
+        compose.setContent {
+            TvGuideTheme {
+                AppShell(
+                    NavigationStack(), {}, mobileDataNoticeVisible = true,
+                    onTurnOffMobileData = { turnedOff++ }, onDismissMobileDataNotice = { dismissed++ },
+                ) { Text("content") }
+            }
+        }
+        compose.onNodeWithText("Turn off").performClick()
+        compose.onNodeWithContentDescription("Dismiss notice").performClick()
+        assertEquals(1 to 1, turnedOff to dismissed)
+    }
+
 }
 
 /** Phone portrait: bottom bar. */

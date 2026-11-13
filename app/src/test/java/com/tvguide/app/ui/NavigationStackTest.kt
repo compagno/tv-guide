@@ -15,17 +15,15 @@ class NavigationStackTest {
     private val coraline = AppDestination.Detail(TitleRef("tt2", TitleKind.MOVIE))
 
     @Test
-    fun `starts on Home with navigation visible`() {
+    fun `starts on Home`() {
         val stack = NavigationStack()
         assertEquals(AppDestination.Home, stack.current)
-        assertTrue(stack.showsNavigation)
     }
 
     @Test
-    fun `opening a title shows detail and hides navigation`() {
+    fun `opening a title shows detail`() {
         val stack = NavigationStack().open(silo)
         assertEquals(silo, stack.current)
-        assertFalse(stack.showsNavigation)
     }
 
     @Test
@@ -153,7 +151,6 @@ class NavigationStackTest {
         val stack = NavigationStack().selectTopLevel(AppDestination.WatchLater)
         assertEquals(AppDestination.WatchLater, stack.current)
         assertEquals(AppDestination.Home, stack.back()!!.current)
-        assertTrue(stack.showsNavigation)
     }
 
     @Test

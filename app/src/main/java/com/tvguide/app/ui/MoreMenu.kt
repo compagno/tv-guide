@@ -40,7 +40,9 @@ import androidx.compose.ui.window.PopupProperties
 import com.tvguide.app.ui.collections.CollectionsIcon
 import com.tvguide.app.ui.exchange.IconTile
 import com.tvguide.app.ui.exchange.SwapIcon
+import com.tvguide.app.ui.settings.SettingsIcon
 import com.tvguide.app.ui.theme.AppColors
+import com.tvguide.app.ui.theme.Sizes
 import com.tvguide.app.ui.theme.Spacing
 
 /** Width of the navigation rail plus a small gap: the More popup opens just to its right. */
@@ -49,7 +51,7 @@ private val RailClearance = 88.dp
 /**
  * The "More" menu: a bottom sheet next to the bottom bar, or a small popup beside the rail ([asPopup]).
  * Entries: "Disliked" (first, only while [dislikedCount] is above 0, with the count as subtitle), "Collections"
- * (subtitle with [collectionCount]) and "Export and import".
+ * (subtitle with [collectionCount]), "Export and import" and "Settings" (always last).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,6 +63,7 @@ fun MoreMenu(
     onOpenDisliked: () -> Unit,
     onOpenCollections: () -> Unit,
     onOpenExportImport: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     if (asPopup) {
         val bottomGap = with(LocalDensity.current) { 12.dp.roundToPx() }
@@ -76,7 +79,7 @@ fun MoreMenu(
                 Modifier.width(300.dp).clip(shape).background(AppColors.Surface).border(BorderStroke(1.dp, AppColors.Outline), shape),
             ) {
                 MoreHeading(small = true)
-                Column(Modifier.padding(Spacing.Sm)) { MoreItems(dislikedCount, collectionCount, onOpenDisliked, onOpenCollections, onOpenExportImport) }
+                Column(Modifier.padding(Spacing.Sm)) { MoreItems(dislikedCount, collectionCount, onOpenDisliked, onOpenCollections, onOpenExportImport, onOpenSettings) }
             }
         }
     } else {
@@ -87,7 +90,7 @@ fun MoreMenu(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
             MoreHeading(small = false)
-            Column(Modifier.navigationBarsPadding().padding(start = Spacing.Sm, end = Spacing.Sm, bottom = Spacing.Lg)) { MoreItems(dislikedCount, collectionCount, onOpenDisliked, onOpenCollections, onOpenExportImport) }
+            Column(Modifier.navigationBarsPadding().padding(start = Spacing.Sm, end = Spacing.Sm, bottom = Spacing.Lg)) { MoreItems(dislikedCount, collectionCount, onOpenDisliked, onOpenCollections, onOpenExportImport, onOpenSettings) }
         }
     }
 }
@@ -112,6 +115,7 @@ private fun MoreItems(
     onOpenDisliked: () -> Unit,
     onOpenCollections: () -> Unit,
     onOpenExportImport: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     if (dislikedCount > 0) {
         // The core icon set has only thumb up, so the tile is flipped upside down (as on the Disliked button).
@@ -130,6 +134,7 @@ private fun MoreItems(
         icon = CollectionsIcon,
     )
     MoreItem("Export and import", onOpenExportImport, subtitle = "Lists and collections")
+    MoreItem("Settings", onOpenSettings, subtitle = "Mobile data, navigation, alerts", icon = SettingsIcon)
 }
 
 /** "1 title" / "6 titles". */
@@ -145,7 +150,7 @@ private fun MoreItem(
     iconModifier: Modifier = Modifier,
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick)
+        Modifier.fillMaxWidth().heightIn(min = Sizes.ListRowMinHeight).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.Lg, vertical = Spacing.Md),
         horizontalArrangement = Arrangement.spacedBy(Spacing.Lg),
         verticalAlignment = Alignment.CenterVertically,
