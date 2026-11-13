@@ -12,15 +12,17 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
-import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
@@ -42,7 +44,6 @@ import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.widget.WidgetContent
 import com.tvguide.app.domain.widget.WidgetItem
 import com.tvguide.app.domain.widget.WidgetItemKind
-import com.tvguide.app.domain.widget.WidgetRows
 import com.tvguide.app.ui.OpenTitleIntent
 import com.tvguide.app.ui.theme.AppColors
 
@@ -50,15 +51,16 @@ import com.tvguide.app.ui.theme.AppColors
 private data class WidgetRowModel(val item: WidgetItem, val poster: Bitmap)
 
 /** Everything the widget draws, prepared before drawing (Glance cannot load pictures while drawing). */
-private data class WidgetModel(val header: String, val emptyText: String, val rows: List<WidgetRowModel>, val totalCount: Int)
+private data class WidgetModel(val header: String, val emptyText: String, val rows: List<WidgetRowModel>, val scrolls: Boolean)
 
 /**
  * The home screen widget (design: docs/designs/home-widget): Liked shows with a NEW or UPCOMING episode, one column.
- * It reads saved data only. [SizeMode.Exact] gives the real height so [WidgetRows] can drop whole rows instead of
- * shrinking text.
+ * The header stays fixed; the rows sit in a bordered box that scrolls when there is more than one row. It reads saved
+ * data only, so it never needs the network.
  */
 class TvGuideWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Exact
+    // Single: one layout for every size, because nothing depends on the widget size (the list just scrolls).
+    override val sizeMode: SizeMode = SizeMode.Single
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val model = loadModel(context)
@@ -71,25 +73,30 @@ class TvGuideWidget : GlanceAppWidget() {
             header = context.getString(R.string.widget_header, context.getString(R.string.app_name)),
             emptyText = context.getString(R.string.widget_empty),
             rows = content.items.map { WidgetRowModel(it, WidgetPosterBitmaps.forItem(context, it)) },
-            totalCount = content.totalCount,
+            scrolls = content.scrolls,
         )
     }
 }
 
 private val TextPrimary = ColorProvider(AppColors.OnBackground)
-private val TextAccent = ColorProvider(AppColors.Accent)
 private val TextOnNew = ColorProvider(AppColors.OnNewEpisode)
 private val TextDate = ColorProvider(AppColors.AccentSecondary)
 private val TextOnWatchedNew = ColorProvider(Color.White)
 
 private const val CORNER_POSTER_DP = 6
 private const val POSTER_WIDTH_DP = 36
+private const val POSTER_HEIGHT_DP = 54
+private const val OUTER_PADDING_DP = 8
+private const val HEADER_PADDING_DP = 4
+private const val LIST_PADDING_DP = 4
+private const val ROW_PADDING_DP = 6
+private const val TITLE_CHIP_GAP_DP = 4
 
 @Composable
 private fun WidgetView(model: WidgetModel) {
     val context = LocalContext.current
     val openApp = actionStartActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    val base = GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_background)).padding(WidgetRows.OUTER_PADDING_DP.dp)
+    val base = GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_background)).padding(OUTER_PADDING_DP.dp)
     if (model.rows.isEmpty()) {
         EmptyView(model, base.clickable(openApp))
     } else {
@@ -101,7 +108,7 @@ private fun WidgetView(model: WidgetModel) {
 private fun Header(text: String) {
     Text(
         text = text,
-        modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = WidgetRows.HEADER_PADDING_DP.dp),
+        modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = HEADER_PADDING_DP.dp),
         style = TextStyle(color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold),
     )
 }
@@ -126,25 +133,22 @@ private fun EmptyView(model: WidgetModel, modifier: GlanceModifier) {
 @Composable
 private fun ItemsView(model: WidgetModel, modifier: GlanceModifier, openApp: androidx.glance.action.Action) {
     val context = LocalContext.current
-    // Bigger system text needs more room per row, so the height is divided by the font scale before counting rows.
-    val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
-    val heightDp = (LocalSize.current.height.value / fontScale).toInt()
-    val layout = WidgetRows.rowsFor(heightDp, model.totalCount)
-    val shown = model.rows.take(layout.rows)
-    // Glance allows about 10 direct children per container, so the rows live in ONE inner Column (at most 10 rows)
-    // and the outer Column has just three children: header, rows, "+N more".
     Column(modifier = modifier) {
-        Header(model.header)
-        // Every row gets a slot of equal height with the row centred in it: the free space is shared evenly (design: space-evenly).
-        Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-            shown.forEach { row ->
-                Column(
-                    modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) { ItemRow(context, row) }
+        Box(modifier = GlanceModifier.fillMaxWidth().padding(bottom = HEADER_PADDING_DP.dp).clickable(openApp)) { Header(model.header) }
+        // The border is a drawable with a stroke (Glance cannot draw strokes); it wraps the list below the header.
+        Box(
+            modifier = GlanceModifier.fillMaxWidth().defaultWeight()
+                .background(ImageProvider(R.drawable.widget_list_border)).padding(LIST_PADDING_DP.dp),
+        ) {
+            if (model.scrolls) {
+                // Stable ids keep the scroll position when the widget is redrawn.
+                LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+                    items(model.rows, itemId = { it.item.titleId.hashCode().toLong() }) { row -> ItemRow(context, row) }
+                }
+            } else {
+                ItemRow(context, model.rows.single()) // one item is just shown, nothing to scroll
             }
         }
-        if (layout.showMore) MoreLine(context.getString(R.string.widget_more, model.totalCount - shown.size), openApp)
     }
 }
 
@@ -152,19 +156,19 @@ private fun ItemsView(model: WidgetModel, modifier: GlanceModifier, openApp: and
 private fun ItemRow(context: Context, row: WidgetRowModel) {
     val ref = TitleRef(row.item.titleId, TitleKind.TV) // the widget only lists TV shows
     Row(
-        modifier = GlanceModifier.fillMaxWidth().padding(WidgetRows.ROW_PADDING_DP.dp).clickable(actionStartActivity(OpenTitleIntent.create(context, ref))),
+        modifier = GlanceModifier.fillMaxWidth().padding(ROW_PADDING_DP.dp).clickable(actionStartActivity(OpenTitleIntent.create(context, ref))),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
             provider = ImageProvider(row.poster),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = GlanceModifier.size(width = POSTER_WIDTH_DP.dp, height = WidgetRows.POSTER_HEIGHT_DP.dp).cornerRadius(CORNER_POSTER_DP.dp),
+            modifier = GlanceModifier.size(width = POSTER_WIDTH_DP.dp, height = POSTER_HEIGHT_DP.dp).cornerRadius(CORNER_POSTER_DP.dp),
         )
         Spacer(GlanceModifier.width(12.dp))
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(text = row.item.titleName, style = TextStyle(color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold))
-            Spacer(GlanceModifier.size(WidgetRows.TITLE_CHIP_GAP_DP.dp))
+            Spacer(GlanceModifier.size(TITLE_CHIP_GAP_DP.dp))
             Chip(row.item)
         }
     }
@@ -182,14 +186,5 @@ private fun Chip(item: WidgetItem) {
         text = item.chip,
         modifier = GlanceModifier.background(ImageProvider(background)).padding(horizontal = 7.dp, vertical = 2.dp),
         style = TextStyle(color = textColor, fontSize = 11.sp, fontWeight = FontWeight.Bold),
-    )
-}
-
-@Composable
-private fun MoreLine(text: String, openApp: androidx.glance.action.Action) {
-    Text(
-        text = text,
-        modifier = GlanceModifier.fillMaxWidth().padding(4.dp).clickable(openApp),
-        style = TextStyle(color = TextAccent, fontSize = 12.sp, textAlign = TextAlign.Center),
     )
 }

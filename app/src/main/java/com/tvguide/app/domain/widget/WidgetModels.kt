@@ -20,10 +20,10 @@ data class WidgetItem(
     val watched: Boolean = false,
 )
 
-/** What the widget draws: at most [MAX_ITEMS] [items] plus the real number of qualifying titles in [totalCount]. */
-data class WidgetContent(val items: List<WidgetItem>, val totalCount: Int) {
-    /** How many qualifying titles do not fit; the widget shows "+N more" (which opens the app) when above 0. */
-    val moreCount: Int get() = totalCount - items.size
+/** What the widget draws: the qualifying titles, at most [MAX_ITEMS]. The list scrolls when there is more than one. */
+data class WidgetContent(val items: List<WidgetItem>) {
+    /** True when the list must scroll: only with more than one item (one item is just shown). */
+    val scrolls: Boolean get() = items.size > 1
 
     companion object {
         const val MAX_ITEMS = 10
