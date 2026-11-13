@@ -84,13 +84,12 @@ private val TextOnWatchedNew = ColorProvider(Color.White)
 
 private const val CORNER_POSTER_DP = 6
 private const val POSTER_WIDTH_DP = 36
-private const val OUTER_PADDING_DP = 8
 
 @Composable
 private fun WidgetView(model: WidgetModel) {
     val context = LocalContext.current
     val openApp = actionStartActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    val base = GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_background)).padding(OUTER_PADDING_DP.dp)
+    val base = GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_background)).padding(WidgetRows.OUTER_PADDING_DP.dp)
     if (model.rows.isEmpty()) {
         EmptyView(model, base.clickable(openApp))
     } else {
@@ -102,7 +101,7 @@ private fun WidgetView(model: WidgetModel) {
 private fun Header(text: String) {
     Text(
         text = text,
-        modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+        modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = WidgetRows.HEADER_PADDING_DP.dp),
         style = TextStyle(color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold),
     )
 }
@@ -165,7 +164,7 @@ private fun ItemRow(context: Context, row: WidgetRowModel) {
         Spacer(GlanceModifier.width(12.dp))
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(text = row.item.titleName, style = TextStyle(color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold))
-            Spacer(GlanceModifier.size(4.dp))
+            Spacer(GlanceModifier.size(WidgetRows.TITLE_CHIP_GAP_DP.dp))
             Chip(row.item)
         }
     }

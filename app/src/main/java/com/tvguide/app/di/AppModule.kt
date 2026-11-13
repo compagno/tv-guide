@@ -342,8 +342,8 @@ object AppModule {
 
     /** Saves the episodes of Liked shows (the widget reads Room only); used by the scan and the new-episode check. */
     @Provides @Singleton
-    fun likedEpisodesSaver(taste: TasteRepository, episodes: EpisodeSource, db: AppDatabase, clock: Clock, network: NetworkStatus) =
-        LikedEpisodesSaver(taste, episodes, RoomTitleDetailsStore(db.titleDetailsDao()), clock, network)
+    fun likedEpisodesSaver(taste: TasteRepository, episodes: EpisodeSource, db: AppDatabase, network: NetworkStatus) =
+        LikedEpisodesSaver(taste, episodes, RoomTitleDetailsStore(db.titleDetailsDao()), network)
 
     @Provides @Singleton
     fun widgetItemsProvider(taste: TasteRepository, db: AppDatabase, watched: WatchedEpisodes, clock: Clock) =

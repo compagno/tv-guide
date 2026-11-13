@@ -30,7 +30,7 @@ class LikedEpisodesSaverTest {
 
     private val network = FakeNetwork(onWifi = true)
 
-    private fun saver(source: FakeEpisodeSource) = LikedEpisodesSaver(taste, source, store, clock, network)
+    private fun saver(source: FakeEpisodeSource) = LikedEpisodesSaver(taste, source, store, network)
 
     @Test
     fun `episodes of a liked show are saved and then reach the widget`() = runTest {

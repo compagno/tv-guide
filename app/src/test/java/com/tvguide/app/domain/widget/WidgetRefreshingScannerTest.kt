@@ -39,7 +39,7 @@ class WidgetRefreshingScannerTest {
         delegate = object : TitleScanner {
             override suspend fun scan(kind: TitleKind, filters: Filters) = ScanOutcome(listOf(title("tt1")), status)
         },
-        saver = LikedEpisodesSaver(taste, FakeEpisodeSource(mapOf("tt1" to episodes)), store, clock, FakeNetwork()),
+        saver = LikedEpisodesSaver(taste, FakeEpisodeSource(mapOf("tt1" to episodes)), store, FakeNetwork()),
         updater = updater,
         scope = scope,
     )

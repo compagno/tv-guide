@@ -12,7 +12,6 @@ import com.tvguide.app.domain.taste.Taste
 import com.tvguide.app.domain.taste.TasteRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import java.time.Clock
 
 /**
  * Keeps the episode lists of Liked TV shows in the saved details (Room), because the widget reads Room only.
@@ -23,7 +22,6 @@ class LikedEpisodesSaver(
     private val taste: TasteRepository,
     private val episodes: EpisodeSource,
     private val details: TitleDetailsStore,
-    private val clock: Clock,
     private val network: NetworkStatus,
 ) {
     /** Fetches and saves episodes of every Liked TV show; one show failing does not stop the others. */

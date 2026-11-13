@@ -46,7 +46,7 @@ class WidgetRefreshTest {
     private val network = FakeNetwork(onWifi = true)
     private val detailsStore = InMemoryTitleDetailsStore()
     private val episodeSource = FakeEpisodeSource(mapOf("tt1" to listOf(Episode(1, 1, LocalDate.of(2026, 11, 12)))), failingIds = setOf("tt9"))
-    private val saver = LikedEpisodesSaver(taste, episodeSource, detailsStore, clock, network)
+    private val saver = LikedEpisodesSaver(taste, episodeSource, detailsStore, network)
 
     // runCurrent (not advanceUntilIdle): advanceUntilIdle ignores coroutines of backgroundScope and would never start the watcher.
     private fun TestScope.startWatching() {
