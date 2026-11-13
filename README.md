@@ -1,4 +1,4 @@
-# TV Guide
+# Nudge
 
 Personal Android app to track TV shows and movies across streaming services (Netflix, HBO, Apple TV+, Prime Video, Disney+, Hulu), see what is new, and get suggestions. Dark, poster-driven, Netflix-style layout. Single user, no accounts, **no API keys**.
 
@@ -85,10 +85,10 @@ Requirements: JDK 17 and the Android SDK (`local.properties` with `sdk.dir=...`,
 scripts/verify.sh                # build + all tests, short summary (used by the agents)
 ./gradlew assembleDebug          # build the APK
 ```
-`assembleDebug` creates `Tv-guide.apk` (no version and no build type suffix; the version number is the single `appVersionName` in `app/build.gradle.kts`) in `app/build/outputs/apk/debug/` and also copies it to `release/Tv-guide.apk` (folder is git-ignored).
+`assembleDebug` creates `Nudge.apk` (no version and no build type suffix; the version number is the single `appVersionName` in `app/build.gradle.kts`) in `app/build/outputs/apk/debug/` and also copies it to `release/Nudge.apk` (folder is git-ignored).
 
-`./gradlew assembleRelease` builds a faster, non-debuggable release APK (signed with the debug keystore so it installs; no store) and copies it to `release/release-build/Tv-guide.apk`. Use it to test scroll smoothness.
-Install on a phone with USB debugging: `adb install -r release/Tv-guide.apk`
+`./gradlew assembleRelease` builds a faster, non-debuggable release APK (signed with the debug keystore so it installs; no store) and copies it to `release/release-build/Nudge.apk`. Use it to test scroll smoothness.
+Install on a phone with USB debugging: `adb install -r release/Nudge.apk`
 (or copy the file to the phone and open it; allow "install unknown apps" once).
 Notes: on first start the app asks for notification permission (Android 13+). Scans only run on Wi-Fi.
 

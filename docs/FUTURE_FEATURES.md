@@ -4,11 +4,7 @@ Ideas the owner may want later. **Nothing here is approved.** A feature is only 
 
 ## Owner's ideas
 
-### 1. Give the app a better name
-The app needs a better name than the current one. Owner's pick: **Nudge** (2026-11-13).
-- Not approved for building yet. Open questions (suggested answers): use the designer? yes, light pass (icon, widget label, wordmark); test review / code review / QA? no; APK file name `Nudge.apk` (same no-version, no-suffix rule, replaces the `Tv-guide.apk` rule); do it on its own branch from `main` after the widget merges; leave repo and folder names as they are.
-
-### 2. Demo video explaining how to use the app
+### 1. Demo video explaining how to use the app
 A short demo video that explains how to use the app, focused on exactly these five features (owner decision):
 1. "Because you liked" suggestions based on the owner's own ticks.
 2. Export and import of lists and collections (Liked, Watch later, Disliked, collections) as a file, to back up or move to another phone, with Undo.

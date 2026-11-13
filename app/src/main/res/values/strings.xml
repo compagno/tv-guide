@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TV Guide</string>
+    <string name="app_name">Nudge</string>
 
     <!-- Home screen widget. The header is built from app_name so a future rename needs no change here. -->
     <string name="widget_name">New and upcoming</string>

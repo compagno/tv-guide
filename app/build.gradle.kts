@@ -53,9 +53,9 @@ android {
     }
 }
 
-// Owner rule: the APK is always named Tv-guide.apk (no version, no build type suffix); the version stays in appVersionName.
+// Owner rule: the APK is always named Nudge.apk (no version, no build type suffix); the version stays in appVersionName.
 // AGP always appends "-debug"/"-release" by default, so the output file name is set explicitly here.
-val apkFileName = "Tv-guide.apk"
+val apkFileName = "Nudge.apk"
 androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->

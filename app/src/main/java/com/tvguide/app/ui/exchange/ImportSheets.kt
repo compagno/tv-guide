@@ -504,12 +504,12 @@ private fun joinWithAnd(parts: List<String>): String =
 private fun ProblemBody(problem: ImportProblem) {
     when (problem) {
         ImportProblem.INVALID -> BigState(
-            CircleTone.DANGER, Icons.Filled.Warning, "This is not a TV Guide lists file",
-            "The file could not be read. Ask your friend to export again from TV Guide, then choose the new file.",
+            CircleTone.DANGER, Icons.Filled.Warning, "This is not a Nudge lists file",
+            "The file could not be read. Ask your friend to export again from Nudge, then choose the new file.",
         )
         ImportProblem.NEWER_VERSION -> BigState(
             CircleTone.WARNING, Icons.Filled.Warning, "This file is from a newer version",
-            "It was made by a newer version of TV Guide. Update the app, then open the file again. Your lists are unchanged.",
+            "It was made by a newer version of Nudge. Update the app, then open the file again. Your lists are unchanged.",
         )
         ImportProblem.EMPTY -> BigState(
             CircleTone.NEUTRAL, Icons.Filled.Info, "This file has no titles",
