@@ -1,4 +1,4 @@
-# TV Guide – Project Brief & Working Rules
+# Nudge – Project Brief & Working Rules
 
 ## Product
 Personal Android app (single user, never sold – ignore legal/payment concerns).
@@ -48,7 +48,7 @@ Main Claude = **general manager**. It orchestrates; agents do not talk to the ow
 6. **QA** checks the implementation against the approved designs (everything must be as designed) and checks the new tests, or ALL tests if the owner said yes to full app tests. If QA is unsure about a design choice it double-checks with the designer first; otherwise its output is trusted.
 7. **If QA fails**: back to the developer, then code review and QA run again on just the changed areas. One such loop; if it still fails the manager asks the owner.
 8. **Commit & merge**: developer commits on the feature branch, pushes it, merges into `main` and pushes `main` (`scripts/ship.sh`); no pull requests. Never delete feature branches: keep them on GitHub so the owner can see them. Owner creates and owns the GitHub remote.
-9. **Provide the APK** (`Tv-guide.apk`). The owner tests it and gives feedback afterwards.
+9. **Provide the APK** (`Nudge.apk`). The owner tests it and gives feedback afterwards.
 
 ## Scripts (cheap, deterministic steps; agents just run them)
 - `scripts/verify.sh`: build + full unit tests, short summary, non-zero exit on failure. Developer runs it before commit and after fixes; QA runs it when full app tests were chosen. (For the red-first check in step 3 run the specific gradle test task instead, since it is meant to fail.)
@@ -89,5 +89,5 @@ Core rules stay below. Area details live in `docs/notes/` - read the files relev
 - Owner rule: commit design/setup work on main first, then create a new feature branch before any development starts (after owner go-ahead).
 - Design mockups: HTML files in `docs/designs/<feature>/`, include portrait + landscape + small/large phone + tablet views.
 - Dark, cinematic theme by default; accent colour to be set by first approved design.
-- APK file name rule (owner, changed 2026-11-13): `Tv-guide.apk`, no version and never a "-debug"/build type suffix. The version still lives only in `appVersionName` in `app/build.gradle.kts`.
+- APK file name rule (owner, changed 2026-11-13; app renamed Nudge): `Nudge.apk`, no version and never a "-debug"/build type suffix. The version still lives only in `appVersionName` in `app/build.gradle.kts`.
 - User-visible text names no data provider (service tile says "Streaming service" / "Unknown service"). Detail dates include the year via `EpisodeDateText` (Last aired `d MMM yyyy`, Coming soon `EEE d MMM yyyy`, always English).

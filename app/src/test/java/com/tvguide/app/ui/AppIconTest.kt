@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The launcher icon is an adaptive icon with all three layers, the manifest uses it, and the app is named "TV Guide". */
+/** The launcher icon is an adaptive icon with all three layers, the manifest uses it, and the app is named "Nudge". */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class AppIconTest {
@@ -37,7 +37,7 @@ class AppIconTest {
     }
 
     @Test
-    fun `app is called TV Guide`() {
-        assertEquals("TV Guide", context.getString(R.string.app_name))
+    fun `app is called Nudge`() {
+        assertEquals("Nudge", context.getString(R.string.app_name))
     }
 }

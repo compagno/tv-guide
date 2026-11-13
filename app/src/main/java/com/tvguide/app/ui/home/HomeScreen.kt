@@ -532,9 +532,9 @@ private fun TopBar(state: HomeUiState, searchQuery: String, actions: HomeActions
     val brand: @Composable () -> Unit = {
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
-                append("TV")
+                append("Nu")
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = AppColors.Accent))
-                append("Guide")
+                append("dge")
                 pop()
             },
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold),

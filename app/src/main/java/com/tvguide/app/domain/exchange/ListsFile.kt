@@ -45,7 +45,7 @@ sealed interface DecodeResult {
     /** A readable file. */
     data class Valid(val file: ListsFile) : DecodeResult
 
-    /** Not a TV Guide lists file, or damaged. */
+    /** Not a Nudge lists file, or damaged. */
     data object Invalid : DecodeResult
 
     /** Made by a newer app version; [version] is its number. Nothing in it is read. */
