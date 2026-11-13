@@ -35,7 +35,11 @@ The app needs a better name than the current one. Suggest some options when it s
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
 
 ### 7. Demo video explaining how to use the app
-A short demo video that explains how to use the app, focused on its USP (to be confirmed with the owner when it starts).
+A short demo video that explains how to use the app, focused on the points that make the app particularly useful:
+- One place to track what to watch across all streaming services.
+- One-tap Like / Dislike / Watch later, which drives new-episode notifications for Liked shows.
+- "Because you liked" suggestions based on the owner's own ticks.
+- Scan on open that respects the saved filters and fetches only what is needed.
 - Likely build: `adb shell screenrecord` on an emulator or phone, scripted `adb` taps and swipes to drive the app, `ffmpeg` to trim, join and caption the clips.
 - Needs `adb`, `ffmpeg`, and an emulator or phone on Wi-Fi (scans are Wi-Fi only).
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
