@@ -82,10 +82,10 @@ Requirements: JDK 17 and the Android SDK (`local.properties` with `sdk.dir=...`,
 scripts/verify.sh                # build + all tests, short summary (used by the agents)
 ./gradlew assembleDebug          # build the APK
 ```
-`assembleDebug` creates `Tv-guide-V1.0.apk` (no build type suffix; the number is the single `appVersionName` in `app/build.gradle.kts`, used for both the version and the file name) in `app/build/outputs/apk/debug/` and also copies it to `release/Tv-guide-V1.0.apk` (folder is git-ignored).
+`assembleDebug` creates `Tv-guide.apk` (no version and no build type suffix; the version number is the single `appVersionName` in `app/build.gradle.kts`) in `app/build/outputs/apk/debug/` and also copies it to `release/Tv-guide.apk` (folder is git-ignored).
 
-`./gradlew assembleRelease` builds a faster, non-debuggable release APK (signed with the debug keystore so it installs; no store) and copies it to `release/release-build/Tv-guide-V1.0.apk`. Use it to test scroll smoothness.
-Install on a phone with USB debugging: `adb install -r release/Tv-guide-V1.0.apk`
+`./gradlew assembleRelease` builds a faster, non-debuggable release APK (signed with the debug keystore so it installs; no store) and copies it to `release/release-build/Tv-guide.apk`. Use it to test scroll smoothness.
+Install on a phone with USB debugging: `adb install -r release/Tv-guide.apk`
 (or copy the file to the phone and open it; allow "install unknown apps" once).
 Notes: on first start the app asks for notification permission (Android 13+). Scans only run on Wi-Fi.
 

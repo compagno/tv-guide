@@ -86,5 +86,5 @@ Core rules stay below. Area details live in `docs/notes/` - read the files relev
 - Owner rule: commit design/setup work on main first, then create a new feature branch before any development starts (after owner go-ahead).
 - Design mockups: HTML files in `docs/designs/<feature>/`, include portrait + landscape + small/large phone + tablet views.
 - Dark, cinematic theme by default; accent colour to be set by first approved design.
-- APK file name rule (owner): `Tv-guide-V<version>.apk` (e.g. `Tv-guide-V1.0.apk`), never a "-debug"/build type suffix; version comes only from `appVersionName` in `app/build.gradle.kts`.
+- APK file name rule (owner, changed 2026-11-13): `Tv-guide.apk`, no version and never a "-debug"/build type suffix. The version still lives only in `appVersionName` in `app/build.gradle.kts`.
 - User-visible text names no data provider (service tile says "Streaming service" / "Unknown service"). Detail dates include the year via `EpisodeDateText` (Last aired `d MMM yyyy`, Coming soon `EEE d MMM yyyy`, always English).
