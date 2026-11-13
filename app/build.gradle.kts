@@ -53,9 +53,9 @@ android {
     }
 }
 
-// Owner rule: the APK is named Tv-guide-V<version>.apk (e.g. Tv-guide-V1.0.apk) with no build type suffix.
+// Owner rule: the APK is always named Tv-guide.apk (no version, no build type suffix); the version stays in appVersionName.
 // AGP always appends "-debug"/"-release" by default, so the output file name is set explicitly here.
-val apkFileName = "Tv-guide-V$appVersionName.apk"
+val apkFileName = "Tv-guide.apk"
 androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
