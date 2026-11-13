@@ -23,6 +23,9 @@ import com.tvguide.app.R
 import com.tvguide.app.domain.episodes.EpisodeInfoFormatter
 import com.tvguide.app.domain.notify.NewEpisodeAlert
 import com.tvguide.app.domain.notify.NewEpisodeJob
+import com.tvguide.app.domain.notify.NewEpisodeJobResult
+import com.tvguide.app.domain.widget.LikedEpisodesSaver
+import com.tvguide.app.domain.widget.WidgetUpdater
 import dagger.assisted.Assisted
 import kotlinx.coroutines.CancellationException
 import dagger.assisted.AssistedInject
@@ -37,18 +40,34 @@ class NewEpisodeWorker @AssistedInject constructor(
     @Assisted private val context: Context,
     @Assisted params: WorkerParameters,
     private val job: NewEpisodeJob,
+    private val likedEpisodesSaver: LikedEpisodesSaver,
+    private val widgetUpdater: WidgetUpdater,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         return try {
             // Not on Wi-Fi: the job does nothing and we report success (no retry; the next daily run tries again).
             // Only alerts that were really shown are remembered; without permission they stay pending.
-            job.run { alert -> NewEpisodeNotifier.show(context, alert) }
+            val result = job.run { alert -> NewEpisodeNotifier.show(context, alert) }
+            // The widget reads saved data only: after a real check (not a skipped one) save the episodes and redraw it.
+            if (result == NewEpisodeJobResult.DONE) refreshWidget()
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled // WorkManager stopped us: do not turn that into a retry
         } catch (problem: Exception) {
             Result.retry()
+        }
+    }
+
+    /** A widget problem never fails the check: the widget just shows older data until the next run. */
+    private suspend fun refreshWidget() {
+        try {
+            likedEpisodesSaver.refresh()
+            widgetUpdater.updateAll()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (problem: Exception) {
+            // ignored on purpose, see above
         }
     }
 }

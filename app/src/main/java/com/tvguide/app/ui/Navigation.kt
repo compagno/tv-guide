@@ -138,6 +138,9 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
     fun toSaved(): List<String> = entries.map { it.toSavedText() }
 
     companion object {
+        /** The stack when something outside the app (the home widget) opens one title: Home with that detail on top, so Back goes Home. */
+        fun openedFromOutside(ref: TitleRef, openId: Int): NavigationStack = NavigationStack().open(AppDestination.Detail(ref, openId))
+
         private const val DETAIL_PREFIX = "detail:"
         private const val BECAUSE_PREFIX = "see_all_because:"
         private const val COLLECTION_PREFIX = "collection:"

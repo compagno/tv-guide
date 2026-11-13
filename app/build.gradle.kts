@@ -110,6 +110,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.glance.appwidget)
 
     implementation(libs.retrofit)
     implementation(libs.retrofit.scalars)

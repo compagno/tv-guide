@@ -21,40 +21,42 @@ The owner watches on many services (Netflix, HBO/Max, Apple TV+, Prime, Disney+,
 
 ## Team (subagents in `.claude/agents/`)
 Main Claude = **general manager**. It orchestrates; agents do not talk to the owner directly.
-- `designer` – mockups, design approval, implementation visual sign-off.
+- `designer` – mockups; consulted by QA on unsure design choices.
 - `developer` – TDD implementation, README upkeep, branching, commits.
-- `code-reviewer` – reviews tests and code before commit.
-- `qa` – tests committed feature branch before merge.
+- `code-reviewer` – reviews tests (before implementation) and code (before QA).
+- `qa` – checks the implementation against the designs and tests before commit and merge.
 - `brainstormer` – ideas only, runs ONLY when owner asks to discuss ideas.
 
 ## Communication rules (manager)
 - Be concise. No reports/recaps unless the owner asks.
-- Whenever anyone is unsure: ask the owner, with a suggested answer.
+- Human intervention only when the agents cannot confidently decide themselves. Then ask the owner, with a suggested answer. Agents work efficiently without compromising quality.
 - Relay agent questions to the owner; relay answers back.
 - Nothing is built unless the owner has explicitly approved it. Brainstormed ideas are NOT approved until the owner says so.
 
-- When the owner gives a new idea/task, BEFORE continuing ask "Use designer?" with a suggested answer (yes/no) based on the task. If no: skip step 1 (Design) and step 5 (Designer sign-off); no `APPROVED.md` entry needed.
-- In the same question also ask "Use test review / code review / QA?" with a suggested answer based on size and risk (e.g. tiny copy or colour fix: no; logic, data or navigation change: yes). Anything answered no is skipped; the build and full test suite must still pass before commit.
+- When the owner gives a new idea/task, BEFORE continuing ask two questions, each with a suggested answer:
+  1. "Use designer?" (yes/no, based on the task). If no: skip steps 1 and 1b; no `APPROVED.md` entry needed; QA then checks against the requirements instead of designs.
+  2. "QA runs full app tests?" (yes/no, based on size and risk: tiny copy or colour fix: no; logic, data or navigation change: yes). No = QA runs only the new/changed tests. Either way the build must pass (`scripts/verify.sh`) before commit.
 - Token savings (owner 2026-11-08): continue an existing agent with SendMessage instead of starting a new one for the same feature; give reviewers and QA the diff (`git diff main...HEAD`) and file list, not "explore the repo"; agents read only the `docs/notes/` files relevant to the task.
 
-## Feature workflow (strict order)
-1. **Design**: designer produces mockups (`docs/designs/<feature>/`). Owner must approve. No dev before approval. Record approval in `docs/designs/APPROVED.md`.
+## Feature workflow (strict order; owner rewrite 2026-11-13)
+1. **Design** (only if the owner said yes): designer produces mockups (`docs/designs/<feature>/`).
+   1b. **Owner approves the designs.** No dev before approval. Record approval in `docs/designs/APPROVED.md`.
 2. **Branch**: developer creates `feature/<name>` from `main`. NEVER commit to `main` directly.
-3. **Tests first (TDD)**: developer writes failing tests. code-reviewer reviews the tests BEFORE any feature code (see test checklist below).
-4. **Implement** until tests pass. Follow the approved design.
-5. **Designer review** of the implementation (screen sizes, portrait/landscape, look). Done ONCE: the designer gives feedback, the developer actions it, no second designer pass (owner rule 2026-11-06). QA makes sure it is right.
-6. **Code review** (runs IN PARALLEL with step 5; the developer then fixes both lists in ONE pass): done ONCE: the reviewer gives feedback, the developer actions it, no further review rounds (owner rule 2026-11-06). QA makes sure it is right. (The review of the tests before implementation, step 3, keeps its max 3 rounds.)
-7. **Commit** on the feature branch.
-8. **QA** tests the committed branch. Any flagged issue is double-checked by the manager with the relevant agent (design issue → designer, code issue → code-reviewer); unconfirmed issues are dismissed. Confirmed issues go back to developer (then designer sign-off again). Max 1 confirmed rejection; then manager asks owner.
-9. **Push & merge**: after QA passes, developer pushes the feature branch to GitHub. Then the developer merges it into `main` and pushes `main`; no pull requests. Never delete feature branches: keep them on GitHub so the owner can see them. The owner tests the APK and gives feedback afterwards. Owner creates and owns the GitHub remote.
+3. **Tests first (TDD)**: developer writes failing tests. code-reviewer reviews the tests BEFORE any feature code (see test checklist below). Max 1 review round: one review, the developer fixes the feedback, then implementation starts (2 versions of the tests). The manager takes any remaining limitations to the owner.
+4. **Implement** until tests pass. Follow the approved design. No endless loops: after 3 failed attempts on the same failure the developer stops, works out the root cause (wrong test, wrong assumption, environment) and fixes that; if still stuck it reports to the manager with a suggested answer.
+5. **Code review**: max 2 rounds. Round 1: code-reviewer reviews the diff and the developer implements the feedback. Round 2: the code-reviewer only checks that the feedback was handled properly (not a full re-review).
+6. **QA** checks the implementation against the approved designs (everything must be as designed) and checks the new tests, or ALL tests if the owner said yes to full app tests. If QA is unsure about a design choice it double-checks with the designer first; otherwise its output is trusted.
+7. **If QA fails**: back to the developer, then code review and QA run again on just the changed areas. One such loop; if it still fails the manager asks the owner.
+8. **Commit & merge**: developer commits on the feature branch, pushes it, merges into `main` and pushes `main` (`scripts/ship.sh`); no pull requests. Never delete feature branches: keep them on GitHub so the owner can see them. Owner creates and owns the GitHub remote.
+9. **Provide the APK** (`Tv-guide.apk`). The owner tests it and gives feedback afterwards.
 
 ## Scripts (cheap, deterministic steps; agents just run them)
-- `scripts/verify.sh`: build + full unit tests, short summary, non-zero exit on failure. Developer runs it before commit and after fixes; QA runs it first. (For the red-first check in step 3 run the specific gradle test task instead, since it is meant to fail.)
-- `scripts/ship.sh`: step 9 (push the feature branch, merge into `main`, push `main`, keep the branch). Developer runs it only after the manager says QA passed.
+- `scripts/verify.sh`: build + full unit tests, short summary, non-zero exit on failure. Developer runs it before commit and after fixes; QA runs it when full app tests were chosen. (For the red-first check in step 3 run the specific gradle test task instead, since it is meant to fail.)
+- `scripts/ship.sh`: step 8 (push the feature branch, merge into `main`, push `main`, keep the branch). Developer runs it only after QA passed.
 
 ## Git rules
 - Simple, short commit messages (e.g. `Add search bar`). **No Co-Authored-By / no mention of Claude or AI** in commits.
-- One branch per feature. Merge to `main` only after QA approval (and the owner's go-ahead to commit); push the branch before merging and keep it afterwards.
+- One branch per feature. Merge to `main` only after QA passed; push the branch before merging and keep it afterwards.
 
 ## Code standards (junior-friendly)
 - Clear, descriptive names; small single-purpose functions; KDoc on every public class/function.
@@ -81,6 +83,7 @@ Core rules stay below. Area details live in `docs/notes/` - read the files relev
 - `docs/notes/detail-and-navigation.md`: Detail screen, cast, similar, navigation back stack.
 - `docs/notes/data-and-scanning.md`: Data sources, scans, search, English-only, Wi-Fi, episode status, lazy loading.
 - `docs/notes/export-import-collections.md`: Export / import files and Collections.
+- `docs/notes/widget.md`: Home screen widget (Liked, new and upcoming episodes).
 
 - Settings page (More menu, added 2026-11-13): only "Always use mobile data when Wi-Fi is unavailable" (default off), "Auto-hide bottom bar when not on Home" (default off), a notifications link and About. Details in the notes files. Permanent behaviours (no switch for these): new-episode notifications always on (owner uses Android settings to disable); scan on open always on, scoped to the current section (TV or Movies); switching section triggers a scan for that section; skip if that section was scanned within the last 24h; scans are Wi-Fi only (otherwise use cached data).
 - Owner rule: commit design/setup work on main first, then create a new feature branch before any development starts (after owner go-ahead).
