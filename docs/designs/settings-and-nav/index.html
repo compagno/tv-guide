@@ -1,0 +1,254 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Settings, mobile data notice, bottom bar, cut-off texts - mockup</title>
+<link rel="stylesheet" href="../home/assets/home.css">
+<style>
+/* ---- new in this design; everything else is reused from home.css ---- */
+.device{display:flex;flex-direction:column}
+.app{position:relative;flex:1;min-height:0;height:auto}
+.fit{display:flex;justify-content:center;padding:16px}
+.viewer-bar .grp{display:inline-flex;gap:4px;align-items:center;padding-right:10px;border-right:1px solid #333}
+.viewer-bar button.cur{background:#8B7BFF;color:#0B0D12}
+.legend{max-width:960px;margin:0 auto 32px;padding:0 16px;color:#aab;font-size:13px;line-height:1.55}
+.legend h2{font-size:16px;color:#F2F4F8;margin:18px 0 4px}
+.legend table{border-collapse:collapse;width:100%;margin:6px 0}.legend td,.legend th{border:1px solid #2a3040;padding:5px 8px;text-align:left;vertical-align:top;font-size:12px}
+.legend .chg{color:#4CD6A0;font-weight:700}.legend .keep{color:#9AA3B5;font-weight:700}
+/* nav item label (ellipsizes like NavigationBarItem) */
+.nav-item{min-width:0;max-width:25%;font-size:calc(11px*var(--nfs,1))}
+.nav-item .lb{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-nav .nav-item{max-width:none;width:100%}
+.bottom-nav,.app-nav{transition:transform 220ms var(--ease),margin 220ms var(--ease)}
+.navhide .bottom-nav{transform:translateY(100%)}
+.navhide .app-nav{margin-left:-81px}
+.navhide .main{padding-bottom:var(--s5)}
+/* mobile data notice: 40dp strip above everything, pushes content down, slides in 220ms */
+.mdn{flex:none;height:0;overflow:hidden;background:#2C2313;border-bottom:1px solid #5B4513;color:#FFE3A8;display:flex;align-items:center;gap:var(--s2);padding:0 var(--s4);font-size:12px;transition:height 220ms var(--ease)}
+.mdn.show{height:40px}
+.mdn button.x{width:40px;padding:0;font-size:14px;color:#FFE3A8;opacity:.8}
+.mdn i{width:8px;height:8px;border-radius:50%;background:var(--new);flex:none}
+.mdn span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mdn button{background:none;border:0;color:var(--new);font:700 12px var(--font);height:40px;padding:0 var(--s2);cursor:pointer;white-space:nowrap}
+/* reveal zone for auto-hide */
+.edge{position:absolute;left:0;right:0;bottom:0;height:48px;z-index:6;display:none;touch-action:none;cursor:grab}
+.navhide .edge{display:block}
+.edge::after{content:"";position:absolute;left:50%;bottom:14px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#fff;opacity:.38}
+.edge.hint::after{animation:nudge 1.4s var(--ease) 2}
+@keyframes nudge{50%{transform:translateY(-8px);opacity:.8}}
+.gesture{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);background:#000c;border-radius:12px;padding:6px 12px;font-size:12px;opacity:0;pointer-events:none;transition:opacity 220ms;z-index:9;white-space:nowrap}
+.gesture.show{opacity:1}
+/* settings page */
+.setwrap{max-width:640px;margin:0 auto;padding:0 var(--s4);display:grid;gap:var(--s3)}
+.setgrp{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--accent-2);font-weight:700;margin:var(--s3) 0 -4px}
+.set-row{cursor:pointer}.set-row b{font-weight:600;display:block}.set-row .tx{min-width:0;flex:1}
+.set-row .chev{color:var(--on-muted);font-size:18px}
+.set-row small{line-height:1.4}
+.set-row .tile{width:40px;height:40px;border-radius:12px;background:#2B2660;color:#CFC8FF;display:grid;place-items:center;flex:none}
+.note{background:#14283A;border:1px solid #264A66;color:#CFE8FF;border-radius:12px;padding:10px 12px;font-size:12px}
+/* more menu */
+.scrim{position:absolute;inset:0;background:#000a;z-index:20;animation:fade 220ms}
+@keyframes fade{from{opacity:0}}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:28px 28px 0 0;padding:var(--s3) var(--s4) var(--s5);z-index:21;animation:up 280ms var(--ease)}
+@keyframes up{from{transform:translateY(40%);opacity:0}}
+.sheet .grab{width:32px;height:4px;border-radius:2px;background:var(--surface-3);margin:0 auto var(--s3)}
+.pop{position:absolute;left:84px;bottom:12px;width:300px;background:var(--surface);border:1px solid var(--outline);border-radius:20px;padding:var(--s3);z-index:21;animation:up 280ms var(--ease)}
+.mrow{display:flex;align-items:center;gap:var(--s3);padding:10px 4px;border-radius:12px}
+.mrow.new{background:color-mix(in srgb,var(--accent) 14%,transparent);outline:1px dashed var(--accent)}
+.mrow .tile{width:40px;height:40px;border-radius:12px;background:#2B2660;color:#CFC8FF;display:grid;place-items:center;flex:none}
+.mrow small{display:block;font-size:12px;color:var(--on-muted)}
+.flag{font:700 10px var(--font);background:var(--accent);color:var(--on-accent);padding:2px 6px;border-radius:6px;margin-left:auto}
+/* mini pages */
+.mini-hero{margin:var(--s2) var(--s4) 0;border-radius:var(--r-lg);height:130px;background:linear-gradient(135deg,#3b2e7a,#14304a);display:flex;align-items:flex-end;padding:var(--s4);font-weight:800;font-size:20px}
+.short .mini-hero{height:90px}
+.dhero{display:flex;gap:var(--s4);padding:var(--s4);align-items:flex-end;background:linear-gradient(#2b2a55,var(--bg))}
+.dhero .poster{width:100px;flex:none}.dhero h1{font-size:24px;font-weight:800;line-height:1.1}
+.btnrow{display:flex;gap:var(--s2);padding:0 var(--s4)}
+.pillb{height:44px;flex:1;border-radius:999px;border:1px solid var(--outline);background:var(--surface-2);display:grid;place-items:center;font-size:13px;font-weight:600}
+.pillb.fav{background:var(--fav);border-color:var(--fav)}
+.para{padding:var(--s4);font-size:14px;color:var(--on-muted);line-height:1.5}
+.btnp{border:0;background:var(--accent);color:var(--on-accent);font:700 13px var(--font);border-radius:999px;height:40px;padding:0 16px;cursor:pointer}
+.box{margin:var(--s3) var(--s4);padding:var(--s4);border:1px solid var(--outline);border-radius:var(--r-lg);background:var(--surface);font-size:13px}
+.box p{color:var(--on-muted);margin:4px 0 var(--s3)}
+.prog{height:3px;background:var(--surface-3);margin:0 var(--s4);overflow:hidden}.prog i{display:block;height:100%;width:40%;background:var(--accent);animation:slide 1.2s infinite}
+@keyframes slide{from{margin-left:-40%}to{margin-left:100%}}
+.tag{display:inline-block;font:700 10px var(--font);padding:2px 7px;border-radius:6px;margin-right:6px;vertical-align:middle}
+.tag.chg{background:#143A2E;color:#4CD6A0}.tag.keep{background:var(--surface-3);color:var(--on-muted)}
+/* cut-off lab: sizes in em so the font-scale toggle works */
+.lab{font-size:calc(14px*var(--fs,1));padding:0 var(--s4) var(--s5)}
+.lab h4{font-size:.8em;color:var(--accent-2);letter-spacing:1px;text-transform:uppercase;margin:var(--s5) 0 var(--s2)}
+.lab .why{font-size:.78em;color:var(--on-muted);margin:0 0 var(--s2);line-height:1.4}
+.lab .ell{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical}
+.l1{-webkit-line-clamp:1}.l2{-webkit-line-clamp:2}.l3{-webkit-line-clamp:3}.lN{-webkit-line-clamp:unset;display:block!important}
+.lab .cards{display:flex;gap:12px}.lab .c{width:110px;flex:none}.lab .c .poster{width:100%}
+.lab .c b{display:-webkit-box;font-size:.86em;font-weight:500;margin-top:6px}.lab .c span{display:block;font-size:.78em;color:var(--on-muted)}
+.lab .bar{display:flex;align-items:center;gap:8px;padding:6px 0}
+.lab .bar .ic{width:44px;height:44px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;flex:none}
+.lab .bar h2{font-size:1.4em;font-weight:700;flex:1;min-width:0}
+.lab .hero2{border-radius:20px;padding:14px;min-height:150px;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(135deg,#3b2e7a,#14304a)}
+.lab .hero2 .k{font-size:.78em;letter-spacing:1px;text-transform:uppercase;color:var(--accent-2);font-weight:700}
+.lab .hero2 h1{font-size:1.7em;line-height:1.1;font-weight:800;margin-top:4px}
+.lab .cast{display:flex;gap:10px}.lab .cast div{width:84px;text-align:center;flex:none}.lab .cast i{display:block;width:72px;height:72px;border-radius:50%;background:var(--surface-3);margin:0 auto 4px}
+.lab .cast b{display:-webkit-box;font-size:.85em}.lab .cast span{display:-webkit-box;font-size:.78em;color:var(--on-muted)}
+.lab .rowc{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--outline);border-radius:20px;padding:12px}
+.lab .rowc .mos{width:56px;height:56px;border-radius:12px;background:var(--surface-3);flex:none}
+.lab .rowc .t{flex:1;min-width:0}.lab .rowc b{font-size:1.05em;display:-webkit-box}.lab .rowc small{color:var(--on-muted);font-size:.85em}
+.lab .tick{width:24px;height:24px;border-radius:6px;border:2px solid #7B8397;flex:none}
+</style></head><body>
+<div class="viewer-bar" id="bar">
+  <span class="grp"><b>Device</b><button data-k="dev" data-v="small">Small phone</button><button data-k="dev" data-v="large">Large phone</button><button data-k="dev" data-v="tablet">Tablet</button></span>
+  <span class="grp"><b>Orientation</b><button data-k="ori" data-v="p">Portrait</button><button data-k="ori" data-v="l">Landscape</button></span>
+  <span class="grp"><b>Part</b><button data-k="view" data-v="settings">1 Settings page</button><button data-k="view" data-v="more">1 More menu</button><button data-k="view" data-v="notice">1 Mobile-data notice</button><button data-k="view" data-v="prompts">1 Once-only prompts</button><button data-k="view" data-v="bar">3 Bottom bar</button><button data-k="view" data-v="text">2 Cut-off texts</button></span>
+  <span class="grp" data-for="notice prompts settings bar"><b>Network</b><button data-k="net" data-v="wifi">Wi-Fi</button><button data-k="net" data-v="mobile">No Wi-Fi (mobile data)</button></span>
+  <span class="grp" data-for="notice prompts settings bar"><b>Always use mobile data</b><button data-k="md" data-v="0">Off</button><button data-k="md" data-v="1">On</button></span>
+  <span class="grp" data-for="bar settings notice"><b>Auto-hide bar</b><button data-k="ah" data-v="0">Off (default)</button><button data-k="ah" data-v="1">On</button></span>
+  <span class="grp" data-for="bar notice"><b>Page</b><button data-k="page" data-v="home">Home</button><button data-k="page" data-v="detail">Title detail</button><button data-k="page" data-v="cast">Cast page</button></span>
+  <span class="grp" data-for="text"><b>Text</b><button data-k="ba" data-v="before">Before</button><button data-k="ba" data-v="after">After</button></span>
+  <span class="grp" data-for="text"><b>System font</b><button data-k="fs" data-v="1">100%</button><button data-k="fs" data-v="1.3">130%</button><button data-k="fs" data-v="2">200%</button></span>
+  <span id="dim"></span>
+</div>
+<div class="fit"><div id="holder"><div class="device" id="dev">
+  <div class="mdn" id="mdn"><i></i><span id="mdnt"></span><button data-act="mdoff">Turn off</button><button data-act="mdclose" class="x" aria-label="Dismiss notice">&#10005;</button></div>
+  <div class="app"><nav class="app-nav" id="rail"></nav><div class="main" id="view"></div><nav class="bottom-nav" id="bnav"></nav>
+  <div class="edge" id="edge" aria-label="Drag up to show the navigation bar"></div><div class="gesture" id="gest">Drag up from the bottom edge to show the bar</div>
+  <div class="toast" id="toast"><span id="toastmsg"></span><button data-act="undo">Undo</button></div></div>
+</div></div></div>
+<div class="legend" id="legend"></div>
+
+<script>
+const NAMES=["Severance","The Bear","Andor","Slow Horses","Shogun","Fallout","Silo","Ripley","Foundation","Dark Matter"];
+const g=i=>{const h=(i*47)%360;return `linear-gradient(160deg,hsl(${h} 45% 32%),hsl(${(h+50)%360} 50% 16%))`};
+const svg=p=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">${p}</svg>`;
+const I={home:svg('<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
+ liked:svg('<path d="M2 10h4v11H2zM6 10l4-8c2 0 3 1 3 3l-1 4h7a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 1H6"/>'),
+ later:svg('<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>'),
+ more:svg('<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>'),
+ gear:svg('<path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/>'),
+ dis:svg('<path d="M22 14h-4V3h4zM18 14l-4 8c-2 0-3-1-3-3l1-4H4a2 2 0 0 1-2-2l2-7a2 2 0 0 1 2-1h12"/>'),
+ col:svg('<path d="M4 6h16v2H4zM6 2h12v2H6zM2 10h20v12H2z"/>'),
+ ex:svg('<path d="M12 3l5 5h-4v7h-2V8H7zM5 17h14v4H5z"/>'),
+ bell:svg('<path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3-2-5-5-5.7V4a1 1 0 0 0-2 0v1.3C8 6 6 8 6 11v5l-2 2v1h16v-1z"/>'),
+ info:svg('<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/>')};
+const S={dev:'small',ori:'p',view:'settings',net:'mobile',md:'1',ah:'0',page:'home',ba:'before',fs:'1',dis:false,rev:0};
+const DEV={small:[360,640],large:[412,915],tablet:[800,1280]};
+const q=s=>document.querySelector(s);
+const card=i=>`<div class="card"><div class="poster noimg" style="--g:${g(i)}"><span class="pt">${NAMES[i%10]}</span></div><div class="cap">${NAMES[i%10]}<span>Drama</span></div></div>`;
+function nav(active){
+ const it=[['home','Home'],['liked','Liked'],['later','Watch later'],['more','More']];
+ const ic={home:I.home,liked:I.liked,later:I.later,more:I.more};
+ const h=it.map(([i,l])=>`<a class="nav-item ${i===active?'active':''}" data-nav="${i}"><span class="ic">${ic[i]}</span><span class="lb">${l}</span></a>`);
+ q('#bnav').innerHTML=h.join('');
+ q('#rail').innerHTML=h.slice(0,3).join('')+`<span style="margin-top:auto;width:100%;display:flex">${h[3]}</span>`;
+}
+function setRow(on,t,s,k){return `<div class="set-row" data-sw="${k}"><div class="tx"><b>${t}</b><small>${s}</small></div><button class="switch ${on?'on':''}" role="switch" aria-checked="${!!on}" aria-label="${t}"></button></div>`}
+function linkRow(ic,t,s){return `<div class="set-row"><span class="tile">${ic}</span><div class="tx"><b>${t}</b><small>${s}</small></div><span class="chev">&rsaquo;</span></div>`}
+function bar(t){return `<div class="screen-bar"><button class="icon-btn" aria-label="Back">&larr;</button><h2>${t}</h2></div>`}
+function settingsPage(){return bar('Settings')+`<div class="setwrap">
+ <div class="setgrp">Data</div>
+ ${setRow(S.md==='1','Always use mobile data when Wi-Fi is unavailable','Scans, search and details load over mobile data instead of waiting for Wi-Fi. This can use your data plan. A notice reminds you while it is active.','md')}
+ <div class="setgrp">Navigation</div>
+ ${setRow(S.ah==='1','Auto-hide bottom bar when not on Home','The bar stays on Home. On other pages, drag up from the bottom edge to show it.','ah')}
+ <div class="setgrp">Alerts and about</div>
+ ${linkRow(I.bell,'New-episode notifications','Open Android settings to change or turn off')}
+ ${linkRow(I.info,'About','Version 1.4 - credits for the data sources')}</div>`}
+function moreItems(){return `<div class="mrow"><span class="tile">${I.dis}</span><div><b>Disliked</b><small>3 titles</small></div></div>
+ <div class="mrow"><span class="tile">${I.col}</span><div><b>Collections</b><small>4 collections</small></div></div>
+ <div class="mrow"><span class="tile">${I.ex}</span><div><b>Export and import</b><small>Lists and collections</small></div></div>
+ <div class="mrow"><span class="tile">${I.gear}</span><div><b>Settings</b><small>Mobile data, navigation</small></div></div>`}
+function homeMini(){return `<header class="topbar"><div class="brand">TV<b>Guide</b></div></header><div class="mini-hero">Hero banner (unchanged)</div>
+ <section class="row"><div class="row-head"><div><h3>Your picks</h3></div></div><div class="track">${[0,1,2,3,4].map(card).join('')}</div></section>
+ <section class="row"><div class="row-head"><div><h3>Top</h3></div></div><div class="track">${[5,6,7,8,9].map(card).join('')}</div></section>`}
+function detailMini(){return `${bar('')}<div class="dhero"><div class="poster noimg" style="--g:${g(3)}"></div><div><small style="color:var(--accent-2);font-weight:700;letter-spacing:1px;font-size:11px">TV SHOW</small><h1>Slow Horses</h1><small style="color:var(--on-muted)">2022 - 8.1 - Streaming service</small></div></div>
+ <div class="btnrow"><div class="pillb fav">Like</div><div class="pillb">Watch later</div></div><p class="para">Overview, tiles, cast and similar shows continue here, unchanged. The bottom bar is now visible below.</p>`+`<p class="para">&nbsp;</p>`.repeat(3)}
+function castMini(){return `${bar('')}<div class="dhero"><div class="poster noimg" style="--g:${g(5)};border-radius:50%;width:84px;height:84px"></div><div><h1 style="font-size:22px">Gary Oldman</h1><small style="color:var(--on-muted)">Filmography</small></div></div><div class="grid">${[0,1,2,3,4,5,6,7,8].map(card).join('')}</div>`}
+function pageHtml(){return S.page==='home'?homeMini():S.page==='detail'?detailMini():castMini()}
+function prompts(){const wifi=S.net==='wifi',m=S.md==='1';
+ const prog='<div class="prog"><i></i></div>';
+ const det=wifi?`<p class="para">Loads as normal on Wi-Fi.</p>`
+  :m?`${prog}<p class="para">Loading over mobile data. No question asked: the setting already allows it.</p>`
+  :`<div class="box"><b>Details are not saved and there is no Wi-Fi</b><p>Connect to Wi-Fi, or load this one title with mobile data.</p><button class="btnp">Load with mobile data</button></div>`;
+ const sea=wifi?`<p class="para">Online search runs on Wi-Fi as normal.</p>`
+  :m?`${prog}<p class="para">Searching online over mobile data (setting is on). No action row.</p>`
+  :`<div class="box"><b>No saved matches</b><p>Search online using mobile data for this one search?</p><button class="btnp">Search</button> <button class="btnp" style="background:var(--surface-3);color:var(--on-bg)">Cancel</button></div>`;
+ return bar('Once-only prompts')+`<div class="sub-chips"><span class="pill">The "once" choice appears only when mobile data is NOT already allowed</span></div>
+ <h3 style="padding:0 16px;font-size:15px">Title detail, not saved</h3>${det}<h3 style="padding:12px 16px 0;font-size:15px">Search, no saved matches</h3>${sea}
+ <h3 style="padding:12px 16px 0;font-size:15px">Trailer button</h3><p class="para">${wifi||m?'Enabled.':'Visible but disabled off Wi-Fi (unchanged).'}</p>`}
+function noticeText(){return S.dev==='small'&&S.ori==='p'?'Using mobile data (no Wi-Fi)':'Using mobile data because Wi-Fi is unavailable'}
+function lab(){const A=S.ba==='after',c1=A?'l2':'l1',L='Lord of the Rings: The Rings of Power';
+ const tag=(c,t)=>`<span class="tag ${c}">${t}</span>`;
+ const poster=n=>`<div class="c"><div class="poster noimg" style="--g:${g(n)}"></div><b class="ell ${c1}">${L}</b><span class="ell l1">Drama - Fantasy</span></div>`;
+ return `<div class="lab">
+ <h4>Poster cards (carousels, grids, cast page)</h4><p class="why">${tag('chg','CHANGE')}Name 1 line to 2 lines. Caption stays 1 line (genres, not needed in full).</p><div class="cards">${poster(1)}${poster(2)}${poster(3)}</div>
+ <h4>Hero banner</h4><p class="why">${tag('chg','CHANGE')}Title 2 to 3 lines on portrait and tablet (stays 2 in short landscape, 220dp hero); kicker 1 to 2 lines. Hero height stays fixed.</p>
+ <div class="hero2"><div class="k ell ${A?'l2':'l1'}">New episode S1E4 - Streaming service</div><h1 class="ell ${A?'l3':'l2'}">The Hitchhiker's Guide to the Galaxy: Complete Edition Extended</h1></div>
+ <h4>Detail: top bar, hero title, cast</h4><p class="why">${tag('keep','KEEP')}Top bar title 1 line (full title is in the hero below). ${tag('chg','CHANGE')}Hero title: no line limit (now 3). ${tag('chg','CHANGE')}Cast name and character: no limit (now 2). ${tag('keep','KEEP')}Service tile 2 lines, overview 4 lines + More.</p>
+ <div class="bar"><span class="ic">&larr;</span><h2 class="ell l1" style="font-size:1.1em">The Hitchhiker's Guide to the Galaxy: Complete Edition</h2></div>
+ <h1 class="ell ${A?'lN':'l3'}" style="font-size:1.7em;line-height:1.1;font-weight:800;margin:6px 0 10px">The Hitchhiker's Guide to the Galaxy: The Complete Extended Edition Collection of Everything</h1>
+ <div class="cast"><div><i></i><b class="ell ${A?'lN':'l2'}">Benedict Cumberbatch</b><span class="ell ${A?'lN':'l2'}">Dr. Stephen Strange / Doctor</span></div><div><i></i><b class="ell ${A?'lN':'l2'}">Gary Oldman</b><span class="ell ${A?'lN':'l2'}">Jackson Lamb</span></div><div><i></i><b class="ell ${A?'lN':'l2'}">Saoirse Ronan</b><span class="ell ${A?'lN':'l2'}">Jo</span></div></div>
+ <h4>Collections, Add to collection sheet</h4><p class="why">${tag('chg','CHANGE')}Collection names (typed by the owner, up to 40 characters): card name, detail card title, sheet row 1 to 2 lines. ${tag('keep','KEEP')}Counts line, genre chips, "Add to collection" button label.</p>
+ <div class="rowc"><span class="mos"></span><div class="t"><b class="ell ${c1}">Sunday night thrillers to watch with the whole family</b><small>3 TV shows - 4 movies</small></div></div>
+ <h4>Export / Import rows</h4><p class="why">${tag('chg','CHANGE')}Collection names in tick rows and import cards 1 to 2 lines.</p>
+ <div class="rowc"><span class="tick"></span><div class="t"><b class="ell ${c1}">Sunday night thrillers to watch with the whole family</b><small>Merge or replace</small></div></div>
+ <h4>List pages and See all top bars</h4><p class="why">${tag('chg','CHANGE')}Top bar title 1 line to 2 lines ("Because you liked ..." pages). ${tag('keep','KEEP')}Home row header "Because you liked ...": approved rule (prefix never cut, title ellipsis; See all opens the full title).</p>
+ <div class="bar"><span class="ic">&larr;</span><h2 class="ell ${c1}">Because you liked The Hitchhiker's Guide to the Galaxy</h2></div>
+ <h4>Bottom bar and rail labels</h4><p class="why">${tag('chg','CHANGE')}At 200% system font "Watch later" becomes "Watch la..." (see the bar at the bottom of the phone, Before). After: label size is capped at 130% (Material guidance), so all four labels stay whole.</p></div>`}
+function render(){
+ const [w0,h0]=DEV[S.dev];const land=S.ori==='l',w=land?h0:w0,h=land?w0:h0;
+ const d=q('#dev');d.style.setProperty('--w',w+'px');d.style.setProperty('--h',h+'px');d.classList.toggle('short',h<500);
+ const T=S.view==='text';
+ d.style.setProperty('--fs',T?S.fs:1);
+ d.style.setProperty('--nfs',T?(S.ba==='after'?Math.min(+S.fs,1.3):+S.fs):1);
+ const sc=Math.min(1,(innerWidth-48)/(w+16),(innerHeight-150)/(h+16));d.style.transform=`scale(${sc})`;q('#holder').style.cssText=`width:${(w+16)*sc}px;height:${(h+16)*sc}px`;
+ q('#dim').textContent=`${w} x ${h} dp, scale ${Math.round(sc*100)}%`;
+ document.querySelectorAll('#bar button[data-k]').forEach(b=>b.classList.toggle('cur',S[b.dataset.k]===b.dataset.v));
+ document.querySelectorAll('#bar .grp[data-for]').forEach(e=>e.style.display=e.dataset.for.split(' ').includes(S.view)?'':'none');
+ const V=S.view,v=q('#view');
+ nav(V==='settings'||V==='more'?'more':'home');
+ v.innerHTML=V==='settings'?settingsPage():V==='more'?homeMini():(V==='notice'||V==='bar')?pageHtml():V==='prompts'?prompts():lab();
+ v.scrollTop=0;
+ // notice only when the setting is on AND there is no Wi-Fi
+ q('#mdn').classList.toggle('show',S.md==='1'&&S.net==='mobile'&&!T&&!S.dis);q('#mdnt').textContent=noticeText();
+ // auto-hide: bar hidden everywhere except Home (More menu counts as open, so shown)
+ const onHome=(V==='bar'||V==='notice')&&S.page==='home';
+ const hide=S.ah==='1'&&!onHome&&V!=='more'&&!T;
+ d.classList.toggle('navhide',hide);q('#edge').classList.toggle('hint',hide);
+ const gs=q('#gest');gs.classList.toggle('show',hide);clearTimeout(render.t);render.t=setTimeout(()=>gs.classList.remove('show'),3500);
+ if(V==='more'){const m=document.createElement('div');m.innerHTML=`<div class="scrim" data-act="closemore"></div>`+(w>=600?`<div class="pop">${moreItems()}</div>`:`<div class="sheet"><div class="grab"></div>${moreItems()}</div>`);q('.app').append(...m.childNodes)}
+ legend();
+}
+function toast(t,undo){q('#toastmsg').textContent=t;q('#toast button').style.display=undo?'':'none';const e=q('#toast');e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),3000)}
+function reveal(){S.rev=Date.now();const d=q('#dev');d.classList.remove('navhide');q('#gest').classList.remove('show');clearTimeout(reveal.t);reveal.t=setTimeout(()=>{if(S.ah==='1')d.classList.add('navhide')},4000)}
+document.addEventListener('click',e=>{
+ if(S.rev&&Date.now()-S.rev>400&&!e.target.closest('#bnav,#rail')&&S.ah==='1'){S.rev=0;q('#dev').classList.add('navhide');clearTimeout(reveal.t)}
+ const b=e.target.closest('button,[data-act],[data-sw],[data-nav]');if(!b)return;
+ if(b.dataset.k){if(b.dataset.k==='net'&&S.net!==b.dataset.v)S.dis=false;S[b.dataset.k]=b.dataset.v;render();return}
+ const sw=b.closest('[data-sw]');if(sw){const k=sw.dataset.sw;S[k]=S[k]==='1'?'0':'1';render();return}
+ if(b.dataset.act==='mdclose'){S.dis=true;render();toast('Notice hidden until Wi-Fi changes.',false)}
+ else if(b.dataset.act==='mdoff'){S.md='0';render();toast('Mobile data turned off. Scans wait for Wi-Fi.',true)}
+ else if(b.dataset.act==='undo'){S.md='1';render()}
+ else if(b.dataset.act==='closemore'){S.view='settings';render()}
+ else if(b.dataset.nav==='more'){S.view='more';render()}
+ else if(b.dataset.nav==='home'){S.view='bar';S.page='home';render()}
+});
+// drag up from the bottom edge reveals the hidden bar (a tap also works, for accessibility)
+let y0=null;const edge=q('#edge');
+edge.addEventListener('pointerdown',e=>{y0=e.clientY;edge.setPointerCapture(e.pointerId)});
+edge.addEventListener('pointermove',e=>{if(y0!==null&&y0-e.clientY>24){y0=null;reveal()}});
+edge.addEventListener('pointerup',e=>{if(y0!==null&&Math.abs(y0-e.clientY)<6)reveal();y0=null});
+function legend(){q('#legend').innerHTML={
+settings:`<h2>1. Settings page</h2>Reached from More (new last row, gear tile). The bottom bar / rail stays and More stays highlighted (same as the Disliked page). Liked-style top bar with back arrow, grouped rows, existing switch component (52x32dp track, Accent on). Max width 640dp, centred on tablets and landscape. Proposed small set (4 rows): <b>Always use mobile data when Wi-Fi is unavailable</b> (off), <b>Auto-hide bottom bar when not on Home</b> (off), <b>New-episode notifications</b> (link row opening Android's notification settings, since alerts stay always on), <b>About</b> (version, data credits). A change applies at once (no Save), switch slides in 220ms. Try the switches.`,
+more:`<h2>1. More menu</h2>One new row at the bottom: Settings (gear tile in AccentTile colours, subtitle "Mobile data, navigation"). Bottom sheet on compact, 300dp popup beside the rail on wider windows (unchanged).`,
+notice:`<h2>1. Mobile-data notice (every page)</h2>Shown only when the setting is on AND there is no Wi-Fi. A slim 40dp amber strip above the whole screen (above the rail too), PUSHING content down (never covering the top bar), slides in/out in 220ms. Text "Using mobile data because Wi-Fi is unavailable" (short "Using mobile data (no Wi-Fi)" on 360dp portrait), amber dot, "Turn off" text button (48dp target) that switches the setting off at once, with snackbar "Mobile data turned off. Scans wait for Wi-Fi." and Undo. Shown on every page incl. detail, cast and settings. While it shows it replaces the old "Offline - showing saved data" line (data is loading, so "offline" would be wrong); with the setting off the old line stays as today. It has an X (48dp target) to dismiss it: it stays dismissed until Wi-Fi availability changes (so it returns the next time Wi-Fi drops). The dismissal is remembered on the device: restarting the app does NOT bring it back, and a Wi-Fi change is the only reset. The setting itself stays on. Dismissing slides the strip up over 220ms and shows the snackbar "Notice hidden until Wi-Fi changes." Switch Network to Wi-Fi to see it go; press Turn off or X.`,
+prompts:`<h2>1. "Use mobile data once" options</h2>With the setting on and no Wi-Fi, the detail "Load with mobile data" box, the search "Search online with mobile data" action and the same offer on the Cast page do not appear: loading just starts (3dp progress line). They appear only with the setting off and no Wi-Fi (today's behaviour, never remembered). The trailer button becomes enabled when mobile data is allowed. Switch the Network and setting buttons above.`,
+bar:`<h2>3. Bottom bar</h2><b>Default (auto-hide off):</b> bar / rail visible on EVERY page, including Title detail and Cast page (today they hide it). One tap on Home from a deeper page pops the whole stack to Home (tapping the tab you are already on does nothing new, as today). On detail and cast pages the tab the owner came from stays highlighted as today. Page content gets the bar height as bottom padding. <b>Auto-hide on:</b> the bar shows on Home only; elsewhere it slides away (220ms) leaving a 36x4dp handle at the bottom edge. Drag up (about 24dp) or tap the handle zone (accessibility) to slide it back in over 220ms (rail slides in from the left); it hides again after 4s untouched, as soon as you tap anywhere outside the bar or the More menu, when scrolling down, or when another page opens. A hint pill "Drag up from the bottom edge to show the bar" shows for 3.5s the first time a hidden-bar page opens after the setting is turned on. The zone sits just above Android's gesture area so system back/home gestures keep working. Try: Auto-hide On, Page = Title detail, then drag the bottom edge up.`,
+text:`<h2>2. Cut-off texts, before / after</h2>Only truncating places are shown, each tagged CHANGE or KEEP. Use System font 130% / 200% and Small phone to see clipping.<table><tr><th>Place</th><th>Now</th><th>Recommendation</th></tr>
+<tr><td>Poster card name (Poster.kt, cast page cards)</td><td>1 line, ellipsis</td><td class="chg">CHANGE to 2 lines; caption stays 1 line (KEEP)</td></tr>
+<tr><td>Hero title / kicker (Hero.kt)</td><td>2 lines / 1 line</td><td class="chg">CHANGE title 3 lines (2 on short landscape), kicker 2 lines</td></tr>
+<tr><td>Detail top bar title</td><td>1 line</td><td class="keep">KEEP (full title right below)</td></tr>
+<tr><td>Detail hero title, cast name and character</td><td>3 lines / 2 lines</td><td class="chg">CHANGE remove limits (rows grow)</td></tr>
+<tr><td>Detail service tile; overview 4 lines + More</td><td>2 lines / 4</td><td class="keep">KEEP</td></tr>
+<tr><td>Collections card name, collection detail card title and top bar, Add to collection row</td><td>1 line</td><td class="chg">CHANGE to 2 lines</td></tr>
+<tr><td>Export / Import collection names (3 places)</td><td>1 line</td><td class="chg">CHANGE to 2 lines</td></tr>
+<tr><td>List and See all top bar titles (ListScreens.kt)</td><td>1 line</td><td class="chg">CHANGE to 2 lines</td></tr>
+<tr><td>Home "Because you liked" header</td><td>prefix fixed, title ellipsis</td><td class="keep">KEEP (approved; See all shows the full title)</td></tr>
+<tr><td>Bottom bar / rail labels (AppShell.kt)</td><td>1 line, ellipsis</td><td class="chg">CHANGE cap label size at 130%, never ellipsize</td></tr>
+<tr><td>Counts line, genre chips, buttons, badges</td><td>1-2 lines</td><td class="keep">KEEP</td></tr></table>
+Rule proposed: names the owner uses to identify something wrap to 2 lines; secondary info may ellipsize. Large-font layouts reflow (cards and rows grow, hero height fixed).`}[S.view]}
+addEventListener('resize',render);render();
+</script></body></html>
