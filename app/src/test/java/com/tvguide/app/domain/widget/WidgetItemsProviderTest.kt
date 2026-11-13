@@ -50,7 +50,7 @@ class WidgetItemsProviderTest {
 
     @Test
     fun `no liked titles gives an empty widget`() = runTest {
-        assertEquals(WidgetContent(emptyList(), 0), provider.load())
+        assertEquals(WidgetContent(emptyList()), provider.load())
     }
 
     @Test
@@ -190,12 +190,10 @@ class WidgetItemsProviderTest {
     }
 
     @Test
-    fun `more than 10 qualifying titles are capped at 10 and the total is kept`() = runTest {
+    fun `more than 10 qualifying titles are capped at 10`() = runTest {
         repeat(12) { index -> addShow("show%02d".format(index), listOf(upcoming(1L + index))) }
         val content = provider.load()
         assertEquals(10, content.items.size)
-        assertEquals(12, content.totalCount)
-        assertEquals(2, content.moreCount)
         assertEquals((0 until 10).map { "show%02d".format(it) }, content.items.map { it.titleId })
     }
 
@@ -206,15 +204,14 @@ class WidgetItemsProviderTest {
         val content = provider.load()
         assertEquals("fresh", content.items.first().titleId)
         assertEquals(10, content.items.size)
-        assertEquals(1, content.moreCount)
+        assertEquals(false, content.items.any { it.titleId == "up09" }) // the latest upcoming one is the one cut
     }
 
     @Test
-    fun `exactly 10 titles gives no more`() = runTest {
+    fun `exactly 10 titles are all kept`() = runTest {
         repeat(10) { index -> addShow("s%02d".format(index), listOf(aired(index.toLong() % 7))) }
         val content = provider.load()
         assertEquals(10, content.items.size)
-        assertEquals(0, content.moreCount)
     }
 
     @Test
@@ -276,5 +273,11 @@ class WidgetItemsProviderTest {
         assertEquals(WidgetItemKind.NEW, provider.load().items.single().kind)
         clock.advance(Duration.ofDays(8))
         assertEquals(emptyList<String>(), ids())
+    }
+
+    @Test
+    fun `every qualifying title up to the cap is in the content so the widget can scroll through them`() = runTest {
+        repeat(7) { index -> addShow("show%02d".format(index), listOf(upcoming(1L + index))) }
+        assertEquals((0 until 7).map { "show%02d".format(it) }, ids())
     }
 }
