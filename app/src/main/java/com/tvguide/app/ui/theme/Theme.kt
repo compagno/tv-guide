@@ -119,6 +119,16 @@ object Sizes {
     /** Smallest comfortable tap target. */
     val TouchTarget = 48.dp
     val ActionButtonHeight = 48.dp
+
+    /** Rows of lists and menus (settings rows, More menu items, navigation bar minimum). */
+    val ListRowMinHeight = 64.dp
+
+    /** The thin pill that marks an auto-hidden bar: long side and short side. */
+    val HandlePillLong = 36.dp
+    val HandlePillShort = 4.dp
+
+    /** How far the hint pill floats above the bottom edge, clear of the handle. */
+    val HintPillLift = 36.dp
     val HeroButtonHeight = 40.dp
 
     /** Square badge boxes (trailer play icon, service letter). */

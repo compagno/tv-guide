@@ -256,7 +256,7 @@ fun PosterCard(
         Text(
             title.name,
             style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
+            maxLines = 2, // a name identifies the title, so it gets two lines before it is cut
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = Spacing.Sm),
         )

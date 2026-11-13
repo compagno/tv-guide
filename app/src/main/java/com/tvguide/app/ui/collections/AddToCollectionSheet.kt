@@ -187,7 +187,7 @@ private fun DrawScope.drawDashedOutline(color: Color, corner: Dp) {
 }
 
 @Composable
-private fun CollectionTickRow(row: CollectionRowState, onToggle: () -> Unit) {
+internal fun CollectionTickRow(row: CollectionRowState, onToggle: () -> Unit) {
     val summary = CollectionSummary.of(row.collection)
     val shape = RoundedCornerShape(16.dp)
     Row(
@@ -201,7 +201,7 @@ private fun CollectionTickRow(row: CollectionRowState, onToggle: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(
                 row.collection.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                color = AppColors.OnBackground, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = AppColors.OnBackground, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Text(summary.countsText, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
         }

@@ -162,7 +162,7 @@ private fun DetailTopBar(name: String, isEmpty: Boolean, wide: Boolean, kind: Ti
         IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
         Text(
             name, style = MaterialTheme.typography.titleLarge, color = AppColors.OnBackground,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = Spacing.Xs),
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = Spacing.Xs),
         )
         if (wide && !isEmpty) SegmentedToggle(kind, actions.onSelectKind, Modifier.width(300.dp))
         IconButton(onClick = actions.onShare, modifier = Modifier.alpha(if (isEmpty) 0.38f else 1f)) {
@@ -264,7 +264,7 @@ private fun TitleCard(title: Title, actions: CollectionDetailActions, modifier: 
         ) {
             PosterThumb(title, Modifier.width(64.dp).heightIn(min = 96.dp).clip(RoundedCornerShape(10.dp)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title.name, style = MaterialTheme.typography.titleMedium, color = AppColors.OnBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title.name, style = MaterialTheme.typography.titleMedium, color = AppColors.OnBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val meta = metaLine(title)
                 if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
             }

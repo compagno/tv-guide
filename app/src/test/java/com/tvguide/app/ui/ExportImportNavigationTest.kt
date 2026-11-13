@@ -9,11 +9,6 @@ import org.junit.Test
 /** The Export and import page is reached from the More item; the bottom bar / rail stays visible on it. */
 class ExportImportNavigationTest {
     @Test
-    fun `the page keeps the navigation visible`() {
-        assertTrue(NavigationStack().selectTopLevel(AppDestination.ExportImport).showsNavigation)
-    }
-
-    @Test
     fun `back from the page returns to Home`() {
         val stack = NavigationStack().selectTopLevel(AppDestination.ExportImport)
         assertEquals(AppDestination.ExportImport, stack.current)

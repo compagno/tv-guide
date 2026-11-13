@@ -259,8 +259,7 @@ private fun Hero(state: TitleDetailUiState, posterWidth: Dp, reveal: Float) {
                 if (title != null) {
                     Text(
                         title.name, style = MaterialTheme.typography.headlineLarge.copy(fontSize = layout.heroTitleSize(posterWidth * 3)),
-                        maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    )
+                    ) // the title is never cut
                 } else {
                     SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(28.dp))
                 }
@@ -790,10 +789,10 @@ private fun CastPerson(person: CastMember, onOpenCast: (PersonRef) -> Unit) {
         }
         Text(
             person.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.Xs),
+            modifier = Modifier.padding(top = Spacing.Xs),
         )
         person.character?.let {
-            Text(it, style = MaterialTheme.typography.labelMedium, color = AppColors.OnMuted, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(it, style = MaterialTheme.typography.labelMedium, color = AppColors.OnMuted, textAlign = TextAlign.Center)
         }
     }
 }

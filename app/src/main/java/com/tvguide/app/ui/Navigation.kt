@@ -21,6 +21,9 @@ sealed interface AppDestination {
     /** The Export and import page, opened from the More item. */
     data object ExportImport : AppDestination
 
+    /** The Settings page, opened from the More item. */
+    data object Settings : AppDestination
+
     /** The Collections page, opened from the More item. */
     data object Collections : AppDestination
 
@@ -60,7 +63,8 @@ enum class TopLevelItem {
             AppDestination.Home -> HOME
             AppDestination.Liked -> LIKED
             AppDestination.WatchLater -> WATCH_LATER
-            AppDestination.ExportImport, AppDestination.Disliked, AppDestination.Collections, is AppDestination.CollectionDetail -> MORE
+            AppDestination.ExportImport, AppDestination.Disliked, AppDestination.Collections, is AppDestination.CollectionDetail,
+            AppDestination.Settings -> MORE
             else -> null
         }
     }
@@ -73,9 +77,6 @@ enum class TopLevelItem {
 data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestination.Home)) {
     /** The screen being shown. */
     val current: AppDestination get() = entries.last()
-
-    /** False on the detail and Cast screens: bottom navigation / rail are hidden there. */
-    val showsNavigation: Boolean get() = current !is AppDestination.Detail && current !is AppDestination.Cast
 
     /**
      * Opens [destination] on top of the current screen. Opening what is already on top does nothing.
@@ -157,6 +158,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             AppDestination.Disliked -> "disliked"
             AppDestination.ExportImport -> "export_import"
             AppDestination.Collections -> "collections"
+            AppDestination.Settings -> "settings"
             is AppDestination.CollectionDetail -> "$COLLECTION_PREFIX$collectionId"
             AppDestination.SeeAllTop -> "see_all_top"
             AppDestination.SeeAllForYou -> "see_all_for_you"
@@ -172,6 +174,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             this == "disliked" -> AppDestination.Disliked
             this == "export_import" -> AppDestination.ExportImport
             this == "collections" -> AppDestination.Collections
+            this == "settings" -> AppDestination.Settings
             startsWith(COLLECTION_PREFIX) -> removePrefix(COLLECTION_PREFIX).toLongOrNull()?.let { AppDestination.CollectionDetail(it) }
             this == "see_all_top" -> AppDestination.SeeAllTop
             this == "see_all_for_you" -> AppDestination.SeeAllForYou

@@ -168,6 +168,28 @@ class FakeUserPreferencesStore(initial: UserPreferences = UserPreferences()) : U
     override suspend fun markLikeHintDone() {
         state.value = state.value.copy(likeHintDone = true)
     }
+
+    override val mobileDataAllowed: Boolean get() = state.value.useMobileData
+
+    override suspend fun setUseMobileData(enabled: Boolean) {
+        state.value = state.value.copy(useMobileData = enabled)
+    }
+
+    override suspend fun setAutoHideBottomBar(enabled: Boolean) {
+        state.value = state.value.copy(autoHideBottomBar = enabled)
+    }
+
+    override suspend fun dismissMobileDataNotice() {
+        state.value = state.value.copy(mobileDataNoticeDismissed = true)
+    }
+
+    private var lastSeenWifi: Boolean? = null
+
+    /** Mirrors the real store: a change of Wi-Fi availability (not the first sighting) clears the dismissal. Real behaviour across restarts is covered in SettingsPreferencesTest. */
+    override suspend fun noteWifiState(onWifi: Boolean) {
+        if (lastSeenWifi != null && lastSeenWifi != onWifi) state.value = state.value.copy(mobileDataNoticeDismissed = false)
+        lastSeenWifi = onWifi
+    }
 }
 
 /** Scanner whose answer is scripted by the test; records every call. */

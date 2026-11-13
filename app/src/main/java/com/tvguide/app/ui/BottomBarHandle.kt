@@ -1,0 +1,78 @@
+package com.tvguide.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.tvguide.app.ui.theme.AppColors
+import com.tvguide.app.ui.theme.Sizes
+
+/** How far the finger must travel from the edge before the bar is revealed. */
+private val RevealDragDistance = 24.dp
+
+/** Length of the handle zone along the edge. */
+private val ZoneLength = 160.dp
+
+/** Thickness of the handle zone, measured from the edge. */
+private val ZoneThickness = 28.dp
+
+/**
+ * The small handle that shows where the auto-hidden bottom bar (or rail, when [vertical]) is. Dragging about 24dp away
+ * from the edge, or tapping the zone, calls [onReveal]. The zone sits above the system gesture area (the shell adds the
+ * navigation bar padding), so it does not fight Android's own swipe.
+ */
+@Composable
+fun BottomBarHandle(vertical: Boolean, onReveal: () -> Unit, modifier: Modifier = Modifier) {
+    val latestReveal by rememberUpdatedState(onReveal)
+    val dragDistancePx = with(LocalDensity.current) { RevealDragDistance.toPx() }
+    val zone = if (vertical) Modifier.width(ZoneThickness).height(ZoneLength) else Modifier.width(ZoneLength).height(ZoneThickness)
+    val dragModifier = if (vertical) {
+        Modifier.pointerInput(Unit) {
+            var travelled = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { travelled = 0f },
+                onHorizontalDrag = { _, delta ->
+                    travelled += delta
+                    if (travelled >= dragDistancePx) { travelled = 0f; latestReveal() }
+                },
+            )
+        }
+    } else {
+        Modifier.pointerInput(Unit) {
+            var travelled = 0f
+            detectVerticalDragGestures(
+                onDragStart = { travelled = 0f },
+                onVerticalDrag = { _, delta ->
+                    travelled += delta
+                    if (travelled <= -dragDistancePx) { travelled = 0f; latestReveal() }
+                },
+            )
+        }
+    }
+    Box(
+        modifier.then(zone).then(dragModifier)
+            .semantics { contentDescription = "Show navigation" }
+            .clickable(role = Role.Button, onClick = onReveal),
+        contentAlignment = Alignment.Center,
+    ) {
+        val pill = if (vertical) Modifier.size(width = Sizes.HandlePillShort, height = Sizes.HandlePillLong) else Modifier.size(width = Sizes.HandlePillLong, height = Sizes.HandlePillShort)
+        Box(pill.clip(CircleShape).background(AppColors.OnMuted))
+    }
+}

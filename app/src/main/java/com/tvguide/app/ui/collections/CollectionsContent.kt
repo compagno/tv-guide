@@ -264,7 +264,7 @@ private fun CollectionCard(summary: CollectionSummary, actions: CollectionsActio
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
                 Text(
                     collection.name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = AppColors.OnBackground, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = AppColors.OnBackground, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Text(summary.countsText, style = MaterialTheme.typography.bodyMedium, color = AppColors.OnMuted)
                 FlowRow(

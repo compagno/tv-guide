@@ -29,8 +29,8 @@ import dagger.assisted.AssistedInject
 import java.util.concurrent.TimeUnit
 
 /**
- * Background check (always on): once a day, on unmetered networks (Wi-Fi), looks for new episodes of
- * liked shows and posts one notification per new episode. Users can switch notifications off in Android settings.
+ * Background check (always on): once a day, on Wi-Fi (or on any connection when the Settings mobile-data switch is on),
+ * looks for new episodes of liked shows and posts one notification per new episode. Users can switch notifications off in Android settings.
  */
 @HiltWorker
 class NewEpisodeWorker @AssistedInject constructor(
@@ -88,14 +88,15 @@ object NewEpisodeNotifier {
     }
 }
 
-/** Schedules the daily check. Safe to call on every app start: an existing schedule is kept. */
+/** Schedules the daily check. Safe to call on every app start; UPDATE makes older installs pick up the CONNECTED constraint. */
 object NewEpisodeScheduler {
     private const val WORK_NAME = "new_episode_check"
 
     fun schedule(context: Context) {
-        // UNMETERED is only a hint for WorkManager; the job re-checks strict Wi-Fi itself.
-        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
+        // Any connection may start the job, because the mobile-data setting can allow mobile data. The job itself checks
+        // strict Wi-Fi or the setting and skips quietly (reporting success) when loading is not allowed.
+        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val request = PeriodicWorkRequestBuilder<NewEpisodeWorker>(1, TimeUnit.DAYS).setConstraints(constraints).build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 }

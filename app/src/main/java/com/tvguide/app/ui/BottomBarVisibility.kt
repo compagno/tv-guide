@@ -1,0 +1,44 @@
+package com.tvguide.app.ui
+
+/**
+ * Whether a revealed bottom bar is still revealed, as plain data (no clock inside: the time is passed in, so it is easy
+ * to test). A reveal lasts [AUTO_HIDE_MILLIS] after the last reveal or touch.
+ */
+data class BottomBarReveal(private val lastActiveAtMillis: Long? = null) {
+    /** Reveals the bar (a drag up or a tap on the handle) and restarts the countdown. */
+    fun reveal(nowMillis: Long): BottomBarReveal = BottomBarReveal(nowMillis)
+
+    /** The bar was touched: restart the countdown, but only while it is still revealed (a late touch revives nothing). */
+    fun touched(nowMillis: Long): BottomBarReveal = if (isRevealed(nowMillis)) BottomBarReveal(nowMillis) else this
+
+    /** Hides the bar at once: a tap outside it or scrolling down. */
+    fun hide(): BottomBarReveal = BottomBarReveal()
+
+    /** The page changed: the bar hides. */
+    fun onPageChanged(): BottomBarReveal = hide()
+
+    /** True while the bar is revealed. */
+    fun isRevealed(nowMillis: Long): Boolean {
+        val since = lastActiveAtMillis ?: return false
+        return nowMillis - since < AUTO_HIDE_MILLIS
+    }
+
+    companion object {
+        /** A revealed bar hides again after this long untouched. */
+        const val AUTO_HIDE_MILLIS = 4_000L
+    }
+}
+
+/** The rules for when the bottom bar / rail is on screen. */
+object BottomBarVisibility {
+    /**
+     * Default (auto-hide off): the bar is on every page, so Home is always one tap away. Auto-hide on: only on Home,
+     * elsewhere only while [reveal] is active.
+     */
+    fun isShown(autoHide: Boolean, page: AppDestination, reveal: BottomBarReveal, nowMillis: Long): Boolean =
+        !autoHide || page == AppDestination.Home || reveal.isRevealed(nowMillis)
+
+    /** The small handle at the bottom edge shows exactly where auto-hide has hidden the bar. */
+    fun showsHandle(autoHide: Boolean, page: AppDestination, reveal: BottomBarReveal, nowMillis: Long): Boolean =
+        autoHide && !isShown(autoHide, page, reveal, nowMillis)
+}

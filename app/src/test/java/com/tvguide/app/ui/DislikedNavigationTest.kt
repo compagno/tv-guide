@@ -18,11 +18,6 @@ class DislikedNavigationTest {
     }
 
     @Test
-    fun `the bottom bar or rail stays visible on the page`() {
-        assertTrue(onPage.showsNavigation)
-    }
-
-    @Test
     fun `More stays highlighted on the page`() {
         assertEquals(TopLevelItem.MORE, TopLevelItem.of(AppDestination.Disliked))
     }

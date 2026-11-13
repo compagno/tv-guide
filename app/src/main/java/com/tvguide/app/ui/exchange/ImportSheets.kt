@@ -562,7 +562,10 @@ private fun ResultRow(icon: ImageVector, name: String, text: String, modifier: M
     ) {
         Icon(icon, contentDescription = null, tint = AppColors.OnBackground, modifier = iconModifier.size(22.dp))
         Column {
-            Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground)
+            Text(
+                name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
             Text(text, style = MaterialTheme.typography.bodyMedium, color = AppColors.OnMuted)
         }
     }
