@@ -59,8 +59,8 @@ private data class WidgetModel(val header: String, val emptyText: String, val ro
  * data only, so it never needs the network.
  */
 class TvGuideWidget : GlanceAppWidget() {
-    // Exact: the list simply uses the height it gets (and scrolls), no layout steps are needed.
-    override val sizeMode: SizeMode = SizeMode.Exact
+    // Single: one layout for every size, because nothing depends on the widget size (the list just scrolls).
+    override val sizeMode: SizeMode = SizeMode.Single
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val model = loadModel(context)
