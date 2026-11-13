@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Box around the widget list: 2dp stroke, 16dp corners, no fill (docs/designs/home-widget). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="16dp" />
+    <stroke android:width="2dp" android:color="#3A4358" />
+</shape>

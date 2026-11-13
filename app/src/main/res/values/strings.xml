@@ -5,13 +5,12 @@
     <!-- Home screen widget. The header is built from app_name so a future rename needs no change here. -->
     <string name="widget_name">New and upcoming</string>
     <string name="widget_description">New and upcoming episodes of the shows you like.</string>
-    <string name="widget_header">%1$s - new and upcoming</string>
+    <string name="widget_header">%1$s - New and upcoming</string>
     <string name="widget_empty">Nothing new to watch</string>
-    <string name="widget_more">+%1$d more</string>
     <string name="widget_chip_new">NEW</string>
 
     <!-- Only used by the static picker preview (res/layout/widget_preview.xml). -->
-    <string name="widget_header_preview_suffix">" - new and upcoming"</string>
+    <string name="widget_header_preview_suffix">" - New and upcoming"</string>
     <string name="widget_preview_title_one">Severance</string>
     <string name="widget_preview_title_two">Slow Horses</string>
     <string name="widget_preview_date">Fri 21 Nov</string>

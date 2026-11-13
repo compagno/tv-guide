@@ -41,7 +41,7 @@ class WidgetItemsProvider(
             .sortedWith(compareBy<Candidate> { it.date }.then(BY_NAME))
 
         val all = (newOnes + upcoming).map { it.item }
-        return WidgetContent(all.take(WidgetContent.MAX_ITEMS), totalCount = all.size)
+        return WidgetContent(all.take(WidgetContent.MAX_ITEMS))
     }
 
     private suspend fun candidateFor(show: Title, today: LocalDate, mark: EpisodeRef?): Candidate? {
