@@ -83,6 +83,16 @@ import com.tvguide.app.domain.search.TitleSearcher
 import com.tvguide.app.domain.service.ServiceResolver
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
+import com.tvguide.app.domain.widget.LikedEpisodesSaver
+import com.tvguide.app.domain.widget.WidgetItemsProvider
+import com.tvguide.app.domain.widget.WidgetRefreshWatcher
+import com.tvguide.app.domain.widget.WidgetRefreshingScanner
+import com.tvguide.app.domain.widget.WidgetUpdater
+import com.tvguide.app.widget.GlanceWidgetUpdater
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -308,7 +318,40 @@ object AppModule {
         network: NetworkStatus,
         clock: Clock,
         serviceEnricher: ServiceEnricher,
-    ): TitleScanner = ScanTitles(source, cache, RoomScanLog(db.scanLogDao()), network, clock, serviceEnricher)
+        likedEpisodesSaver: LikedEpisodesSaver,
+        widgetUpdater: WidgetUpdater,
+        appScope: AppScope,
+    ): TitleScanner = WidgetRefreshingScanner(
+        ScanTitles(source, cache, RoomScanLog(db.scanLogDao()), network, clock, serviceEnricher),
+        likedEpisodesSaver,
+        widgetUpdater,
+        appScope.scope,
+    )
+
+    // ---- home screen widget ----
+    /** Work that must outlive any screen (widget refresh after a scan, the like and watched watcher). */
+    @Provides @Singleton
+    fun appScope(): AppScope {
+        // An uncaught error in background widget work must never crash the app; the widget just keeps its old content.
+        val ignoreErrors = CoroutineExceptionHandler { _, _ -> }
+        return AppScope(CoroutineScope(SupervisorJob() + Dispatchers.Default + ignoreErrors))
+    }
+
+    @Provides @Singleton
+    fun widgetUpdater(@ApplicationContext context: Context): WidgetUpdater = GlanceWidgetUpdater(context)
+
+    /** Saves the episodes of Liked shows (the widget reads Room only); used by the scan and the new-episode check. */
+    @Provides @Singleton
+    fun likedEpisodesSaver(taste: TasteRepository, episodes: EpisodeSource, db: AppDatabase, clock: Clock, network: NetworkStatus) =
+        LikedEpisodesSaver(taste, episodes, RoomTitleDetailsStore(db.titleDetailsDao()), clock, network)
+
+    @Provides @Singleton
+    fun widgetItemsProvider(taste: TasteRepository, db: AppDatabase, watched: WatchedEpisodes, clock: Clock) =
+        WidgetItemsProvider(taste, RoomTitleDetailsStore(db.titleDetailsDao()), watched, clock)
+
+    @Provides @Singleton
+    fun widgetRefreshWatcher(taste: TasteRepository, watched: WatchedEpisodes, updater: WidgetUpdater, saver: LikedEpisodesSaver) =
+        WidgetRefreshWatcher(taste, watched, updater, saver)
 
     @Provides
     fun newEpisodeJob(

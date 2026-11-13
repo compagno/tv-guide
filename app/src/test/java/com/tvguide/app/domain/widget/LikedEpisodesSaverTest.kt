@@ -7,6 +7,7 @@ import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.testutil.FakeEpisodeSource
+import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.InMemoryTasteStore
 import com.tvguide.app.testutil.InMemoryTitleDetailsStore
 import com.tvguide.app.testutil.InMemoryWatchedEpisodes
@@ -15,6 +16,7 @@ import com.tvguide.app.testutil.title
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -26,7 +28,9 @@ class LikedEpisodesSaverTest {
     private val store = InMemoryTitleDetailsStore()
     private val newEpisode = listOf(Episode(3, 4, LocalDate.of(2026, 11, 12)))
 
-    private fun saver(source: FakeEpisodeSource) = LikedEpisodesSaver(taste, source, store, clock)
+    private val network = FakeNetwork(onWifi = true)
+
+    private fun saver(source: FakeEpisodeSource) = LikedEpisodesSaver(taste, source, store, clock, network)
 
     @Test
     fun `episodes of a liked show are saved and then reach the widget`() = runTest {
@@ -83,5 +87,68 @@ class LikedEpisodesSaverTest {
         saver(FakeEpisodeSource(mapOf("tt1" to newEpisode))).refresh()
 
         assertEquals(before.copy(episodes = newEpisode), store.load("tt1")?.details)
+    }
+
+    @Test
+    fun `a show that was never opened gets an episodes-only row`() = runTest {
+        taste.toggleLike(title("tt1"))
+        saver(FakeEpisodeSource(mapOf("tt1" to newEpisode))).refresh()
+        assertTrue(store.load("tt1")!!.isEpisodesOnly)
+    }
+
+    @Test
+    fun `a row with a real save time stays a real copy`() = runTest {
+        val show = title("tt1")
+        taste.toggleLike(show)
+        val realTime = Instant.parse("2026-11-01T00:00:00Z")
+        store.save(SavedTitleDetails(TitleDetails(show, "Overview", 50), realTime))
+
+        saver(FakeEpisodeSource(mapOf("tt1" to newEpisode))).refresh()
+
+        assertEquals(false, store.load("tt1")!!.isEpisodesOnly)
+        assertEquals(realTime, store.load("tt1")!!.savedAt)
+    }
+
+    @Test
+    fun `off Wi-Fi nothing is fetched or saved`() = runTest {
+        taste.toggleLike(title("tt1"))
+        network.onWifi = false
+        val source = FakeEpisodeSource(mapOf("tt1" to newEpisode))
+
+        saver(source).refresh()
+
+        assertEquals(emptyList<String>(), source.asked)
+        assertNull(store.load("tt1"))
+    }
+
+    @Test
+    fun `refreshing one show fetches only that show`() = runTest {
+        val first = title("tt1")
+        taste.toggleLike(first)
+        taste.toggleLike(title("tt2"))
+        val source = FakeEpisodeSource(mapOf("tt1" to newEpisode, "tt2" to newEpisode))
+
+        saver(source).refresh(first)
+
+        assertEquals(listOf("tt1"), source.asked)
+        assertNull(store.load("tt2"))
+    }
+
+    @Test
+    fun `refreshing one show off Wi-Fi fetches nothing`() = runTest {
+        val show = title("tt1")
+        network.onWifi = false
+        val source = FakeEpisodeSource(mapOf("tt1" to newEpisode))
+
+        saver(source).refresh(show)
+
+        assertEquals(emptyList<String>(), source.asked)
+    }
+
+    @Test
+    fun `refreshing one show that fails is ignored`() = runTest {
+        val show = title("tt1")
+        saver(FakeEpisodeSource(failingIds = setOf("tt1"))).refresh(show)
+        assertNull(store.load("tt1"))
     }
 }

@@ -2,6 +2,7 @@ package com.tvguide.app
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -15,20 +16,38 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
+import com.tvguide.app.domain.detail.TitleRef
+import com.tvguide.app.ui.OpenTitleIntent
 import com.tvguide.app.ui.TvGuideApp
 import com.tvguide.app.ui.theme.LayoutSpec
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.TvGuideTheme
+import com.tvguide.app.di.AppScope
+import com.tvguide.app.domain.widget.WidgetRefreshWatcher
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /** Single activity of the app: sets up the theme, the window-size-based layout and the notification permission. */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var widgetWatcher: WidgetRefreshWatcher
+    @Inject lateinit var appScope: AppScope
+
+    /** Title a widget row asked to open; cleared once the screen has opened it. */
+    private var requestedTitle by mutableStateOf<TitleRef?>(null)
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Only on a fresh start: after rotation the same intent comes back and must not reopen the title.
+        if (savedInstanceState == null) requestedTitle = OpenTitleIntent.titleFrom(intent)
+        // Redraw the home widget when a like or a watched mark changes (once per process, not once per activity).
+        appScope.launchOnce { widgetWatcher.run() }
         enableEdgeToEdge()
         setContent {
             TvGuideTheme {
@@ -36,10 +55,17 @@ class MainActivity : ComponentActivity() {
                 val widthClass = calculateWindowSizeClass(this).widthSizeClass
                 val heightDp = LocalConfiguration.current.screenHeightDp.dp
                 CompositionLocalProvider(LocalLayoutSpec provides LayoutSpec.from(widthClass, heightDp)) {
-                    TvGuideApp()
+                    TvGuideApp(openTitleRequest = requestedTitle, onOpenTitleRequestHandled = { requestedTitle = null })
                 }
             }
         }
+    }
+
+    /** The app is already open and a widget row was tapped (launch mode singleTask delivers the intent here). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        OpenTitleIntent.titleFrom(intent)?.let { requestedTitle = it }
     }
 }
 

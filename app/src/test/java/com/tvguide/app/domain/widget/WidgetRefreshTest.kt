@@ -1,40 +1,57 @@
 package com.tvguide.app.domain.widget
 
+import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.EpisodeRef
 import com.tvguide.app.domain.taste.TasteRepository
+import com.tvguide.app.testutil.FakeEpisodeSource
+import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.InMemoryTasteStore
+import com.tvguide.app.testutil.InMemoryTitleDetailsStore
 import com.tvguide.app.testutil.InMemoryWatchedEpisodes
 import com.tvguide.app.testutil.MutableClock
 import com.tvguide.app.testutil.title
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** When the widget is redrawn because Liked or the watched marks changed, and when the daily refresh runs. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WidgetRefreshTest {
-    private class CountingUpdater : WidgetUpdater {
+    private class CountingUpdater(private var failuresLeft: Int = 0) : WidgetUpdater {
         var updates = 0
         override suspend fun updateAll() {
+            if (failuresLeft > 0) {
+                failuresLeft--
+                throw IllegalStateException("widget could not be drawn")
+            }
             updates++
         }
     }
 
     private val taste = TasteRepository(InMemoryTasteStore(), MutableClock(Instant.parse("2026-11-13T10:00:00Z")))
     private val watched = InMemoryWatchedEpisodes()
-    private val updater = CountingUpdater()
+    private var updater = CountingUpdater()
     private val show = title("tt1")
+    private val clock = MutableClock(Instant.parse("2026-11-13T10:00:00Z"))
+    private val network = FakeNetwork(onWifi = true)
+    private val detailsStore = InMemoryTitleDetailsStore()
+    private val episodeSource = FakeEpisodeSource(mapOf("tt1" to listOf(Episode(1, 1, LocalDate.of(2026, 11, 12)))), failingIds = setOf("tt9"))
+    private val saver = LikedEpisodesSaver(taste, episodeSource, detailsStore, clock, network)
 
+    // runCurrent (not advanceUntilIdle): advanceUntilIdle ignores coroutines of backgroundScope and would never start the watcher.
     private fun TestScope.startWatching() {
-        backgroundScope.launch { WidgetRefreshWatcher(taste, watched, updater).run() }
-        advanceUntilIdle()
+        backgroundScope.launch { WidgetRefreshWatcher(taste, watched, updater, saver).run() }
+        runCurrent()
     }
 
     @Test
@@ -47,7 +64,7 @@ class WidgetRefreshTest {
     fun `liking a title redraws once`() = runTest {
         startWatching()
         taste.toggleLike(show)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1, updater.updates)
     }
 
@@ -56,7 +73,7 @@ class WidgetRefreshTest {
         taste.toggleLike(show)
         startWatching()
         taste.toggleLike(show)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1, updater.updates)
     }
 
@@ -64,7 +81,7 @@ class WidgetRefreshTest {
     fun `disliking a neutral title does not redraw`() = runTest {
         startWatching()
         taste.toggleDislike(show)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(0, updater.updates)
     }
 
@@ -73,7 +90,7 @@ class WidgetRefreshTest {
         taste.toggleLike(show)
         startWatching()
         taste.toggleDislike(show)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1, updater.updates)
     }
 
@@ -81,7 +98,7 @@ class WidgetRefreshTest {
     fun `marking an episode watched redraws`() = runTest {
         startWatching()
         watched.mark("tt1", EpisodeRef(1, 2))
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1, updater.updates)
     }
 
@@ -90,7 +107,7 @@ class WidgetRefreshTest {
         watched.mark("tt1", EpisodeRef(1, 2))
         startWatching()
         watched.mark("tt1", EpisodeRef(1, 2))
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(0, updater.updates)
     }
 
@@ -99,7 +116,66 @@ class WidgetRefreshTest {
         watched.mark("tt1", EpisodeRef(1, 2))
         startWatching()
         watched.unmark("tt1")
-        advanceUntilIdle()
+        runCurrent()
+        assertEquals(1, updater.updates)
+    }
+
+    @Test
+    fun `a failing redraw does not stop the watching`() = runTest {
+        updater = CountingUpdater(failuresLeft = 1)
+        startWatching()
+        taste.toggleLike(show)
+        runCurrent()
+        taste.toggleLike(show)
+        runCurrent()
+        assertEquals(1, updater.updates) // the first redraw failed, the second one worked
+    }
+
+    @Test
+    fun `a newly liked show gets its episodes saved before the redraw`() = runTest {
+        startWatching()
+        taste.toggleLike(show)
+        runCurrent()
+        assertNotNull(detailsStore.load("tt1"))
+        assertEquals(listOf("tt1"), episodeSource.asked)
+    }
+
+    @Test
+    fun `only the newly added ids are fetched, not the whole list`() = runTest {
+        val other = title("tt2")
+        taste.toggleLike(other)
+        startWatching()
+        taste.toggleLike(show)
+        runCurrent()
+        assertEquals(listOf("tt1"), episodeSource.asked)
+        assertNull(detailsStore.load("tt2"))
+    }
+
+    @Test
+    fun `removing a like fetches nothing`() = runTest {
+        taste.toggleLike(show)
+        startWatching()
+        taste.toggleLike(show)
+        runCurrent()
+        assertEquals(emptyList<String>(), episodeSource.asked)
+    }
+
+    @Test
+    fun `a newly liked show off Wi-Fi is not fetched but the widget is still redrawn`() = runTest {
+        network.onWifi = false
+        startWatching()
+        taste.toggleLike(show)
+        runCurrent()
+        assertEquals(emptyList<String>(), episodeSource.asked)
+        assertEquals(1, updater.updates)
+    }
+
+    @Test
+    fun `a failing fetch of a newly liked show is ignored and the widget is redrawn`() = runTest {
+        val failing = title("tt9")
+        startWatching()
+        taste.toggleLike(failing)
+        runCurrent()
         assertEquals(1, updater.updates)
     }
 

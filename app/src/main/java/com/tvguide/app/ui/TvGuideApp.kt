@@ -47,10 +47,15 @@ import kotlinx.coroutines.launch
 
 /**
  * Root composable: the navigation stack, the shared snackbar (Undo) and the current screen.
- * The stack is saved as text so rotation and process death return to the same screen (including the detail title).
+ * [openTitleRequest] opens one title from outside the app (the home widget). The stack is saved as text so rotation and process death return to the same screen (including the detail title).
  */
 @Composable
-fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: SearchViewModel = hiltViewModel()) {
+fun TvGuideApp(
+    openTitleRequest: TitleRef? = null,
+    onOpenTitleRequestHandled: () -> Unit = {},
+    viewModel: HomeViewModel = hiltViewModel(),
+    searchViewModel: SearchViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val dislikedCount by viewModel.dislikedCount.collectAsStateWithLifecycle()
     val collectionsApp: CollectionsAppViewModel = hiltViewModel()
@@ -68,6 +73,13 @@ fun TvGuideApp(viewModel: HomeViewModel = hiltViewModel(), searchViewModel: Sear
     var nextOpenId by rememberSaveable { mutableIntStateOf(1) }
     val stack = NavigationStack.fromSaved(savedStack)
     fun show(newStack: NavigationStack) { savedStack = newStack.toSaved() }
+
+    // A tap on a home widget row: same stack as a fresh start, so Back from the detail goes Home.
+    LaunchedEffect(openTitleRequest) {
+        val ref = openTitleRequest ?: return@LaunchedEffect
+        show(NavigationStack.openedFromOutside(ref, nextOpenId++))
+        onOpenTitleRequestHandled()
+    }
 
     // Like and dislike changes made on Home show a snackbar with Undo for 3 seconds.
     LaunchedEffect(state.lastTasteChange) {

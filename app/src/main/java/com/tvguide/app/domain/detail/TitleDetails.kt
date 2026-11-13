@@ -43,7 +43,19 @@ data class TitleDetails(
 }
 
 /** A [TitleDetails] copy kept on the device, with the moment it was saved (for the offline note). */
-data class SavedTitleDetails(val details: TitleDetails, val savedAt: Instant)
+data class SavedTitleDetails(val details: TitleDetails, val savedAt: Instant) {
+    /**
+     * True for a row that only holds episodes (saved for the home widget of a show whose detail screen was never opened).
+     * It is NOT a real saved copy of the screen: [TitleDetailsRepository] ignores it, so offline the screen still asks
+     * about mobile data as before. It is marked by the [EPISODES_ONLY_SAVED_AT] time, so no database change is needed.
+     */
+    val isEpisodesOnly: Boolean get() = savedAt == EPISODES_ONLY_SAVED_AT
+
+    companion object {
+        /** The save time of an episodes-only row (the start of 1970 can never be a real save time). */
+        val EPISODES_ONLY_SAVED_AT: Instant = Instant.EPOCH
+    }
+}
 
 /** Fetches fresh details online. Null = the title is unknown to the source. Problems are thrown. */
 interface TitleDetailsRemote {
@@ -100,9 +112,12 @@ class TitleDetailsRepository(
         }
     }
 
-    /** A damaged or unreadable saved copy is treated as "not saved": the screen then loads fresh details. */
+    /**
+     * A damaged or unreadable saved copy is treated as "not saved": the screen then loads fresh details. A row that only
+     * holds the widget's episodes is not a saved copy either.
+     */
     private suspend fun savedCopyOrNull(ref: TitleRef): SavedTitleDetails? = try {
-        store.load(ref.id)
+        store.load(ref.id)?.takeUnless { it.isEpisodesOnly }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (problem: Exception) {

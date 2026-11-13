@@ -38,5 +38,14 @@ class WidgetRowsTest {
     fun `a huge widget with few titles shows only those`() = assertEquals(RowLayout(3, false), WidgetRows.rowsFor(3000, totalItems = 3))
 
     @Test
+    fun `the row height is the poster plus its padding above and below`() = assertEquals(66, WidgetRows.ROW_DP)
+
+    @Test
+    fun `at most 10 rows so one Glance container never gets more than 10 children`() {
+        val rows = (0..4000 step 7).maxOf { height -> WidgetRows.rowsFor(height, totalItems = 50).rows }
+        assertEquals(10, rows)
+    }
+
+    @Test
     fun `no titles needs no rows and no more line`() = assertEquals(RowLayout(0, false), WidgetRows.rowsFor(376, totalItems = 0))
 }

@@ -22,6 +22,7 @@ Personal Android app to track TV shows and movies across streaming services (Net
 - **Hero banner rules** (`HeroSelector.selectSlides`): up to 6 slides: new liked titles first, then new Watch later titles (looking like normal slides), then Top titles that match your liked titles' genres (never disliked ones). With no liked titles yet, up to 3 Top titles show. One slide has no dots and does not auto-advance; a swipe pauses auto-advance for 10 seconds.
 - **New-episode notifications** (always on, daily background check on Wi-Fi, unless "Always use mobile data" is on). Turn them off in Android settings if you do not want them (Settings > New-episode notifications opens that page).
 - **Settings** (More menu, last row): "Always use mobile data when Wi-Fi is unavailable" (off by default; then scans, search, details and the background check also run on mobile data and the "use mobile data once" questions do not appear; a notice strip on every page says so and offers Turn off with Undo or an X that hides it until Wi-Fi availability changes), "Auto-hide bottom bar when not on Home" (off by default; the bar is otherwise on every page, so Home is one tap away; with it on, drag up from the bottom edge to bring it back), a link to Android's notification settings and the app version. Texts that identify something (poster names, collection names, list titles, hero title) wrap to 2-3 lines before they are cut.
+- **Home screen widget** ("New and upcoming", resizable, placed as 4x2 or 4x4): one column listing ONLY Liked TV shows with a NEW episode (aired within 7 days) or an UPCOMING episode with a known date. Each row is poster, title and one chip: amber "NEW" or the short English date ("Fri 21 Nov"). NEW first (most recent first), then UPCOMING (soonest first), at most 10; whole rows are dropped when the widget is short (text never shrinks) and "+N more" opens the app. Tapping a row opens that title's detail (Back goes Home); the empty state ("Nothing new to watch") opens the app. The header is "<app name> - new and upcoming" built from the `app_name` string. The widget reads saved data only (no network): the scan and the new-episode check save the episodes of Liked shows, and it is redrawn after them, after a like or a watched mark, and at midnight (also when the date or clock changes). Built with Jetpack Glance. Details: `docs/notes/widget.md`.
 - Back-to-top arrow appears when scrolled far down. Layouts adapt to phones, tablets, portrait and landscape.
 
 ## How it is built
@@ -49,11 +50,13 @@ app/src/main/java/com/tvguide/app/
     episodes/                              new/recent/upcoming logic and the texts shown
     network/                               MobileDataAwareNetwork (Wi-Fi or "use mobile data" setting: the one "may I load?" rule), MobileDataNotice (when the notice strip shows)
     notify/                                NewEpisodeChecker (which alerts to send)
+    widget/                                WidgetItemsProvider (which titles, order, labels), WidgetRows (how many rows fit), LikedEpisodesSaver (saves episodes for the widget), WidgetRefreshWatcher + WidgetRefreshingScanner (when to redraw)
   data/
     remote/                                Cinemeta + TVmaze parsing (incl. cast credits and people search), Retrofit APIs, wikidata/ (movie languages, movie credits), User-Agent + 429 retry
     local/                                 DataStore (section, filters), db/ Room (cache, scan log, Liked / Disliked in `taste_titles`, Watch later, saved details)
     system/                                Wi-Fi check (also live, for the trailer button), export file writer + picked file reader
   work/                                    background worker + notifications
+  widget/                                  home screen widget (Glance): TvGuideWidget (the drawing), receiver, poster bitmaps, midnight refresh worker
   di/AppModule.kt                          Hilt wiring (read this to see how everything connects)
   ui/
     theme/                                 colours, typography, spacing, layout sizes (one place)
@@ -105,44 +108,35 @@ Notes: on first start the app asks for notification permission (Android 13+). Sc
 | Coil | Loads and caches poster images | Built for Compose and lightweight. |
 | Hilt | Dependency injection (supplies classes with what they need) | Less boilerplate and makes swapping in fakes for tests easy. |
 | WorkManager | Background checks for new episodes and notifications | Reliable scheduled work, even when the app is closed. |
+| Jetpack Glance | The home screen widget | Writes the widget in Compose style instead of RemoteViews XML. |
 | JUnit, MockK, Turbine, Compose UI tests | Unit, Flow and UI testing | Lets us write tests first (TDD) and catch regressions early. |
 
 ## How AI is used in this project
 The project is built by a team of AI agents (Claude Code subagents defined in `.claude/agents/`), coordinated by a "general manager" session:
-- **designer** - mockups and visual sign-off
+- **designer** - mockups; consulted by QA on unsure design choices
 - **developer** - test-first implementation on feature branches, keeps this README current
-- **code-reviewer** - reviews tests and code before commits
-- **qa** - tests each feature branch before it is merged
+- **code-reviewer** - reviews tests (before implementation) and code (before QA)
+- **qa** - checks each feature against its designs and tests before it is committed and merged
 - **brainstormer** - discusses new feature ideas with the owner
 
 ## How a feature gets built
 
 ![How we build: design, build and ship phases with the QA issues loop](docs/workflow.png)
 
-The general manager (the main Claude session) coordinates every hand-off, relays every agent question to the owner and always offers a suggested answer. Agents never talk to the owner directly.
+The general manager (the main Claude session) coordinates every hand-off. Agents never talk to the owner directly: the owner is only asked when the agents cannot confidently decide for themselves, and always with a suggested answer.
 
-**Phase 1 - Design**
-1. The brainstormer shares feature ideas, but only when the owner asks. Ideas are not approved until the owner says so.
-2. The owner picks an idea or request and gives the go-ahead.
-3. The designer produces mockups (phones, tablets, portrait and landscape) in `docs/designs/<feature>/`.
-4. The owner approves or sends feedback back to the designer. Once approved, the design is recorded in `docs/designs/APPROVED.md`.
+**Before anything starts**, the manager asks the owner two questions: use the designer (yes/no), and should QA run the full app tests (yes/no). Each comes with a suggested answer.
 
-**Phase 2 - Build** (always on a feature branch, never on `main`)
-1. The developer creates `feature/<name>` from `main`.
-2. Tests first (TDD): the developer writes failing tests, guarding against common AI mistakes (see the test checklist in `CLAUDE.md`).
-3. The code reviewer checks the tests before any feature code is written (max 3 reviews).
-4. The developer builds the feature until all tests pass.
-5. The designer reviews that the build matches the design on all screen sizes. This happens once: the developer fixes the feedback and there is no second designer pass. QA checks the result.
-
-**Phase 3 - Ship**
-1. The code reviewer reviews the code once. The developer fixes what is asked and there is no second review round. QA checks the result.
-2. When approved, the developer commits on the feature branch with a simple message.
-3. QA tests the committed branch (build, tests, live data).
-4. On a pass, the developer pushes the feature branch to GitHub.
-5. The developer merges the branch into `main` and pushes it (no pull requests; branches are kept on GitHub). The owner installs and tests the APK and gives feedback or the next idea.
-
-**Phase 3b - QA issues**
-If QA flags a problem, the manager double-checks it first: design issues go to the designer and code issues to the code reviewer. Unconfirmed issues are dismissed. Confirmed issues go to the developer to fix (max 1 rejection), then the designer signs off again. If it is still unresolved, the owner decides, with a suggested answer. Full rules are in `CLAUDE.md`.
+1. **Design** (only if the owner said yes): the designer produces mockups (phones, tablets, portrait and landscape) in `docs/designs/<feature>/`.
+   - **1b. Owner approves the designs.** The approval is recorded in `docs/designs/APPROVED.md`. Nothing is built before approval.
+2. **Branch**: the developer creates `feature/<name>` from `main`. Never work on `main`.
+3. **Tests first (TDD)**: the developer writes failing tests, guarding against common AI mistakes (see the test checklist in `CLAUDE.md`). The code reviewer checks the tests before any feature code is written (1 review round: the developer fixes the feedback, then implements).
+4. **Implement**: the developer builds the feature until all tests pass. No endless loops: after 3 failed attempts on the same failure the developer stops, finds the root cause and fixes that, and reports to the manager if still stuck.
+5. **Code review** (max 2 rounds): the code reviewer reviews the code and the developer fixes what is asked. In round 2 the reviewer only checks the feedback was handled properly, not a full re-review.
+6. **QA**: checks the build against the approved designs (everything must be as designed) and runs the new tests, or all tests if the owner chose full app tests. If QA is unsure about a design choice it checks with the designer first; otherwise its result is trusted.
+7. **If QA fails**: back to the developer, then code review and QA run again on just the changed areas. If it still fails, the owner decides.
+8. **Commit and merge**: the developer commits on the feature branch with a simple message, pushes it, merges it into `main` and pushes `main` (no pull requests; branches are kept on GitHub).
+9. **APK**: the owner receives the APK, tests it and gives feedback or the next idea.
 
 Note: the saved title cache is never pruned (it only grows slowly; acceptable for one user).
 

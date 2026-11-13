@@ -1,5 +1,9 @@
 package com.tvguide.app.domain.widget
 
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 /** Why a title is on the widget: an episode aired in the last 7 days (NEW) or a dated future episode (UPCOMING). */
 enum class WidgetItemKind { NEW, UPCOMING }
 
@@ -29,5 +33,8 @@ data class WidgetContent(val items: List<WidgetItem>, val totalCount: Int) {
 /** Chip text of an UPCOMING row. Widget only: no year (the detail screen's `EpisodeDateText` keeps the year). */
 object WidgetDateText {
     /** "Fri 21 Nov": always English, whatever language the device uses. */
-    fun chip(date: java.time.LocalDate): String = "" // stub: red-first
+    fun chip(date: LocalDate): String = FORMAT.format(date)
+
+    // Locale.ENGLISH on purpose: the whole app is English, whatever the device language is.
+    private val FORMAT = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 }
