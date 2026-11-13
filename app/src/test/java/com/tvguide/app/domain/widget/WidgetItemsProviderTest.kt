@@ -245,6 +245,30 @@ class WidgetItemsProviderTest {
     }
 
     @Test
+    fun `an old aired episode plus a future one is UPCOMING with the future date`() = runTest {
+        addShow("gap", listOf(aired(40, number = 1), upcoming(8, number = 2)))
+        val item = provider.load().items.single()
+        assertEquals(WidgetItemKind.UPCOMING, item.kind)
+        assertEquals("Sat 21 Nov", item.chip)
+    }
+
+    @Test
+    fun `two aired episodes inside the window sort by the newest one`() = runTest {
+        addShow("two", listOf(aired(5, number = 1), aired(2, number = 2)))
+        addShow("middle", listOf(aired(3)))
+        assertEquals(listOf("two", "middle"), ids())
+    }
+
+    @Test
+    fun `the watched flag follows the newest of two aired episodes`() = runTest {
+        addShow("two", listOf(aired(5, number = 1), aired(2, number = 2)))
+        watched.mark("two", EpisodeRef(1, 1))
+        assertEquals(false, provider.load().items.single().watched)
+        watched.mark("two", EpisodeRef(1, 2))
+        assertEquals(true, provider.load().items.single().watched)
+    }
+
+    @Test
     fun `the result follows the clock, so an upcoming episode turns NEW on its day and later drops off`() = runTest {
         addShow("turns", listOf(upcoming(1)))
         assertEquals(WidgetItemKind.UPCOMING, provider.load().items.single().kind)
