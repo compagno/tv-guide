@@ -181,14 +181,14 @@ class ListsFileCodecCollectionsTest {
     // --- file names ---
 
     @Test
-    fun `the main export file is called tv-guide-export with the date`() {
-        assertEquals("tv-guide-export-2026-11-07.json", ExportFileName.forDate(LocalDate.of(2026, 11, 7)))
+    fun `the main export file is called nudge-export with the date`() {
+        assertEquals("nudge-export-2026-11-07.json", ExportFileName.forDate(LocalDate.of(2026, 11, 7)))
     }
 
     @Test
     fun `the quick share file of one collection has the lower case name and the date`() {
         assertEquals(
-            "tv-guide-collection-sunday-night-2026-11-07.json",
+            "nudge-collection-sunday-night-2026-11-07.json",
             ExportFileName.forCollection("Sunday night", LocalDate.of(2026, 11, 7)),
         )
     }
@@ -196,18 +196,18 @@ class ListsFileCodecCollectionsTest {
     @Test
     fun `punctuation in a collection name becomes single dashes and none at the ends`() {
         assertEquals(
-            "tv-guide-collection-sci-fi-picks-2026-11-07.json",
+            "nudge-collection-sci-fi-picks-2026-11-07.json",
             ExportFileName.forCollection("  Sci-Fi & picks!! ", LocalDate.of(2026, 11, 7)),
         )
     }
 
     @Test
     fun `a name with no letters or digits leaves the name part out`() {
-        assertEquals("tv-guide-collection-2026-11-07.json", ExportFileName.forCollection("!!!", LocalDate.of(2026, 11, 7)))
+        assertEquals("nudge-collection-2026-11-07.json", ExportFileName.forCollection("!!!", LocalDate.of(2026, 11, 7)))
     }
 
     @Test
     fun `the quick share file of all collections`() {
-        assertEquals("tv-guide-collections-2026-11-07.json", ExportFileName.forAllCollections(LocalDate.of(2026, 11, 7)))
+        assertEquals("nudge-collections-2026-11-07.json", ExportFileName.forAllCollections(LocalDate.of(2026, 11, 7)))
     }
 }

@@ -55,8 +55,8 @@ class ListsExporterTest {
     fun `a successful export writes the file under the dated name and returns it`() = runTest {
         taste.toggleLike(title("tt1", "A"))
         val result = exporter.export(fullSelection()) as ExportResult.Success
-        assertEquals("tv-guide-export-2026-11-06.json", result.file.fileName)
-        assertEquals("tv-guide-export-2026-11-06.json", writer.written.single().first)
+        assertEquals("nudge-export-2026-11-06.json", result.file.fileName)
+        assertEquals("nudge-export-2026-11-06.json", writer.written.single().first)
         assertEquals(1, result.titleCount)
     }
 

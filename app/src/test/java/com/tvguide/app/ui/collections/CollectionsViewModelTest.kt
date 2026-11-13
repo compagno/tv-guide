@@ -245,7 +245,7 @@ class CollectionsViewModelTest {
         val viewModel = start()
         viewModel.onShareCollection(id)
         advanceUntilIdle()
-        assertEquals("tv-guide-collection-sunday-night-2026-11-07.json", viewModel.uiState.value.shareRequest?.fileName)
+        assertEquals("nudge-collection-sunday-night-2026-11-07.json", viewModel.uiState.value.shareRequest?.fileName)
         assertEquals(1, writer.written.size)
     }
 
@@ -256,7 +256,7 @@ class CollectionsViewModelTest {
         val viewModel = start()
         viewModel.onShareAll()
         advanceUntilIdle()
-        assertEquals("tv-guide-collections-2026-11-07.json", viewModel.uiState.value.shareRequest?.fileName)
+        assertEquals("nudge-collections-2026-11-07.json", viewModel.uiState.value.shareRequest?.fileName)
     }
 
     @Test
