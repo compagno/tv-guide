@@ -35,12 +35,12 @@ The app needs a better name than the current one. Suggest some options when it s
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
 
 ### 7. Demo video explaining how to use the app
-A short demo video that explains how to use the app, focused on the points that make the app particularly useful:
-- One place to track what to watch across all streaming services.
-- One-tap Like / Dislike / Watch later, which drives new-episode notifications for Liked shows.
-- "Because you liked" suggestions based on the owner's own ticks.
-- Export and import of lists and collections (Liked, Watch later, Disliked, collections) as a file, to back up or move to another phone.
-- Scan on open is NOT worth mentioning (owner decision).
+A short demo video that explains how to use the app, focused on exactly these four features (owner decision):
+1. "Because you liked" suggestions based on the owner's own ticks.
+2. Export and import of lists and collections (Liked, Watch later, Disliked, collections) as a file, to back up or move to another phone, with Undo.
+3. Collections: named groups of titles, with poster mosaic, sorting and sharing a single collection as a file.
+4. New-episode notifications for Liked shows (one tap on Like).
+- Not in the demo: scan on open and the other features (owner decision).
 - Likely build: `adb shell screenrecord` on an emulator or phone, scripted `adb` taps and swipes to drive the app, `ffmpeg` to trim, join and caption the clips.
 - Needs `adb`, `ffmpeg`, and an emulator or phone on Wi-Fi (scans are Wi-Fi only).
 - Use the designer? Not yet answered (ask when it starts). Not approved for building.
