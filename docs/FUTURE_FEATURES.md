@@ -5,3 +5,7 @@ Ideas the owner may want later. **Nothing here is approved.** A feature is only 
 ## Owner's ideas
 
 1. **Show previously loaded data while scanning on open.** Today the scan on open leaves the user facing a bunch of skeleton loaders until data is fetched. Instead, show the previously loaded (cached) data right away while the app scans for updates in the background.
+2. **Release calendar.** A month view of what's coming up, with an option to export it to the user's Google Calendar (if possible).
+3. **Notification customisation.** Let the user set the time of day for push notifications, according to the phone's time.
+4. **Theme and accent colour customisation.** A way for users to make the app feel more personalised to them.
+5. **Look into paywalling (research, legal).** Double-check the licensing agreements of the data sources and whether charging is allowed for: Collections (3 or more), export/import, customised notification timing and custom themes. Must be very accurate, as this is a legal consideration. If paywalling is not allowed, check whether a tip jar is. If charging is not allowed at all, explain what would be needed to start charging (e.g. paying for a licence), how much it would cost per month, and whether it is something to do at a later stage. If swapping data sources is the only way, assess whether it is worth it, whether it is possible, and whether it would affect quality.
