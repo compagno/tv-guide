@@ -4,4 +4,4 @@ Ideas the owner may want later. **Nothing here is approved.** A feature is only 
 
 ## Owner's ideas
 
-_No pending ideas._
+1. **Show previously loaded data while scanning on open.** Today the scan on open leaves the user facing a bunch of skeleton loaders until data is fetched. Instead, show the previously loaded (cached) data right away while the app scans for updates in the background.
