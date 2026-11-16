@@ -1,0 +1,266 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Notification time and themes - mockup</title>
+<link rel="stylesheet" href="../home/assets/home.css">
+<style>
+/* Reuses home.css + the Settings page look of docs/designs/settings-and-nav. New here: time row, time picker dialog, Appearance page, theme variables. */
+.device{display:flex;flex-direction:column;transition:background 220ms}
+.app{position:relative;flex:1;min-height:0;height:auto}
+.fit{display:flex;justify-content:center;padding:16px}
+.viewer-bar .grp{display:inline-flex;gap:4px;align-items:center;padding-right:10px;border-right:1px solid #333}
+.viewer-bar button.cur{background:#8B7BFF;color:#0B0D12}
+.legend{max-width:960px;margin:0 auto 32px;padding:0 16px;color:#aab;font-size:13px;line-height:1.55}
+.legend h2{font-size:16px;color:#F2F4F8;margin:18px 0 4px}
+.legend table{border-collapse:collapse;width:100%;margin:6px 0}.legend td,.legend th{border:1px solid #2a3040;padding:5px 8px;text-align:left;font-size:12px;vertical-align:top}
+/* theme-aware tiles and scrims (home.css hard-codes the dark scrim colour) */
+.hero .slide::after{background:linear-gradient(to top,color-mix(in srgb,var(--bg) 95%,transparent) 10%,color-mix(in srgb,var(--bg) 40%,transparent) 55%,transparent)}
+.tile{width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--accent) 22%,var(--bg));color:color-mix(in srgb,var(--accent) 60%,#fff);display:grid;place-items:center;flex:none}
+.bottom-nav,.app-nav,.set-row,.sheet{transition:background 220ms,border-color 220ms}
+/* settings page */
+.setwrap{max-width:640px;margin:0 auto;padding:0 var(--s4) var(--s5);display:grid;gap:var(--s3)}
+.setgrp{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--accent-2);font-weight:700;margin:var(--s3) 0 -4px}
+.set-row{cursor:pointer}.set-row b{font-weight:600;display:block}.set-row .tx{min-width:0;flex:1}.set-row small{line-height:1.4}
+.set-row .chev{color:var(--on-muted);font-size:18px}
+.set-row.new{outline:1px dashed var(--accent);outline-offset:2px}
+.set-row{gap:var(--s3)}
+.val{background:var(--surface-3);border-radius:var(--r-sm);padding:6px 10px;font-weight:700;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sw-dot{width:20px;height:20px;border-radius:50%;background:var(--accent);flex:none;box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--outline)}
+.rowval{display:flex;align-items:center;gap:8px;color:var(--on-muted);font-size:12px;white-space:nowrap}
+.hint{font-size:12px;color:var(--on-muted);padding:0 4px;display:flex;gap:6px;align-items:center}
+.hint::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent-2);flex:none}
+/* time picker dialog (Material 3 TimePickerDialog) */
+.scrim{position:absolute;inset:0;background:#000a;z-index:20;animation:fade 220ms;display:grid;place-items:center;overflow:auto;padding:12px}
+@keyframes fade{from{opacity:0}}
+.dlg{background:var(--surface-2);border-radius:28px;padding:24px;width:min(328px,100%);animation:pop2 220ms var(--ease)}
+.dlg.wide{width:min(480px,100%);padding:16px 24px}
+@keyframes pop2{from{transform:scale(.92);opacity:0}}
+.dlg .lbl{font-size:12px;font-weight:500;color:var(--on-muted);margin-bottom:20px}
+.dlg.wide .lbl{margin-bottom:10px}
+.tsel{display:flex;gap:12px;align-items:center;justify-content:center;margin-bottom:24px}
+.dlg.wide .tsel{margin-bottom:12px}
+.tbox{width:96px;height:80px;border-radius:8px;background:var(--surface-3);font:400 52px var(--font);color:var(--on-bg);display:grid;place-items:center;border:2px solid transparent;cursor:pointer;font-variant-numeric:tabular-nums;text-align:center}
+.tbox.on{background:color-mix(in srgb,var(--accent) 28%,var(--surface-2));color:color-mix(in srgb,var(--accent) 55%,#fff)}
+input.tbox{width:96px;outline:0;padding:0}input.tbox:focus{border-color:var(--accent)}
+.tcol{font:400 52px var(--font);color:var(--on-bg)}
+.ampm{display:grid;width:52px;height:80px;border:1px solid var(--outline);border-radius:8px;overflow:hidden}
+.ampm button{border:0;background:none;color:var(--on-muted);font:600 13px var(--font);cursor:pointer}
+.ampm button+button{border-top:1px solid var(--outline)}
+.ampm button.on{background:color-mix(in srgb,var(--accent) 30%,transparent);color:var(--on-bg)}
+.dial{display:block;margin:0 auto 8px;touch-action:none;cursor:pointer}
+.dial text{font:400 16px var(--font);fill:var(--on-bg);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.dial text.sel{fill:var(--on-accent)}
+.dial .hand{transition:all 220ms var(--ease)}
+.drow{display:flex;align-items:center;gap:4px;margin-top:16px}
+.drow .sp{flex:1}
+.tbtn{border:0;background:none;color:var(--accent);font:600 14px var(--font);height:40px;padding:0 12px;border-radius:var(--r-pill);cursor:pointer}
+.tbtn:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.ibtn{width:48px;height:48px;border:0;background:none;color:var(--on-muted);border-radius:50%;cursor:pointer;display:grid;place-items:center}
+.ibtn:hover{background:var(--surface-3)}
+.errt{color:#FF9A9A;font-size:12px;text-align:center;min-height:16px;margin-top:-12px;margin-bottom:8px}
+/* appearance page */
+.apwrap{max-width:960px;margin:0 auto;padding:0 var(--s4) var(--s5);display:grid;gap:var(--s4)}
+@container app (min-width:700px){.apwrap{grid-template-columns:1fr 1fr;align-items:start}.apwrap .prev{position:sticky;top:64px}}
+.short .apwrap{grid-template-columns:1fr 1fr;align-items:start}
+.card2{background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-lg);padding:var(--s4);display:grid;gap:var(--s3);transition:background 220ms,border-color 220ms}
+.card2 h4{font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--on-muted)}
+.sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:var(--s3)}
+.swb{border:0;background:none;color:var(--on-bg);font:500 12px var(--font);display:grid;justify-items:center;gap:6px;padding:4px 0;cursor:pointer;min-height:48px}
+.swb i{width:48px;height:48px;border-radius:50%;background:var(--c);display:grid;place-items:center;color:var(--on-accent);font-style:normal;font-weight:800;font-size:20px;box-shadow:0 0 0 2px var(--surface),0 0 0 4px transparent;transition:box-shadow 220ms var(--ease),transform 120ms}
+.swb:active i{transform:scale(.92)}
+.swb.on i{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--c)}
+.swb:not(.on) i::after{content:""}
+.swb.on i::after{content:"\2713"}
+.vars{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}
+.vopt{border:1px solid var(--outline);background:none;border-radius:var(--r-md);padding:8px;color:var(--on-bg);font:600 13px var(--font);display:grid;gap:8px;text-align:left;cursor:pointer;transition:border-color 220ms}
+.vopt.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.vopt .th{height:56px;border-radius:8px;border:1px solid #ffffff18;display:flex;flex-direction:column;justify-content:flex-end;padding:6px;gap:4px}
+.vopt .th i{display:block;height:6px;border-radius:3px;background:var(--accent);width:55%}
+.vopt .th u{display:block;height:6px;border-radius:3px;background:#ffffff22;width:80%;text-decoration:none}
+.vopt small{font-weight:400;color:var(--on-muted);font-size:11px;display:block}
+.vopt .rad{display:flex;justify-content:space-between;align-items:center}
+.vopt .rad::after{content:"";width:18px;height:18px;border-radius:50%;border:2px solid var(--on-muted);box-sizing:border-box}
+.vopt.on .rad::after{border:5px solid var(--accent)}
+.rst{justify-self:start}
+/* live preview */
+.pv{border-radius:var(--r-lg);overflow:hidden;background:var(--bg);border:1px solid var(--outline);transition:background 220ms,border-color 220ms}
+.pv .ph{height:104px;background:linear-gradient(135deg,#3b2e7a,#14304a);display:flex;flex-direction:column;justify-content:flex-end;padding:12px;position:relative}
+.pv .ph::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,var(--bg),transparent 90%)}
+.pv .ph>*{position:relative;z-index:1}
+.pv .ph b{font-size:18px;font-weight:800}
+.pv .pb{padding:10px 12px 12px;display:grid;gap:10px}
+.pv .prow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mini-nav{display:flex;justify-content:space-around;border-top:1px solid var(--outline);background:var(--surface);padding:6px 0;font-size:10px;color:var(--on-muted)}
+.mini-nav span{display:grid;justify-items:center;gap:2px}.mini-nav i{width:40px;height:20px;border-radius:10px;display:block}.mini-nav .a{color:var(--on-bg)}.mini-nav .a i{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+/* mini pages (home, detail) */
+.mini-hero{margin:var(--s2) var(--s4) 0;border-radius:var(--r-lg);height:150px;background:linear-gradient(135deg,#3b2e7a,#14304a);display:flex;flex-direction:column;justify-content:flex-end;padding:var(--s4);position:relative;overflow:hidden}
+.mini-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,color-mix(in srgb,var(--bg) 92%,transparent),transparent 70%)}
+.mini-hero>*{position:relative;z-index:1}
+.short .mini-hero{height:100px}
+.dhero{display:flex;gap:var(--s4);padding:var(--s4);align-items:flex-end;background:linear-gradient(color-mix(in srgb,var(--accent) 22%,var(--bg)),var(--bg))}
+.dhero .poster{width:100px;flex:none}.dhero h1{font-size:24px;font-weight:800;line-height:1.1}
+.btnrow{display:flex;gap:var(--s2);padding:0 var(--s4)}
+.pillb{height:44px;flex:1;border-radius:999px;border:1px solid var(--outline);background:var(--surface-2);display:grid;place-items:center;font-size:13px;font-weight:600}
+.pillb.fav{background:var(--fav);border-color:var(--fav)}
+.pillb.later{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);padding:var(--s3) var(--s4)}
+.tl{background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-md);padding:10px 12px;font-size:12px;color:var(--on-muted)}.tl b{display:block;color:var(--on-bg);font-size:14px;margin-top:2px}
+.para{padding:var(--s2) var(--s4);font-size:13px;color:var(--on-muted);line-height:1.5}
+.keepnote{margin:var(--s3) var(--s4);font-size:12px;color:var(--on-muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.keepnote .badge-new{position:static;animation:none}.keepnote .hb{background:var(--fav);color:#fff;border-radius:999px;padding:3px 9px;font-weight:700;font-size:11px}
+</style></head><body>
+<div class="viewer-bar" id="bar">
+ <span class="grp"><b>Device</b><button data-k="dev" data-v="small">Small phone</button><button data-k="dev" data-v="large">Large phone</button><button data-k="dev" data-v="tablet">Tablet</button></span>
+ <span class="grp"><b>Orientation</b><button data-k="ori" data-v="p">Portrait</button><button data-k="ori" data-v="l">Landscape</button></span>
+ <span class="grp"><b>Part</b><button data-k="view" data-v="settings">1 Settings page</button><button data-k="view" data-v="picker">1 Time picker</button><button data-k="view" data-v="appearance">2 Appearance page</button><button data-k="view" data-v="home">2 On Home</button><button data-k="view" data-v="detail">2 On Detail</button></span>
+ <span class="grp" data-for="settings picker"><b>Phone clock</b><button data-k="fmt" data-v="24">24 h</button><button data-k="fmt" data-v="12">12 h (AM/PM)</button></span>
+ <span class="grp" data-for="picker"><b>Picker mode</b><button data-k="mode" data-v="dial">Dial</button><button data-k="mode" data-v="input">Keyboard</button></span>
+ <span class="grp"><b>Accent</b><span id="palbtns"></span></span>
+ <span class="grp"><b>Background</b><button data-k="variant" data-v="dark">Dark</button><button data-k="variant" data-v="amoled">AMOLED black</button></span>
+ <span id="dim"></span>
+</div>
+<div class="fit"><div id="holder"><div class="device" id="dev">
+ <div class="app"><nav class="app-nav" id="rail"></nav><div class="main" id="view"></div><nav class="bottom-nav" id="bnav"></nav>
+ <div class="toast" id="toast"><span id="toastmsg"></span></div></div>
+</div></div></div>
+<div class="legend" id="legend"></div>
+<script>
+const PAL={violet:['Violet','#8B7BFF','#5EC8FF'],blue:['Blue','#4F8DFF','#7FE3D0'],teal:['Teal','#2CD3C0','#8FB5FF'],green:['Green','#5BD67A','#7FD0FF'],magenta:['Magenta','#E26BFF','#8FD0FF'],silver:['Silver','#C9D0DE','#7FC8FF']};
+const VAR={dark:{n:'Dark',bg:'#0B0D12',s:'#141822',s2:'#1E2330',s3:'#2A3040',o:'#2F3647',d:'Default, blue-grey surfaces'},
+ amoled:{n:'AMOLED black',bg:'#000000',s:'#0A0B0F',s2:'#14161C',s3:'#22252E',o:'#22252C',d:'Pure black, saves battery on OLED'}};
+const DEF_H=18,DEF_M=0,NOW=14*60+20; // mock "now" 14:20 so the next-alert hint is stable
+const S={dev:'small',ori:'p',view:'settings',fmt:'24',mode:'dial',pal:'violet',variant:'dark',h:DEF_H,m:DEF_M,md:false,ah:false,
+ open:false,D:null};
+const DEV={small:[360,640],large:[412,915],tablet:[800,1280]};
+const q=s=>document.querySelector(s);
+const NAMES=["Severance","The Bear","Andor","Slow Horses","Shogun","Fallout","Silo","Ripley","Foundation","Dark Matter"];
+const g=i=>{const h=(i*47)%360;return `linear-gradient(160deg,hsl(${h} 45% 32%),hsl(${(h+50)%360} 50% 16%))`};
+const svg=p=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">${p}</svg>`;
+const I={home:svg('<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
+ liked:svg('<path d="M2 10h4v11H2zM6 10l4-8c2 0 3 1 3 3l-1 4h7a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 1H6"/>'),
+ later:svg('<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>'),
+ more:svg('<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>'),
+ bell:svg('<path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3-2-5-5-5.7V4a1 1 0 0 0-2 0v1.3C8 6 6 8 6 11v5l-2 2v1h16v-1z"/>'),
+ clock:svg('<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.2 14.2L11 13V7h1.5v5.2l4.5 2.7z"/>'),
+ pal:svg('<path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.9 1.5-2-.3-1 .4-2 1.5-2H17a4 4 0 0 0 4-4c0-5-4-10-9-10zM7.5 12a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>'),
+ info:svg('<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/>'),
+ kb:svg('<path d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zM11 8h2v2h-2zm0 3h2v2h-2zM8 8h2v2H8zm0 3h2v2H8zm-1 3h10v2H7zm9-6h2v2h-2zm0 3h2v2h-2z"/>'),
+ dial:svg('<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.2 14.2L11 13V7h1.5v5.2l4.5 2.7z"/>')};
+const p2=n=>String(n).padStart(2,'0');
+function fmtTime(h,m){if(S.fmt==='24')return `${p2(h)}:${p2(m)}`;return `${h%12||12}:${p2(m)} ${h<12?'AM':'PM'}`}
+function nextText(){const t=S.h*60+S.m;return `Next alert: ${t>NOW?'today':'tomorrow'} at ${fmtTime(S.h,S.m)}`}
+function applyTheme(){const d=q('#dev'),P=PAL[S.pal],V=VAR[S.variant];
+ [['--accent',P[1]],['--accent-2',P[2]],['--bg',V.bg],['--surface',V.s],['--surface-2',V.s2],['--surface-3',V.s3],['--outline',V.o]].forEach(([k,v])=>d.style.setProperty(k,v))}
+function nav(active){const it=[['home','Home'],['liked','Liked'],['later','Watch later'],['more','More']];
+ const h=it.map(([i,l])=>`<a class="nav-item ${i===active?'active':''}"><span class="ic">${I[i]}</span><span class="lb">${l}</span></a>`);
+ q('#bnav').innerHTML=h.join('');q('#rail').innerHTML=h.slice(0,3).join('')+`<span style="margin-top:auto;width:100%;display:flex">${h[3]}</span>`}
+const bar=t=>`<div class="screen-bar"><button class="icon-btn" aria-label="Back">&larr;</button><h2>${t}</h2></div>`;
+const sw=(on,t,s,k)=>`<div class="set-row" data-sw="${k}"><div class="tx"><b>${t}</b><small>${s}</small></div><button class="switch ${on?'on':''}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
+function settings(){return bar('Settings')+`<div class="setwrap">
+ <div class="setgrp">Data</div>${sw(S.md,'Always use mobile data when Wi-Fi is unavailable','Scans, search and details load over mobile data.','md')}
+ <div class="setgrp">Navigation</div>${sw(S.ah,'Auto-hide bottom bar when not on Home','The bar stays on Home only.','ah')}
+ <div class="setgrp">Alerts</div>
+ <div class="set-row" data-act="android"><span class="tile">${I.bell}</span><div class="tx"><b>New-episode notifications</b><small>Open Android settings to change or turn off</small></div><span class="chev">&rsaquo;</span></div>
+ <div class="set-row new" data-act="picker" role="button" aria-label="Notification time, ${fmtTime(S.h,S.m)}"><span class="tile">${I.clock}</span><div class="tx"><b>Notification time</b><small>${nextText()}</small></div><span class="val">${fmtTime(S.h,S.m)}</span></div>
+ <div class="hint">Uses your phone's local time and clock format. Several new episodes arrive as one notification.</div>
+ <div class="setgrp">Appearance</div>
+ <div class="set-row new" data-act="appearance"><span class="tile">${I.pal}</span><div class="tx"><b>Theme and accent colour</b><small>Accent colour and background</small></div><span class="rowval"><span class="sw-dot"></span>${PAL[S.pal][0]} - ${VAR[S.variant].n}</span><span class="chev">&rsaquo;</span></div>
+ <div class="setgrp">About</div>
+ <div class="set-row"><span class="tile">${I.info}</span><div class="tx"><b>About</b><small>Version, credits</small></div><span class="chev">&rsaquo;</span></div></div>`}
+/* ---- picker ---- */
+const POS=(deg,r)=>[128+r*Math.sin(deg*Math.PI/180),128-r*Math.cos(deg*Math.PI/180)];
+function dialSvg(){const D=S.D,is24=S.fmt==='24',nums=[],hand=[];let selDeg,selR=100;
+ if(D.stage==='h'){const hh=D.h;selDeg=(hh%12)*30;selR=is24&&(hh===0||hh>12)?66:100;
+  for(let i=1;i<=12;i++){const hv=is24?i:i;const [x,y]=POS(i*30,100);const sel=(is24?(hh===i):((hh%12||12)===i));nums.push([x,y,is24?i:i,sel])}
+  if(is24)for(let i=0;i<12;i++){const v=i===0?0:i+12;const [x,y]=POS(i*30,66);nums.push([x,y,p2(v),hh===v])}}
+ else{selDeg=D.m*6;for(let i=0;i<12;i++){const v=i*5;const [x,y]=POS(i*30,100);nums.push([x,y,p2(v),D.m===v])}}
+ const [hx,hy]=POS(selDeg,selR),off=D.stage==='m'&&D.m%5!==0;
+ return `<svg class="dial" id="dial" width="256" height="256" viewBox="0 0 256 256" role="slider" aria-label="${D.stage==='h'?'Hour':'Minute'}"><circle cx="128" cy="128" r="128" fill="var(--surface-3)"/>
+ <line class="hand" x1="128" y1="128" x2="${hx}" y2="${hy}" stroke="var(--accent)" stroke-width="2"/><circle cx="128" cy="128" r="4" fill="var(--accent)"/>
+ <circle class="hand" cx="${hx}" cy="${hy}" r="20" fill="var(--accent)"/>${off?`<circle cx="${hx}" cy="${hy}" r="3" fill="var(--on-accent)"/>`:''}
+ ${nums.map(([x,y,t,s])=>`<text x="${x}" y="${y}" class="${s&&!off?'sel':''}">${t}</text>`).join('')}</svg>`}
+function pickerHtml(){const D=S.D,is24=S.fmt==='24',short=q('#dev').classList.contains('short'),inp=short||D.mode==='input';
+ const hv=is24?D.h:(D.h%12||12),ap=D.h<12?'AM':'PM';
+ const am=is24?'':`<div class="ampm"><button data-act="am" class="${ap==='AM'?'on':''}">AM</button><button data-act="pm" class="${ap==='PM'?'on':''}">PM</button></div>`;
+ const sel=inp?`<div class="tsel"><span><input class="tbox on" id="hin" inputmode="numeric" maxlength="2" value="${p2(hv)}" aria-label="Hour"><small style="display:block;color:var(--on-muted);font-size:12px;margin-top:4px">Hour</small></span><span class="tcol" style="margin-top:-18px">:</span><span><input class="tbox" id="min" inputmode="numeric" maxlength="2" value="${p2(D.m)}" aria-label="Minute"><small style="display:block;color:var(--on-muted);font-size:12px;margin-top:4px">Minute</small></span>${am}</div><div class="errt" id="err"></div>`
+  :`<div class="tsel"><button class="tbox ${D.stage==='h'?'on':''}" data-act="sth">${p2(hv)}</button><span class="tcol">:</span><button class="tbox ${D.stage==='m'?'on':''}" data-act="stm">${p2(D.m)}</button>${am}</div>`;
+ return `<div class="scrim" data-act="scrim"><div class="dlg ${short?'wide':''}" role="dialog" aria-label="Select notification time"><div class="lbl">${inp?'Enter time':'Select time'}</div>${sel}${inp?'':dialSvg()}
+ <div class="drow">${short?'':`<button class="ibtn" data-act="mode" aria-label="${inp?'Switch to dial':'Switch to keyboard input'}">${inp?I.dial:I.kb}</button>`}<button class="tbtn" data-act="def">Default ${fmtTime(DEF_H,DEF_M)}</button><span class="sp"></span><button class="tbtn" data-act="cancel">Cancel</button><button class="tbtn" data-act="ok">OK</button></div></div></div>`}
+function openPicker(){S.D={h:S.h,m:S.m,stage:'h',mode:S.mode};S.open=true;render()}
+/* ---- appearance ---- */
+function previewCard(){return `<div class="pv" aria-label="Live preview"><div class="ph"><span class="kicker">New episode S2E4 - Streaming service</span><b>Slow Horses</b></div><div class="pb">
+ <div class="prow"><button class="btn" style="background:var(--accent);color:var(--on-accent)">Watch trailer</button><button class="btn fav-btn on">Like</button><span class="badge-new" style="position:static;animation:none">NEW</span></div>
+ <div class="prow"><span class="chip on" style="padding:6px 12px">Drama</span><span class="chip" style="padding:6px 12px">Thriller</span><button class="switch on" style="width:48px" tabindex="-1" aria-hidden="true"></button><span style="color:var(--accent);font-weight:600;font-size:13px">See all</span></div></div>
+ <div class="mini-nav"><span class="a"><i></i>Home</span><span><i></i>Liked</span><span><i></i>Watch later</span></div></div>`}
+function appearance(){const sws=Object.entries(PAL).map(([k,[n,c]])=>`<button class="swb ${S.pal===k?'on':''}" style="--c:${c}" data-pal="${k}" aria-pressed="${S.pal===k}" aria-label="${n} accent"><i></i>${n}</button>`).join('');
+ const vs=Object.entries(VAR).map(([k,v])=>`<button class="vopt ${S.variant===k?'on':''}" data-var="${k}" role="radio" aria-checked="${S.variant===k}"><span class="th" style="background:${v.bg}"><i></i><u></u></span><span class="rad">${v.n}</span><small>${v.d}</small></button>`).join('');
+ return bar('Appearance')+`<div class="apwrap"><div class="prev">${previewCard()}<p class="hint" style="margin-top:10px">Preview of your choice. Changes apply at once everywhere.</p></div>
+ <div style="display:grid;gap:var(--s4)"><div class="card2"><h4>Accent colour</h4><div class="sws" role="group" aria-label="Accent colour">${sws}</div><div class="hint">Heart (Like), NEW badge and alerts keep their own colours so they always stand out.</div></div>
+ <div class="card2"><h4>Background</h4><div class="vars" role="radiogroup">${vs}</div></div>
+ <button class="btn rst" data-act="reset" style="background:var(--surface-2);color:var(--on-bg);border:1px solid var(--outline)">Reset to defaults</button></div></div>`}
+function homePage(){const c=i=>`<div class="card"><div class="poster noimg" style="--g:${g(i)}"><span class="pt">${NAMES[i%10]}</span></div><div class="cap">${NAMES[i%10]}<span>Drama</span></div></div>`;
+ return `<header class="topbar"><div class="brand">Nudge</div><div class="seg" data-v="tv"><span class="thumb"></span><button class="on">TV Shows</button><button>Movies</button></div><div class="searchrow"><div class="search"><span style="color:var(--on-muted)">&#128269;</span><input placeholder="Search" disabled></div><button class="icon-btn on" aria-label="Filters">&#9776;<span class="dot">2</span></button></div></header>
+ <div class="filters open" style="padding:0 var(--s4)"><div><div class="chips" style="padding:4px 0 8px"><button class="chip on">Netflix</button><button class="chip">HBO</button><button class="chip on">Drama</button><button class="chip">Comedy</button></div></div></div>
+ <div class="mini-hero"><span class="kicker">New episode S1E4 - Streaming service</span><b style="font-size:24px;font-weight:800">Slow Horses</b><div style="margin-top:8px"><button class="btn fav-btn on">&#128077; Liked</button></div></div>
+ <section class="row"><div class="row-head"><div><h3>Your picks</h3><small>New episodes first</small></div><button class="more">See all</button></div><div class="track">${[0,1,2,3,4].map(c).join('')}</div></section>
+ <section class="row"><div class="row-head"><div><h3>Top</h3></div><button class="more">See all</button></div><div class="track">${[5,6,7,8,9].map(c).join('')}</div></section>
+ <div class="keepnote"><span class="badge-new">NEW</span><span class="hb">Like</span> keep amber and pink. Accent: brand name, selected tab, TV Shows pill, filter badge and chips, See all, buttons.</div>`}
+function detailPage(){return bar('')+`<div class="dhero"><div class="poster noimg" style="--g:${g(3)}"></div><div><span class="kicker">TV Show</span><h1>Slow Horses</h1><small style="color:var(--on-muted)">2022 - 8.1 - Streaming service</small></div></div>
+ <div class="btnrow"><div class="pillb fav">Liked</div><div class="pillb later">Watch later</div></div>
+ <div class="tiles"><div class="tl">Last aired<b>12 Nov 2026</b></div><div class="tl" style="border-color:var(--accent)">Coming soon<b style="color:var(--accent)">Wed 19 Nov 2026</b></div></div>
+ <div class="chips" style="padding:0 var(--s4)"><span class="chip on">Drama</span><span class="chip on">Thriller</span><span class="chip">Spy</span></div>
+ <p class="para">Overview text. The detail backdrop tint, the Watch later button, the Coming soon tile, selected chips, progress lines and links follow the accent colour. Liked stays pink.</p>
+ <div class="prog" style="height:3px;margin:var(--s3) var(--s4);background:var(--surface-3);overflow:hidden"><i style="display:block;height:100%;width:40%;background:var(--accent)"></i></div>`}
+function toast(t){q('#toastmsg').textContent=t;const e=q('#toast');e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1500)}
+function render(){
+ const [w0,h0]=DEV[S.dev],land=S.ori==='l',w=land?h0:w0,h=land?w0:h0,d=q('#dev');
+ d.style.setProperty('--w',w+'px');d.style.setProperty('--h',h+'px');d.classList.toggle('short',h<500);applyTheme();
+ const sc=Math.min(1,(innerWidth-48)/(w+16),(innerHeight-150)/(h+16));d.style.transform=`scale(${sc})`;q('#holder').style.cssText=`width:${(w+16)*sc}px;height:${(h+16)*sc}px`;
+ q('#dim').textContent=`${w} x ${h} dp, scale ${Math.round(sc*100)}%`;
+ q('#palbtns').innerHTML=Object.entries(PAL).map(([k,[n,c]])=>`<button data-k="pal" data-v="${k}" style="border-left:10px solid ${c}">${n}</button>`).join('');
+ document.querySelectorAll('#bar button[data-k]').forEach(b=>b.classList.toggle('cur',S[b.dataset.k]===b.dataset.v));
+ document.querySelectorAll('#bar .grp[data-for]').forEach(e=>e.style.display=e.dataset.for.split(' ').includes(S.view)?'':'none');
+ const V=S.view;nav(V==='home'||V==='detail'?'home':'more');
+ q('#view').innerHTML=V==='appearance'?appearance():V==='home'?homePage():V==='detail'?detailPage():settings();
+ q('.app').querySelectorAll('.scrim').forEach(e=>e.remove());
+ if(V==='picker'&&!S.open)openPicker();
+ if(V==='picker'&&S.open){S.D.mode=S.mode;const m=document.createElement('div');m.innerHTML=pickerHtml();q('.app').append(m.firstChild);wirePicker()}
+ legend()}
+function wirePicker(){const D=S.D,is24=S.fmt==='24',dial=q('#dial');
+ if(dial){const pick=e=>{const r=dial.getBoundingClientRect(),k=r.width/256,x=(e.clientX-r.left)/k-128,y=(e.clientY-r.top)/k-128;
+   let deg=(Math.atan2(x,-y)*180/Math.PI+360)%360;
+   if(D.stage==='h'){const i=Math.round(deg/30)%12;let v;if(is24){v=Math.hypot(x,y)<83?(i===0?0:i+12):(i===0?12:i)}else{v=i===0?12:i;v=(v%12)+(D.h>=12?12:0)}
+     D.h=v}else D.m=Math.round(deg/6)%60;
+   const body=q('.dlg');const keep=body.scrollTop;redraw(keep)};
+  let dn=false;dial.addEventListener('pointerdown',e=>{dn=true;dial.setPointerCapture(e.pointerId);pick(e)});
+  dial.addEventListener('pointermove',e=>{if(dn)pick(e)});
+  dial.addEventListener('pointerup',()=>{dn=false;if(D.stage==='h'){D.stage='m';redraw()}})}
+ const hin=q('#hin'),min=q('#min');
+ if(hin){const chk=()=>{let hv=parseInt(hin.value,10),mv=parseInt(min.value,10),e=q('#err');
+   const lo=is24?0:1,hi=is24?23:12;
+   if(isNaN(hv)||hv<lo||hv>hi){e.textContent=`Hour must be ${lo}-${hi}`;return}
+   if(isNaN(mv)||mv<0||mv>59){e.textContent='Minute must be 0-59';return}
+   e.textContent='';D.h=is24?hv:(hv%12)+(D.h>=12?12:0);D.m=mv};hin.oninput=min.oninput=chk}}
+function redraw(){const m=document.createElement('div');m.innerHTML=pickerHtml();const o=q('.app .scrim');if(o){const n=m.firstChild;n.querySelector('.dlg').style.animation='none';o.replaceWith(n)}wirePicker()}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,[data-act],[data-sw],[data-pal],[data-var]');if(!b)return;
+ if(b.dataset.k){const k=b.dataset.k;S[k]=b.dataset.v;if(k==='view')S.open=false;if(k==='mode'&&S.D)S.D.mode=S.mode;render();return}
+ if(b.dataset.pal){S.pal=b.dataset.pal;render();return}if(b.dataset.var){S.variant=b.dataset.var;render();return}
+ const s=b.closest('[data-sw]');if(s){S[s.dataset.sw]=!S[s.dataset.sw];render();return}
+ const a=(b.dataset.act||b.closest('[data-act]')?.dataset.act),D=S.D;
+ if(a==='picker')openPicker();
+ else if(a==='appearance'){S.view='appearance';render()}
+ else if(a==='scrim'){if(e.target.classList.contains('scrim')){S.open=false;S.view==='picker'&&(S.view='settings');render()}}
+ else if(a==='cancel'){S.open=false;S.view='settings';render()}
+ else if(a==='ok'){if(q('#err')?.textContent)return;S.h=D.h;S.m=D.m;S.open=false;S.view='settings';render();toast(`Alerts will arrive at ${fmtTime(S.h,S.m)}`)}
+ else if(a==='def'){D.h=DEF_H;D.m=DEF_M;D.stage='h';redraw()}
+ else if(a==='sth'){D.stage='h';redraw()}else if(a==='stm'){D.stage='m';redraw()}
+ else if(a==='mode'){S.mode=(S.D.mode==='input')?'dial':'input';S.D.mode=S.mode;render()}
+ else if(a==='am'){if(D.h>=12)D.h-=12;redraw()}else if(a==='pm'){if(D.h<12)D.h+=12;redraw()}
+ else if(a==='reset'){S.pal='violet';S.variant='dark';render()}
+});
+function legend(){q('#legend').innerHTML={
+settings:`<h2>1. Settings page, new rows</h2>Two new rows (dashed outline here only to mark them, not in the app). <b>Alerts</b> group: the existing "New-episode notifications" link stays, followed by <b>Notification time</b> (clock tile, subtitle "Next alert: today at 18:00" or "tomorrow", value box showing the time in the phone's format: 24 h "18:00" or 12 h "6:00 PM"). Tapping the row opens the time picker. A helper line explains: phone local time, several episodes grouped in one notification. <b>Appearance</b> group: one row "Theme and accent colour" (palette tile, accent dot + "Violet - Dark" summary, chevron) opens the Appearance page. "About" moves to its own last group. More menu Settings subtitle becomes "Data, alerts, appearance". Default time: <b>18:00</b> (evening, when people sit down to watch; scans still run through the day, only the alert is held until this time; an alert for an episode that aired after the time waits for tomorrow's).`,
+picker:`<h2>1. Time picker</h2>Material 3 time picker in a centred dialog (28dp corners, 328dp wide, surface-2), on every size (dialog, not a bottom sheet, as with the other sheets on rails). Opens on the hour with the dial: tap or drag a number, the dial then moves to minutes by itself (220ms hand slide). 24 h clocks show two rings (1-12 outer, 13-00 inner); 12 h clocks show AM/PM. Keyboard icon switches to typed input (inline error "Hour must be 0-23", OK blocked while invalid). Phone landscape (height under 500dp) opens keyboard input directly with a wide dialog (no dial, as Material does). Actions: left "Default 18:00" (sets 18:00, stays open), right Cancel / OK. OK saves at once, closes and shows a 1.5s message "Alerts will arrive at 18:00" with no Undo. Scrim tap = Cancel. Try both clock formats above.`,
+appearance:`<h2>2. Appearance page</h2>Settings-style top bar with back arrow (bar/rail stays, More highlighted). <b>Live preview card</b> (mini hero, accent button, Like, NEW badge, chip, switch, See all, selected nav tab) updates immediately when a choice is made, all colours cross-fade over 220ms. <b>Accent colour</b>: 6 round 48dp swatches with names (adaptive grid; selected = ring in its colour + tick): Violet (default), Blue, Teal, Green, Magenta, Silver. Each palette also sets the secondary accent (kickers, reasons) so the two never clash; accent text on accent is always the dark background colour (all six pass 4.5:1). <b>Background</b>: radio cards Dark (default) and AMOLED black (#000, surfaces slightly lifted so cards stay visible). "Reset to defaults" returns to Violet + Dark. Layout: single column on compact portrait, preview left and options right from 700dp wide and on phone landscape (preview sticky). Choice stored on the device, applies instantly without restart.`,
+home:`<h2>2. Accent on Home</h2>The accent drives: brand name, selected nav tab pill, TV Shows / Movies thumb, filter button badge and selected chips, "See all" links, back-to-top, progress lines, switches. Unchanged on purpose: Like heart pink, NEW badge amber, kickers use the palette's secondary colour, posters and hero artwork. Hero scrim uses the active background (pure black on AMOLED). Switch palettes and background above.`,
+detail:`<h2>2. Accent on Detail</h2>Backdrop tint under the hero, Watch later button (tinted fill + border), Coming soon tile, selected genre chips, progress line and links. Liked stays pink, amber NEW and rating star stay amber.<table><tr><th>Token</th><th>Dark / AMOLED</th></tr><tr><td>background</td><td>#0B0D12 / #000000</td></tr><tr><td>surface</td><td>#141822 / #0A0B0F</td></tr><tr><td>surfaceVariant</td><td>#1E2330 / #14161C</td></tr><tr><td>surfaceHighest</td><td>#2A3040 / #22252E</td></tr><tr><td>outline</td><td>#2F3647 / #22252C</td></tr><tr><td>accent / secondary</td><td>Violet #8B7BFF / #5EC8FF, Blue #4F8DFF / #7FE3D0, Teal #2CD3C0 / #8FB5FF, Green #5BD67A / #7FD0FF, Magenta #E26BFF / #8FD0FF, Silver #C9D0DE / #7FC8FF</td></tr><tr><td>derived</td><td>AccentTile = accent 22% over background, OnAccentTile = accent 60% + white, AccentMiddle = accent 65% over background, ListCardOnBorder = accent 45% over background; onAccent stays #0B0D12</td></tr></table>`}[S.view]}
+addEventListener('resize',render);render();
+</script></body></html>
