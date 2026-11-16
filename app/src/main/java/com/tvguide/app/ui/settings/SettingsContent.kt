@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,8 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +68,9 @@ import java.time.ZoneId
 
 /** Corner radius of a settings group card. */
 private val GroupCornerRadius = 16.dp
+
+/** The theme summary may use this many lines before it is cut with an ellipsis. */
+private const val SUMMARY_MAX_LINES = 2
 
 /** The widest the settings list gets, so rows stay readable on tablets. */
 private val MaxContentWidth = 640.dp
@@ -160,13 +166,13 @@ fun SettingsContent(
                     LinkRow(Icons.Filled.Notifications, "New-episode notifications", "Open Android settings to change or turn off", onOpenNotificationSettings)
                     LinkRow(
                         SettingsIcons.Clock, "Notification time", nextAlertText, onPickNotificationTime,
-                        value = notificationTimeText, valueInBox = true, showChevron = false,
+                        valueBox = notificationTimeText,
                     )
                 }
                 SettingsGroup("Appearance") {
                     LinkRow(
-                        SettingsIcons.Palette, "Theme and accent colour", "Accent colour and background", onOpenAppearance,
-                        value = state.appearance.summary, valueDot = AppColors.Accent,
+                        SettingsIcons.Palette, "Theme and accent colour", state.appearance.summary, onOpenAppearance,
+                        accentDot = AppColors.Accent, subtitleMaxLines = SUMMARY_MAX_LINES,
                     )
                 }
                 SettingsGroup("About") {
@@ -203,39 +209,58 @@ private fun SwitchRow(label: String, subtitle: String, checked: Boolean, onCheck
     }
 }
 
+/**
+ * A tappable row: tile, then the text column (it takes all the remaining width, so the title is never squeezed), then a
+ * fixed trailing part. [valueBox] (Notification time) stays at the end while the row is wide enough for the current text
+ * size ([RowLayoutRule]) and otherwise drops under the subtitle. [accentDot] (Theme row) is only a dot before the chevron.
+ */
 @Composable
 private fun LinkRow(
     icon: ImageVector,
     label: String,
     subtitle: String,
     onClick: () -> Unit,
-    value: String? = null,
-    valueDot: Color? = null,
-    valueInBox: Boolean = false,
-    showChevron: Boolean = true,
+    valueBox: String? = null,
+    accentDot: Color? = null,
+    subtitleMaxLines: Int = Int.MAX_VALUE,
 ) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Sizes.ListRowMinHeight).clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = Spacing.Lg, vertical = Spacing.Md),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.Lg),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconTile(icon)
-        RowText(label, subtitle, Modifier.weight(1f))
-        if (value != null && valueInBox) {
-            // The "value box" of the mockup: a small raised box with the value in bold.
-            Text(
-                value, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground,
-                modifier = Modifier.background(AppColors.SurfaceHighest, MaterialTheme.shapes.small)
-                    .padding(horizontal = Spacing.Md, vertical = Spacing.Sm),
-            )
-        } else if (value != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
-                valueDot?.let { Box(Modifier.size(Spacing.Md).background(it, CircleShape)) }
-                Text(value, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val textSizeDp = with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.fontSize.toDp().value }
+        val boxAtEnd = valueBox != null && RowLayoutRule.valueBoxAtEnd(maxWidth.value, textSizeDp)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = Sizes.ListRowMinHeight).clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = Spacing.Lg, vertical = Spacing.Md),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Lg),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconTile(icon)
+            Column(Modifier.weight(1f)) {
+                RowText(label, subtitle, subtitleMaxLines = subtitleMaxLines)
+                // Too narrow for the box at the end: it sits under the subtitle, left-aligned with the title.
+                if (valueBox != null && !boxAtEnd) ValueBox(valueBox, Modifier.padding(top = Spacing.Sm))
             }
+            if (valueBox != null && boxAtEnd) ValueBox(valueBox)
+            if (accentDot != null) AccentDot(accentDot)
+            if (valueBox == null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = AppColors.OnMuted)
         }
-        if (showChevron) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = AppColors.OnMuted)
+    }
+}
+
+/** The "value box" of the mockup: a small raised box with the value in bold. */
+@Composable
+private fun ValueBox(value: String, modifier: Modifier = Modifier) {
+    Text(
+        value, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground,
+        maxLines = 1, softWrap = false,
+        modifier = modifier.background(AppColors.SurfaceHighest, MaterialTheme.shapes.small).padding(horizontal = Spacing.Md, vertical = Spacing.Sm),
+    )
+}
+
+/** The accent the app really uses (after the contrast adjustment), with a thin ring so it shows on any background. */
+@Composable
+private fun AccentDot(color: Color) {
+    Box(Modifier.size(Sizes.AccentDot + Sizes.AccentDotGap * 2 + Sizes.AccentDotRing * 2).border(Sizes.AccentDotRing, AppColors.OnMuted, CircleShape).padding(Sizes.AccentDotGap)) {
+        Box(Modifier.size(Sizes.AccentDot).background(color, CircleShape))
     }
 }
 
@@ -252,10 +277,14 @@ private fun InfoRow(icon: ImageVector, label: String, subtitle: String) {
 }
 
 @Composable
-private fun RowText(label: String, subtitle: String, modifier: Modifier = Modifier) {
+private fun RowText(label: String, subtitle: String, modifier: Modifier = Modifier, subtitleMaxLines: Int = Int.MAX_VALUE) {
     Column(modifier) {
+        // The title wraps freely and is never cut; only a long summary line stops after [subtitleMaxLines] lines.
         Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
+        Text(
+            subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted,
+            maxLines = subtitleMaxLines, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

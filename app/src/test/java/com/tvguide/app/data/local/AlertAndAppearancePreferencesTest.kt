@@ -152,4 +152,102 @@ class AlertAndAppearancePreferencesTest {
         assertEquals(true, prefs.useMobileData)
         assertEquals(LocalTime.of(9, 15), prefs.notificationTime)
     }
+
+    // ---- appearance v2: custom accent, six backgrounds ----
+
+    private val customHexKey = stringPreferencesKey("appearance_custom_hex")
+
+    @Test
+    fun `a custom accent and its colour are stored and survive reopening the app`() = runTest {
+        val chosen = Appearance(AccentChoice.CUSTOM, BackgroundChoice.MIDNIGHT, customColor = 0xFFFFE600.toInt())
+        DataStoreUserPreferencesStore(openDataStore()).setAppearance(chosen)
+
+        val reopened = DataStoreUserPreferencesStore(reopen())
+
+        assertEquals(chosen, reopened.preferences.first().appearance)
+        assertEquals(chosen, reopened.lastKnownAppearance)
+    }
+
+    @Test
+    fun `every background is stored and read back`() = runTest {
+        val store = DataStoreUserPreferencesStore(openDataStore())
+        BackgroundChoice.entries.forEach {
+            store.setAppearance(Appearance(AccentChoice.TEAL, it))
+            assertEquals(it, store.preferences.first().appearance.background)
+        }
+    }
+
+    @Test
+    fun `the custom colour is kept while a preset is selected, so it is back when Custom is picked again`() = runTest {
+        val store = DataStoreUserPreferencesStore(openDataStore())
+        store.setAppearance(Appearance(AccentChoice.CUSTOM, BackgroundChoice.DARK, customColor = 0xFF123456.toInt()))
+        store.setAppearance(Appearance(AccentChoice.GREEN, BackgroundChoice.DARK, customColor = 0xFF123456.toInt()))
+        assertEquals(0xFF123456.toInt(), store.preferences.first().appearance.customColor)
+    }
+
+    @Test
+    fun `values saved by the first themes version are read unchanged`() = runTest {
+        // Version 1 stored only these two keys with the names VIOLET..SILVER and DARK / AMOLED.
+        val dataStore = openDataStore()
+        dataStore.edit {
+            it[accentKey] = "MAGENTA"
+            it[backgroundKey] = "AMOLED"
+        }
+
+        val appearance = DataStoreUserPreferencesStore(dataStore).preferences.first().appearance
+
+        assertEquals(Appearance(AccentChoice.MAGENTA, BackgroundChoice.AMOLED, Appearance.DEFAULT_CUSTOM_COLOR), appearance)
+    }
+
+    @Test
+    fun `an unknown background falls back to Dark and keeps the accent`() = runTest {
+        val dataStore = openDataStore()
+        dataStore.edit {
+            it[accentKey] = "TEAL"
+            it[backgroundKey] = "SEPIA"
+        }
+        assertEquals(
+            Appearance(AccentChoice.TEAL, BackgroundChoice.DARK),
+            DataStoreUserPreferencesStore(dataStore).preferences.first().appearance,
+        )
+    }
+
+    @Test
+    fun `an unreadable custom colour falls back to the default custom colour`() = runTest {
+        val dataStore = openDataStore()
+        dataStore.edit {
+            it[accentKey] = "CUSTOM"
+            it[customHexKey] = "#12G456"
+        }
+        val appearance = DataStoreUserPreferencesStore(dataStore).preferences.first().appearance
+        assertEquals(AccentChoice.CUSTOM, appearance.accent)
+        assertEquals(Appearance.DEFAULT_CUSTOM_COLOR, appearance.customColor)
+    }
+
+    @Test
+    fun `the custom colour is stored as readable hex text`() = runTest {
+        val dataStore = openDataStore()
+        DataStoreUserPreferencesStore(dataStore).setAppearance(Appearance(AccentChoice.CUSTOM, BackgroundChoice.DARK, 0xFFFFE600.toInt()))
+        assertEquals("#FFE600", dataStore.data.first()[customHexKey])
+    }
+
+    @Test
+    fun `a custom colour with transparency comes back opaque after a round trip`() = runTest {
+        DataStoreUserPreferencesStore(openDataStore()).setAppearance(Appearance(AccentChoice.CUSTOM, BackgroundChoice.DARK, 0x80FFE600.toInt()))
+        val reopened = DataStoreUserPreferencesStore(reopen())
+        assertEquals(0xFFFFE600.toInt(), reopened.preferences.first().appearance.customColor)
+    }
+
+    @Test
+    fun `an unknown accent name falls back to Violet and keeps the background`() = runTest {
+        val dataStore = openDataStore()
+        dataStore.edit {
+            it[accentKey] = "PINK"
+            it[backgroundKey] = "MIDNIGHT"
+        }
+        assertEquals(
+            Appearance(AccentChoice.VIOLET, BackgroundChoice.MIDNIGHT),
+            DataStoreUserPreferencesStore(dataStore).preferences.first().appearance,
+        )
+    }
 }

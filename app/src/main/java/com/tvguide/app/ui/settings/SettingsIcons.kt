@@ -1,9 +1,10 @@
 package com.tvguide.app.ui.settings
 
-import androidx.compose.material.icons.materialIcon
-import androidx.compose.material.icons.materialPath
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
 
 /** Icons that are not in the core icon set, drawn from the same 24 x 24 outlines as the approved mockup. */
 internal object SettingsIcons {
@@ -26,7 +27,12 @@ internal object SettingsIcons {
         )
     }
 
-    private fun icon(name: String, pathData: String): ImageVector = materialIcon(name) {
-        materialPath { addPath(addPathNodes(pathData)) }
-    }
+    /**
+     * Why an explicit fill: a vector path without one draws nothing, which left the tiles empty. The fill colour itself
+     * does not matter: the Icon's tint replaces it.
+     */
+    private fun icon(name: String, pathData: String): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+            .addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black))
+            .build()
 }

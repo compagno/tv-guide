@@ -4,9 +4,11 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,6 +28,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.tvguide.app.data.local.UserPreferencesStore
 import com.tvguide.app.di.AppScope
+import com.tvguide.app.domain.appearance.BackgroundChoice
 import com.tvguide.app.domain.detail.TitleRef
 import com.tvguide.app.domain.notify.AlertRescheduler
 import com.tvguide.app.domain.widget.WidgetRefreshWatcher
@@ -61,10 +64,13 @@ class MainActivity : ComponentActivity() {
         // Make sure the held notification is planned for the saved time. ensurePlanned keeps an existing plan, so opening
         // the app never moves it (only changing the time in Settings does).
         lifecycleScope.launch { alertRescheduler.ensurePlanned(preferences.preferences.first().notificationTime) }
-        enableEdgeToEdge()
         setContent {
             val appearance by remember { preferences.preferences.map { it.appearance } }
                 .collectAsState(initial = preferences.lastKnownAppearance)
+            // Status and navigation bar icons turn dark on the Light background and stay light on every dark one.
+            val light = appearance.background == BackgroundChoice.LIGHT
+            // Only when the choice changes, not on every recomposition.
+            LaunchedEffect(light) { applyBarStyle(light) }
             TvGuideTheme(appearance) {
                 AskForNotificationPermissionOnce()
                 val widthClass = calculateWindowSizeClass(this).widthSizeClass
@@ -74,6 +80,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Edge-to-edge with transparent bars; [light] picks dark icons (Light background) or light icons. The second scrim of
+     * `SystemBarStyle.light` is only used by old Android versions that cannot draw dark icons; from Android 10 the system
+     * keeps 3-button navigation icons readable on its own (contrast enforcement stays on).
+     */
+    private fun applyBarStyle(light: Boolean) {
+        val style = if (light) {
+            SystemBarStyle.light(Color.TRANSPARENT, OLD_ANDROID_DARK_SCRIM)
+        } else {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
+
+    private companion object {
+        /** The usual translucent dark bar background of AndroidX, for versions without dark bar icons. */
+        val OLD_ANDROID_DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 
     /** The app is already open and a widget row was tapped (launch mode singleTask delivers the intent here). */

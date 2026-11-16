@@ -219,7 +219,7 @@ fun BigState(tone: CircleTone, icon: ImageVector, title: String, text: String, m
         CircleTone.NEUTRAL -> AppColors.SurfaceVariant to AppColors.OnMuted
         CircleTone.SUCCESS -> AppColors.SuccessContainer to AppColors.Success
         CircleTone.DANGER -> AppColors.DangerContainer to AppColors.Danger
-        CircleTone.WARNING -> AppColors.WarningContainer to AppColors.NewEpisode
+        CircleTone.WARNING -> AppColors.WarningContainer to AppColors.WarningIcon
     }
     Column(
         modifier.fillMaxWidth().padding(vertical = Spacing.Xl, horizontal = Spacing.Lg),

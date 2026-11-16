@@ -98,9 +98,9 @@ class TvGuideWidget : GlanceAppWidget() {
     }
 }
 
-private val TextPrimary = ColorProvider(AppColors.OnBackground)
-private val TextOnNew = ColorProvider(AppColors.OnNewEpisode)
-private val TextDate = ColorProvider(AppColors.AccentSecondary)
+private val TextPrimary = ColorProvider(AppColors.OnScrim) // the widget background is dark on every theme
+private val TextOnNew = ColorProvider(AppColors.WidgetOnNew)
+private val TextDate = ColorProvider(AppColors.WidgetDate)
 private val TextOnWatchedNew = ColorProvider(Color.White)
 
 private const val CORNER_POSTER_DP = 6
