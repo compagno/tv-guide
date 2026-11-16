@@ -356,7 +356,6 @@ private fun Badge(text: String, isRecent: Boolean) {
         modifier = Modifier
             .clip(MaterialTheme.shapes.small)
             .background(if (isRecent) AppColors.SurfaceHighest else AppColors.NewEpisode)
-            .then(if (!isRecent && AppColors.NewEpisodeOutline.alpha > 0f) Modifier.border(1.dp, AppColors.NewEpisodeOutline, MaterialTheme.shapes.small) else Modifier)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }

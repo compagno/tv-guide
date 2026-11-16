@@ -36,12 +36,13 @@ import com.tvguide.app.ui.home.SeeAllList
 import com.tvguide.app.ui.home.SeeAllScreen
 import com.tvguide.app.ui.home.SeeAllTopScreen
 import com.tvguide.app.ui.mylist.MyListScreen
-import com.tvguide.app.ui.search.SearchActions
 import com.tvguide.app.ui.notice.MobileDataNoticeViewModel
+import com.tvguide.app.ui.search.SearchActions
+import com.tvguide.app.ui.search.SearchViewModel
 import com.tvguide.app.ui.settings.AppearanceScreen
+import com.tvguide.app.ui.settings.ColoursScreen
 import com.tvguide.app.ui.settings.SettingsScreen
 import com.tvguide.app.ui.settings.SettingsViewModel
-import com.tvguide.app.ui.search.SearchViewModel
 import com.tvguide.app.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -189,7 +190,8 @@ fun TvGuideApp(
                 onOpenAppearance = { show(stack.open(AppDestination.Appearance)) },
                 snackbarHost = snackbarHost,
             )
-            AppDestination.Appearance -> AppearanceScreen(onBack = goBack)
+            AppDestination.Appearance -> AppearanceScreen(onBack = goBack, onOpenColours = { show(stack.open(AppDestination.Colours)) })
+            AppDestination.Colours -> ColoursScreen(onBack = goBack)
             AppDestination.Collections -> CollectionsScreen(onOpenCollection = { id -> show(stack.open(AppDestination.CollectionDetail(id))) })
             is AppDestination.CollectionDetail -> CollectionDetailScreen(
                 collectionId = destination.collectionId,

@@ -11,6 +11,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.tvguide.app.domain.appearance.AccentChoice
 import com.tvguide.app.domain.appearance.Appearance
 import com.tvguide.app.domain.appearance.BackgroundChoice
+import com.tvguide.app.domain.appearance.ColourChoices
+import com.tvguide.app.domain.appearance.ColourKind
+import com.tvguide.app.domain.appearance.NewLabelMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -249,5 +252,100 @@ class AlertAndAppearancePreferencesTest {
             Appearance(AccentChoice.VIOLET, BackgroundChoice.MIDNIGHT),
             DataStoreUserPreferencesStore(dataStore).preferences.first().appearance,
         )
+    }
+
+    // ---- appearance v3: configurable Like, NEW, star and alert colours ----
+
+    private fun colourKey(name: String) = stringPreferencesKey(name)
+    private val newLabelKey = stringPreferencesKey("colour_new_label")
+
+    @Test
+    fun `the colours are the originals until the owner changes one`() = runTest {
+        val store = DataStoreUserPreferencesStore(openDataStore())
+        assertEquals(ColourChoices(), store.preferences.first().appearance.colours)
+        assertEquals(ColourChoices(), store.lastKnownAppearance.colours)
+    }
+
+    @Test
+    fun `chosen colours and the NEW label are stored and survive reopening the app`() = runTest {
+        val choices = ColourChoices()
+            .with(ColourKind.LIKE, 0xFF00C853.toInt())
+            .with(ColourKind.ERROR, 0xFFFF0000.toInt())
+            .with(ColourKind.SUCCESS, 0xFF2962FF.toInt())
+            .withNewLabel(NewLabelMode.DARK)
+        DataStoreUserPreferencesStore(openDataStore()).setAppearance(Appearance(AccentChoice.TEAL, BackgroundChoice.PLUM, colours = choices))
+
+        val reopened = DataStoreUserPreferencesStore(reopen())
+
+        assertEquals(choices, reopened.preferences.first().appearance.colours)
+        assertEquals(choices, reopened.lastKnownAppearance.colours)
+    }
+
+    @Test
+    fun `an original colour is not stored at all, so absent means original`() = runTest {
+        val dataStore = openDataStore()
+        val store = DataStoreUserPreferencesStore(dataStore)
+        store.setAppearance(Appearance(colours = ColourChoices().with(ColourKind.LIKE, 0xFF00C853.toInt())))
+        store.setAppearance(Appearance(colours = ColourChoices()))
+        val stored = dataStore.data.first()
+        assertEquals(null, stored[colourKey("colour_like")])
+        assertEquals(null, stored[newLabelKey])
+    }
+
+    @Test
+    fun `colours are stored as readable hex text`() = runTest {
+        val dataStore = openDataStore()
+        DataStoreUserPreferencesStore(dataStore).setAppearance(Appearance(colours = ColourChoices().with(ColourKind.STAR, 0x80FFE600.toInt())))
+        assertEquals("#FFE600", dataStore.data.first()[colourKey("colour_star")])
+    }
+
+    @Test
+    fun `an unreadable stored colour falls back to its original and the others are kept`() = runTest {
+        val dataStore = openDataStore()
+        dataStore.edit {
+            it[colourKey("colour_like")] = "pink"
+            it[colourKey("colour_new")] = "#12G456"
+            it[colourKey("colour_star")] = "#FFE600"
+        }
+        val colours = DataStoreUserPreferencesStore(dataStore).preferences.first().appearance.colours
+        assertEquals(ColourKind.LIKE.original, colours.colour(ColourKind.LIKE))
+        assertEquals(ColourKind.NEW.original, colours.colour(ColourKind.NEW))
+        assertEquals(0xFFFFE600.toInt(), colours.colour(ColourKind.STAR))
+    }
+
+    @Test
+    fun `an unknown stored NEW label falls back to Auto`() = runTest {
+        val dataStore = openDataStore()
+        dataStore.edit { it[newLabelKey] = "NEON" }
+        assertEquals(NewLabelMode.AUTO, DataStoreUserPreferencesStore(dataStore).preferences.first().appearance.colours.newLabel)
+    }
+
+    @Test
+    fun `a stored colour with eight digits is unreadable and falls back to the original`() = runTest {
+        val dataStore = openDataStore()
+        dataStore.edit { it[colourKey("colour_error")] = "#80FF0000" }
+        // Eight digits are not six hex digits, so this is unreadable and the original is used.
+        assertEquals(ColourKind.ERROR.original, DataStoreUserPreferencesStore(dataStore).preferences.first().appearance.colours.colour(ColourKind.ERROR))
+    }
+
+    @Test
+    fun `values saved by the previous themes version have no colours and read as the originals`() = runTest {
+        val dataStore = openDataStore()
+        dataStore.edit {
+            it[accentKey] = "CUSTOM"
+            it[backgroundKey] = "LIGHT"
+            it[customHexKey] = "#3A7BFF"
+        }
+        val appearance = DataStoreUserPreferencesStore(dataStore).preferences.first().appearance
+        assertEquals(Appearance(AccentChoice.CUSTOM, BackgroundChoice.LIGHT, 0xFF3A7BFF.toInt(), ColourChoices()), appearance)
+    }
+
+    @Test
+    fun `changing the accent keeps the chosen colours`() = runTest {
+        val store = DataStoreUserPreferencesStore(openDataStore())
+        val colours = ColourChoices().with(ColourKind.LIKE, 0xFF00C853.toInt())
+        store.setAppearance(Appearance(AccentChoice.VIOLET, BackgroundChoice.DARK, colours = colours))
+        store.setAppearance(Appearance(AccentChoice.BLUE, BackgroundChoice.AMOLED, colours = colours))
+        assertEquals(colours, store.preferences.first().appearance.colours)
     }
 }

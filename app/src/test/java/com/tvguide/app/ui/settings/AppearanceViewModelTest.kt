@@ -5,11 +5,17 @@ import com.tvguide.app.data.local.UserPreferences
 import com.tvguide.app.domain.appearance.AccentChoice
 import com.tvguide.app.domain.appearance.Appearance
 import com.tvguide.app.domain.appearance.BackgroundChoice
+import com.tvguide.app.domain.appearance.ColourChoices
+import com.tvguide.app.domain.appearance.ColourKind
+import com.tvguide.app.domain.appearance.NewLabelMode
+import com.tvguide.app.testutil.ColorReference
 import com.tvguide.app.testutil.FakeUserPreferencesStore
 import com.tvguide.app.testutil.MainDispatcherRule
+import com.tvguide.app.ui.theme.ThemePalette
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -60,11 +66,11 @@ class AppearanceViewModelTest {
     }
 
     @Test
-    fun `reset to defaults gives Violet and Dark and saves it`() = runTest {
+    fun `reset accent and background gives Violet and Dark and saves it`() = runTest {
         val saved = FakeUserPreferencesStore(UserPreferences(appearance = Appearance(AccentChoice.MAGENTA, BackgroundChoice.AMOLED)))
         val viewModel = AppearanceViewModel(saved)
         viewModel.appearance.test {
-            viewModel.resetToDefaults()
+            viewModel.resetAccentAndBackground()
             assertEquals(Appearance(AccentChoice.VIOLET, BackgroundChoice.DARK), settled())
             cancelAndIgnoreRemainingEvents()
         }
@@ -75,7 +81,7 @@ class AppearanceViewModelTest {
     fun `reset leaves the other preferences alone`() = runTest {
         val saved = FakeUserPreferencesStore(UserPreferences(useMobileData = true, appearance = Appearance(AccentChoice.BLUE, BackgroundChoice.DARK)))
         val viewModel = AppearanceViewModel(saved)
-        viewModel.resetToDefaults()
+        viewModel.resetAccentAndBackground()
         mainRule.dispatcher.scheduler.advanceUntilIdle()
         assertEquals(true, saved.current.useMobileData)
     }
@@ -137,10 +143,10 @@ class AppearanceViewModelTest {
     }
 
     @Test
-    fun `reset to defaults also forgets the custom colour`() = runTest {
+    fun `reset accent and background also forgets the custom accent colour`() = runTest {
         val saved = FakeUserPreferencesStore(UserPreferences(appearance = Appearance(AccentChoice.CUSTOM, BackgroundChoice.LIGHT, 0xFF123456.toInt())))
         val viewModel = AppearanceViewModel(saved)
-        viewModel.resetToDefaults()
+        viewModel.resetAccentAndBackground()
         mainRule.dispatcher.scheduler.advanceUntilIdle()
         assertEquals(Appearance.DEFAULT, saved.current.appearance)
     }
@@ -167,5 +173,138 @@ class AppearanceViewModelTest {
         viewModel.setCustomColor(0x80FFE600.toInt())
         mainRule.dispatcher.scheduler.advanceUntilIdle()
         assertEquals(0xFFFFE600.toInt(), store.current.appearance.customColor)
+    }
+
+    // ---- appearance v3: colours and the three separate resets ----
+
+    private val green = 0xFF00C853.toInt()
+
+    private fun settle() = mainRule.dispatcher.scheduler.advanceUntilIdle()
+
+    @Test
+    fun `setting a colour saves it opaque and leaves accent, background and the other colours alone`() = runTest {
+        val saved = FakeUserPreferencesStore(UserPreferences(appearance = Appearance(AccentChoice.BLUE, BackgroundChoice.PLUM)))
+        val viewModel = AppearanceViewModel(saved)
+        viewModel.setColour(ColourKind.LIKE, 0x8000C853.toInt())
+        settle()
+        assertEquals(Appearance(AccentChoice.BLUE, BackgroundChoice.PLUM, colours = ColourChoices().with(ColourKind.LIKE, green)), saved.current.appearance)
+    }
+
+    @Test
+    fun `valid hex text sets that colour and reports true`() = runTest {
+        val viewModel = AppearanceViewModel(store)
+        assertEquals(true, viewModel.applyColourHex(ColourKind.WARNING, "#00c853"))
+        settle()
+        assertEquals(green, store.current.appearance.colours.colour(ColourKind.WARNING))
+    }
+
+    @Test
+    fun `invalid colour hex text changes nothing and reports false`() = runTest {
+        val viewModel = AppearanceViewModel(store)
+        listOf("", "#12", "#GGGGGG", "#00C853F").forEach { assertEquals(it, false, viewModel.applyColourHex(ColourKind.STAR, it)) }
+        settle()
+        assertEquals(ColourChoices(), store.current.appearance.colours)
+    }
+
+    @Test
+    fun `resetting one colour puts back only that colour`() = runTest {
+        val choices = ColourChoices().with(ColourKind.LIKE, green).with(ColourKind.STAR, green)
+        val saved = FakeUserPreferencesStore(UserPreferences(appearance = Appearance(colours = choices)))
+        AppearanceViewModel(saved).resetColour(ColourKind.LIKE)
+        settle()
+        assertEquals(ColourChoices().with(ColourKind.STAR, green), saved.current.appearance.colours)
+    }
+
+    @Test
+    fun `resetting NEW also puts the label back to Auto`() = runTest {
+        val choices = ColourChoices().with(ColourKind.NEW, green).withNewLabel(NewLabelMode.LIGHT)
+        val saved = FakeUserPreferencesStore(UserPreferences(appearance = Appearance(colours = choices)))
+        AppearanceViewModel(saved).resetColour(ColourKind.NEW)
+        settle()
+        assertEquals(ColourChoices(), saved.current.appearance.colours)
+    }
+
+    @Test
+    fun `reset all colours puts every colour and the label back and leaves accent and background`() = runTest {
+        val choices = ColourChoices().with(ColourKind.LIKE, green).with(ColourKind.ERROR, green).withNewLabel(NewLabelMode.DARK)
+        val saved = FakeUserPreferencesStore(
+            UserPreferences(appearance = Appearance(AccentChoice.TEAL, BackgroundChoice.LIGHT, 0xFF123456.toInt(), choices)),
+        )
+        AppearanceViewModel(saved).resetAllColours()
+        settle()
+        assertEquals(Appearance(AccentChoice.TEAL, BackgroundChoice.LIGHT, 0xFF123456.toInt(), ColourChoices()), saved.current.appearance)
+    }
+
+    @Test
+    fun `reset accent and background leaves every chosen colour`() = runTest {
+        val choices = ColourChoices().with(ColourKind.LIKE, green).withNewLabel(NewLabelMode.DARK)
+        val saved = FakeUserPreferencesStore(
+            UserPreferences(appearance = Appearance(AccentChoice.CUSTOM, BackgroundChoice.FOREST, 0xFF123456.toInt(), choices)),
+        )
+        AppearanceViewModel(saved).resetAccentAndBackground()
+        settle()
+        assertEquals(Appearance(AccentChoice.VIOLET, BackgroundChoice.DARK, Appearance.DEFAULT_CUSTOM_COLOR, choices), saved.current.appearance)
+    }
+
+    @Test
+    fun `picking an accent or a background leaves the chosen colours`() = runTest {
+        val choices = ColourChoices().with(ColourKind.STAR, green)
+        val saved = FakeUserPreferencesStore(UserPreferences(appearance = Appearance(colours = choices)))
+        val viewModel = AppearanceViewModel(saved)
+        viewModel.selectAccent(AccentChoice.GREEN)
+        viewModel.selectBackground(BackgroundChoice.LIGHT)
+        settle()
+        assertEquals(choices, saved.current.appearance.colours)
+    }
+
+    @Test
+    fun `the NEW label is saved and counts as a change`() = runTest {
+        val viewModel = AppearanceViewModel(store)
+        viewModel.setNewLabel(NewLabelMode.LIGHT)
+        settle()
+        assertEquals(NewLabelMode.LIGHT, store.current.appearance.colours.newLabel)
+        assertEquals(1, store.current.appearance.colours.changedCount)
+    }
+
+    @Test
+    fun `make it readable moves a hard to see colour until it reaches its minimum and saves it`() = runTest {
+        val dim = 0xFF2A3040.toInt()
+        val saved = FakeUserPreferencesStore(UserPreferences(appearance = Appearance(colours = ColourChoices().with(ColourKind.LIKE, dim))))
+        AppearanceViewModel(saved).makeReadable(ColourKind.LIKE)
+        settle()
+        val fixed = saved.current.appearance.colours.colour(ColourKind.LIKE)
+        assertTrue(fixed != dim)
+        val page = ThemePalette.of(Appearance.DEFAULT).background
+        assertTrue(ColorReference.contrast(androidx.compose.ui.graphics.Color(fixed), page) >= 3.0)
+    }
+
+    @Test
+    fun `make it readable does nothing to a colour that is already easy to see`() = runTest {
+        val saved = FakeUserPreferencesStore(UserPreferences(appearance = Appearance(colours = ColourChoices().with(ColourKind.LIKE, green))))
+        AppearanceViewModel(saved).makeReadable(ColourKind.LIKE)
+        settle()
+        assertEquals(green, saved.current.appearance.colours.colour(ColourKind.LIKE))
+    }
+
+    @Test
+    fun `make it readable for an alert colour is measured against the surface`() = runTest {
+        val dim = 0xFF5A3A44.toInt()
+        val saved = FakeUserPreferencesStore(UserPreferences(appearance = Appearance(colours = ColourChoices().with(ColourKind.ERROR, dim))))
+        AppearanceViewModel(saved).makeReadable(ColourKind.ERROR)
+        settle()
+        val fixed = saved.current.appearance.colours.colour(ColourKind.ERROR)
+        assertTrue(fixed != dim)
+        assertTrue(ColorReference.contrast(androidx.compose.ui.graphics.Color(fixed), ThemePalette.of(Appearance.DEFAULT).surface) >= 4.5)
+    }
+
+    @Test
+    fun `make it readable for NEW on Light darkens the original amber to 3 to 1 on the page`() = runTest {
+        val saved = FakeUserPreferencesStore(UserPreferences(appearance = Appearance(AccentChoice.VIOLET, BackgroundChoice.LIGHT)))
+        AppearanceViewModel(saved).makeReadable(ColourKind.NEW)
+        settle()
+        val fixed = saved.current.appearance.colours.colour(ColourKind.NEW)
+        assertTrue(fixed != ColourKind.NEW.original)
+        val page = ThemePalette.of(Appearance(AccentChoice.VIOLET, BackgroundChoice.LIGHT)).background
+        assertTrue(ColorReference.contrast(androidx.compose.ui.graphics.Color(fixed), page) >= 3.0)
     }
 }

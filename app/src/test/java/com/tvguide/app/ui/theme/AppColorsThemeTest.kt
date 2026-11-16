@@ -5,15 +5,15 @@ import androidx.compose.ui.graphics.toArgb
 import com.tvguide.app.domain.appearance.AccentChoice
 import com.tvguide.app.domain.appearance.Appearance
 import com.tvguide.app.domain.appearance.BackgroundChoice
+import com.tvguide.app.domain.appearance.ColourChoices
+import com.tvguide.app.domain.appearance.ColourKind
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 /**
- * `AppColors` is what all screens read, so it must follow the palette that is shown. Since appearance-v2 the Like,
- * NEW, star and alert colours adapt to the background too (they no longer "never change"); the default theme is pinned in
- * DefaultThemePinTest.
+ * `AppColors` is what all screens read, so it must follow the palette that is shown. Like, NEW, star and the alerts are the
+ * original colours unless the owner changed them (appearance-v3); the default theme is pinned in DefaultThemePinTest.
  */
 class AppColorsThemeTest {
     @After
@@ -49,25 +49,25 @@ class AppColorsThemeTest {
     }
 
     @Test
-    fun `on Light the page text, Like, NEW, star and alert colours switch to their light variants`() {
+    fun `on Light only the page and text colours change, the original Like, NEW, star and alert colours stay`() {
         show(AccentChoice.VIOLET, BackgroundChoice.LIGHT)
 
         assertColour(0xFFF6F7FB, AppColors.Background)
         assertColour(0xFF12151C, AppColors.OnBackground)
         assertColour(0xFF4A5163, AppColors.OnMuted)
-        assertColour(0xFFD81B60, AppColors.Liked)
+        assertColour(0xFFFF4D79, AppColors.Liked)
         assertColour(0xFFFFFFFF, AppColors.OnLiked)
-        assertColour(0xFFF5A000, AppColors.NewEpisode)
-        assertColour(0xFF0B0D12, AppColors.OnNewEpisode)
-        assertColour(0xFF985B00, AppColors.Rating)
-        assertColour(0xFFB3261E, AppColors.DangerText)
+        assertColour(0xFFFFB020, AppColors.NewEpisode)
+        assertColour(0xFF2A1B00, AppColors.OnNewEpisode)
+        assertColour(0xFFFFB020, AppColors.Rating)
+        assertColour(0xFFFF9A9A, AppColors.DangerText)
     }
 
     @Test
-    fun `Like and NEW adapt to a clashing accent instead of staying fixed`() {
-        ThemeState.show(ThemePalette.of(Appearance(AccentChoice.CUSTOM, BackgroundChoice.DARK, customColor = 0xFFFF4D79.toInt())))
-        assertNotEquals(Color(0xFFFF4D79).toArgb(), AppColors.Liked.toArgb())
-        assertColour(0xFFFF6B4D, AppColors.Liked)
+    fun `a chosen Like colour is what screens read, exactly`() {
+        ThemeState.show(ThemePalette.of(Appearance(colours = ColourChoices().with(ColourKind.LIKE, 0xFF00C853.toInt()))))
+        assertColour(0xFF00C853, AppColors.Liked)
+        assertColour(0xFF0B0D12, AppColors.OnLiked)
     }
 
     @Test
@@ -90,9 +90,9 @@ class AppColorsThemeTest {
 
     @Test
     fun `a Like fill that equals the accent still gets the Like label`() {
-        // Even if a colour were ever the same, the kind decides: pink accent on dark, Like turned coral gets a dark label.
+        // Pink accent and the original pink Like are the same colour: the kind of fill still decides the label.
         ThemeState.show(ThemePalette.of(Appearance(AccentChoice.CUSTOM, BackgroundChoice.DARK, customColor = 0xFFFF4D79.toInt())))
-        assertColour(0xFF0B0D12, AppColors.onFill(FillKind.LIKE))
-        assertColour(0xFF0B0D12, AppColors.onFill(FillKind.ACCENT))
+        assertColour(0xFFFFFFFF, AppColors.onFill(FillKind.LIKE)) // the original Like label is white
+        assertColour(0xFF0B0D12, AppColors.onFill(FillKind.ACCENT)) // the accent label is dark by contrast
     }
 }

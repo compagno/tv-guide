@@ -32,6 +32,8 @@ data class Appearance(
     val accent: AccentChoice = AccentChoice.VIOLET,
     val background: BackgroundChoice = BackgroundChoice.DARK,
     val customColor: Int = DEFAULT_CUSTOM_COLOR,
+    /** Like, NEW, star and alert colours (Appearance > Colours). */
+    val colours: ColourChoices = ColourChoices(),
 ) {
     /** Short text for the Settings row, for example "Violet - Dark" or "Custom - Midnight" (never the hex code). */
     val summary: String get() = "${accent.label} - ${background.label}"

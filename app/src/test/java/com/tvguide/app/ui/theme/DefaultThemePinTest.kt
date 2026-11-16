@@ -61,7 +61,7 @@ class DefaultThemePinTest {
     }
 
     @Test
-    fun `Like, NEW, star and alert colours are the original ones with no outline and no light mode`() {
+    fun `Like, NEW, star and alert colours are the original ones and no light mode`() {
         val p = palette
         assertEquals("FFFF4D79", hex(p.like))
         assertEquals("FFFFFFFF", hex(p.onLike)) // the label on the Like fill was white
@@ -72,7 +72,6 @@ class DefaultThemePinTest {
         assertEquals("FFFFE3A8", hex(p.warning))
         assertEquals("FFCFE8FF", hex(p.info))
         assertEquals(listOf("FF2A1D22", "FF2C2313", "FF14283A"), listOf(p.dangerFill, p.warningFill, p.infoFill).map(::hex))
-        assertEquals(Color.Transparent, p.newEpisodeOutline)
         assertFalse(p.isLight)
     }
 

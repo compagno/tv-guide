@@ -11,12 +11,15 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.tvguide.app.domain.appearance.AccentChoice
 import com.tvguide.app.domain.appearance.Appearance
 import com.tvguide.app.domain.appearance.BackgroundChoice
+import com.tvguide.app.domain.appearance.ColourChoices
+import com.tvguide.app.domain.appearance.ColourKind
 import com.tvguide.app.domain.appearance.HexColor
+import com.tvguide.app.domain.appearance.NewLabelMode
 import com.tvguide.app.domain.collections.CollectionSort
-import com.tvguide.app.domain.notify.AlertSchedule
 import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.domain.notify.AlertSchedule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -112,6 +115,10 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
     private val accentKey = stringPreferencesKey("appearance_accent")
     private val backgroundKey = stringPreferencesKey("appearance_background")
     private val customColorKey = stringPreferencesKey("appearance_custom_hex")
+    private val newLabelKey = stringPreferencesKey("colour_new_label")
+
+    /** Storage key of each configurable colour, e.g. `colour_like`. */
+    private fun colourKey(kind: ColourKind) = stringPreferencesKey("colour_" + kind.name.lowercase())
 
     /**
      * Read once when the store is created (a tiny file, so the wait is short) and then kept up to date, so every
@@ -208,7 +215,18 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
         // Values saved by the first themes version have no custom colour (and only the old names): unknown or missing
         // values simply fall back to the defaults.
         customColor = stored[customColorKey]?.let { HexColor.parse(it) } ?: Appearance.DEFAULT_CUSTOM_COLOR,
+        colours = readColours(stored),
     )
+
+    /** Absent, unreadable or unknown values mean "original"; stored colours are always opaque. */
+    private fun readColours(stored: Preferences): ColourChoices {
+        var choices = ColourChoices()
+        ColourKind.entries.forEach { kind ->
+            stored[colourKey(kind)]?.let { HexColor.parse(it) }?.let { choices = choices.with(kind, it) }
+        }
+        val label = NewLabelMode.entries.firstOrNull { it.name == stored[newLabelKey] } ?: NewLabelMode.AUTO
+        return choices.withNewLabel(label)
+    }
 
     override suspend fun setNotificationTime(time: LocalTime) {
         dataStore.edit { it[notificationMinutesKey] = time.hour * 60 + time.minute }
@@ -220,6 +238,11 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
             it[accentKey] = appearance.accent.name
             it[backgroundKey] = appearance.background.name
             it[customColorKey] = HexColor.format(appearance.customColor)
+            ColourKind.entries.forEach { kind ->
+                // An original colour is not stored, so "absent" keeps meaning "original".
+                if (appearance.colours.colour(kind) != kind.original) it[colourKey(kind)] = HexColor.format(appearance.colours.colour(kind)) else it.remove(colourKey(kind))
+            }
+            if (appearance.colours.newLabel == NewLabelMode.AUTO) it.remove(newLabelKey) else it[newLabelKey] = appearance.colours.newLabel.name
         }
     }
 

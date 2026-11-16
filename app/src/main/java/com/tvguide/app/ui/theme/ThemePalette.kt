@@ -7,9 +7,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import com.tvguide.app.domain.appearance.AccentChoice
-import com.tvguide.app.domain.appearance.BackgroundChoice
-import kotlin.math.pow
 import com.tvguide.app.domain.appearance.Appearance
+import com.tvguide.app.domain.appearance.BackgroundChoice
+import com.tvguide.app.domain.appearance.ColourChoices
+import com.tvguide.app.domain.appearance.ColourKind
+import com.tvguide.app.domain.appearance.NewLabelMode
+import kotlin.math.pow
 
 /** The colours that change with the owner's theme choice (docs/designs/design-system.md, "Themes"). */
 data class ThemePalette(
@@ -40,7 +43,10 @@ data class ThemePalette(
     val chosenAccent: Color,
     /** True when [accent] differs from [chosenAccent] because the chosen colour was not readable on this background. */
     val accentAdjusted: Boolean,
-    /** Like heart fill and the label on it; both adapt to the background and move away from a clashing accent. */
+    /**
+     * Like heart fill and the label on it. Like, NEW, star and the alert colours are the owner's colours: the original app
+     * values unless changed, used exactly as chosen. Nothing adapts to the background or the accent.
+     */
     val like: Color,
     val onLike: Color,
     /** NEW badge fill and its label. */
@@ -51,8 +57,6 @@ data class ThemePalette(
     val danger: Color,
     val warning: Color,
     val info: Color,
-    /** The 1dp outline of the NEW badge: transparent on dark backgrounds, a visible amber edge on Light. */
-    val newEpisodeOutline: Color,
     /** Fills behind alert text (error, warning, info boxes). */
     val dangerFill: Color,
     val warningFill: Color,
@@ -104,7 +108,6 @@ data class ThemePalette(
             danger = lerp(from.danger, to.danger, t),
             warning = lerp(from.warning, to.warning, t),
             info = lerp(from.info, to.info, t),
-            newEpisodeOutline = lerp(from.newEpisodeOutline, to.newEpisodeOutline, t),
             dangerFill = lerp(from.dangerFill, to.dangerFill, t),
             warningFill = lerp(from.warningFill, to.warningFill, t),
             infoFill = lerp(from.infoFill, to.infoFill, t),
@@ -125,26 +128,24 @@ data class ThemePalette(
         private const val HALF = 0.5f
 
         /**
-         * The palette for [appearance], following the contrast contract of docs/designs/appearance-v2: the accent is fitted
-         * to read on the cards, text on fills is dark or white by contrast, Like and NEW move away from a clashing accent, and
-         * Like, NEW, star and alert colours have a dark and a light variant. The default (Violet + Dark) keeps every
-         * original value (owner rule: the default theme never changes).
+         * The palette for [appearance] (docs/designs/appearance-v3). Only the ACCENT is fitted for reading (4.5:1 as text,
+         * label dark or white by contrast). Like, NEW, star and the alert colours are exactly what the owner chose, and the
+         * original app values on every background by default: the default theme (Violet + Dark) never changes.
          */
         fun of(appearance: Appearance): ThemePalette {
             val v = surfacesOf(appearance.background)
             val light = appearance.background == BackgroundChoice.LIGHT
-            val lighter = !light // on dark backgrounds colours are made lighter to gain contrast, on Light darker
+            val lighter = !light // on dark backgrounds the accent is made lighter to gain contrast, on Light darker
             val chosen = chosenAccentOf(appearance)
             val accent = ColorMath.fitLightness(chosen, v.surfaceVariant, TEXT_CONTRAST, lighter)
             val secondary = ColorMath.fitLightness(secondaryBaseOf(appearance, chosen), v.surfaceVariant, TEXT_CONTRAST, lighter)
 
-            val likeBase = ColorMath.shiftAwayFrom(if (light) LIGHT_LIKE else DARK_LIKE, accent).color
-            val like = ColorMath.fitLightness(likeBase, v.background, FILL_CONTRAST, lighter)
-            val newBase = ColorMath.shiftAwayFrom(if (light) LIGHT_NEW else DARK_NEW, accent).color
-            val newEpisode = ColorMath.fitLightness(newBase, v.background, if (light) LIGHT_NEW_CONTRAST else FILL_CONTRAST, lighter)
+            val colours = appearance.colours
+            fun colour(kind: ColourKind) = Color(colours.colour(kind))
+            val like = colour(ColourKind.LIKE)
+            val newFill = colour(ColourKind.NEW)
+            val status = statusColours(colours, v.surface, newFill)
 
-            val alerts = alertColours(light, v.surfaceVariant)
-            val status = statusColours(light, v.background, newEpisode, alerts)
             val scrim = if (light) DARK_BACKGROUND else v.background // posters and the hero keep a dark scrim on Light
             val onBackground = if (light) LIGHT_ON_BACKGROUND else DARK_ON_BACKGROUND
             val isDefault = appearance.accent == AccentChoice.VIOLET && appearance.background == BackgroundChoice.DARK
@@ -176,19 +177,17 @@ data class ThemePalette(
                 chosenAccent = chosen,
                 accentAdjusted = accent != chosen,
                 like = like,
-                // Dark themes keep the original white label while it reads (3:1 for a bold label); otherwise dark or white.
-                onLike = if (!light && ColorMath.contrast(Color.White, like) >= FILL_CONTRAST) Color.White else ColorMath.bestTextOn(like),
-                newEpisode = newEpisode,
-                onNewEpisode = if (!light && ColorMath.contrast(ORIGINAL_ON_NEW, newEpisode) >= FILL_CONTRAST) ORIGINAL_ON_NEW else ColorMath.bestTextOn(newEpisode),
-                rating = alerts.rating,
-                // DangerText also sits on the danger container (import / export chips), so it must read there too.
-                danger = ColorMath.fitLightness(alerts.danger, status.dangerContainer, TEXT_CONTRAST, lighter),
-                warning = alerts.warning,
-                info = alerts.info,
-                newEpisodeOutline = if (light) ColorMath.fitLightness(newEpisode, v.background, OUTLINE_CONTRAST, lighter = false) else Color.Transparent,
-                dangerFill = if (light) ColorMath.mix(alerts.danger, LIGHT_ALERT_FILL_ALPHA, v.background) else Color(0xFF2A1D22),
-                warningFill = if (light) ColorMath.mix(alerts.warning, LIGHT_ALERT_FILL_ALPHA, v.background) else Color(0xFF2C2313),
-                infoFill = if (light) ColorMath.mix(alerts.info, LIGHT_ALERT_FILL_ALPHA, v.background) else Color(0xFF14283A),
+                // Auto: the original white label while Like is the original pink, otherwise dark or white by contrast.
+                onLike = if (like == Color(ColourKind.LIKE.original)) Color.White else ColorMath.bestTextOn(like),
+                newEpisode = newFill,
+                onNewEpisode = newLabel(colours.newLabel, newFill),
+                rating = colour(ColourKind.STAR),
+                danger = status.danger,
+                warning = status.warning,
+                info = status.info,
+                dangerFill = status.dangerFill,
+                warningFill = status.warningFill,
+                infoFill = status.infoFill,
                 success = status.success,
                 successContainer = status.successContainer,
                 dangerStrong = status.dangerStrong,
@@ -204,72 +203,53 @@ data class ThemePalette(
             )
         }
 
-        /** Star and alert text colours of one background kind, fitted to 4.5:1 on the card colour. */
-        private data class AlertColours(val rating: Color, val danger: Color, val warning: Color, val info: Color)
-
-        private fun alertColours(light: Boolean, card: Color): AlertColours {
-            fun fit(color: Color) = ColorMath.fitLightness(color, card, TEXT_CONTRAST, lighter = !light)
-            return if (light) {
-                AlertColours(fit(Color(0xFFB26A00)), fit(Color(0xFFB3261E)), fit(Color(0xFF8A5A00)), fit(Color(0xFF0B6A99)))
-            } else {
-                // The original app values; they already pass, so fitting leaves them alone.
-                AlertColours(fit(Color(0xFFFFB020)), fit(Color(0xFFFF9A9A)), fit(Color(0xFFFFE3A8)), fit(Color(0xFFCFE8FF)))
-            }
+        /** The NEW label: forced dark or light, or Auto = the original label on the original amber, else dark or white by contrast. */
+        private fun newLabel(mode: NewLabelMode, fill: Color): Color = when (mode) {
+            NewLabelMode.DARK -> DARK_TEXT
+            NewLabelMode.LIGHT -> Color.White
+            NewLabelMode.AUTO -> if (fill == Color(ColourKind.NEW.original)) ORIGINAL_ON_NEW else ColorMath.bestTextOn(fill)
         }
 
-        /** The status colours of the import / export and collection screens, for one background kind. */
+        /** Every alert token: the original fixed value while the colour is the original, otherwise derived from the chosen colour. */
         private data class StatusColours(
-            val success: Color,
-            val successContainer: Color,
-            val dangerStrong: Color,
-            val dangerContainer: Color,
-            val dangerNoteBorder: Color,
-            val dangerNoteText: Color,
-            val warningContainer: Color,
-            val warningIcon: Color,
-            val warningNoteBorder: Color,
-            val infoNoteBorder: Color,
-            val onWarning: Color,
-            val onDanger: Color,
+            val danger: Color, val dangerFill: Color, val dangerContainer: Color, val dangerNoteBorder: Color,
+            val dangerNoteText: Color, val dangerStrong: Color, val onDanger: Color,
+            val warning: Color, val warningFill: Color, val warningContainer: Color, val warningNoteBorder: Color,
+            val warningIcon: Color, val onWarning: Color,
+            val info: Color, val infoFill: Color, val infoNoteBorder: Color,
+            val success: Color, val successContainer: Color,
         )
 
         /**
-         * Dark backgrounds keep the original app colours (the default theme must not change); Light gets tinted
-         * containers with darker text and icons, each fitted to 4.5:1 on the container it sits on.
+         * A changed alert colour is the text and icon colour; its fill and container are that colour at 16% over the
+         * [surface], its border at 40%. An unchanged one keeps the original fixed tokens (pixel identical to the original app).
          */
-        private fun statusColours(light: Boolean, page: Color, newEpisode: Color, alerts: AlertColours): StatusColours {
-            if (!light) {
-                val darkLabel = Color(0xFF1A1200)
-                return StatusColours(
-                    success = Color(0xFF4CD6A0), successContainer = Color(0xFF143A2E),
-                    dangerStrong = Color(0xFFFF6B6B), dangerContainer = Color(0xFF3A2024),
-                    dangerNoteBorder = Color(0xFF5B2F3A), dangerNoteText = Color(0xFFFFD5D5),
-                    warningContainer = Color(0xFF3A2D12), warningIcon = newEpisode,
-                    warningNoteBorder = Color(0xFF5B4513), infoNoteBorder = Color(0xFF264A66),
-                    onWarning = if (ColorMath.contrast(darkLabel, newEpisode) >= TEXT_CONTRAST) darkLabel else ColorMath.bestTextOn(newEpisode),
-                    onDanger = darkLabel,
-                )
-            }
-            val dangerBase = Color(0xFFB3261E)
-            val dangerContainer = ColorMath.mix(dangerBase, LIGHT_CONTAINER_ALPHA, page)
-            val successBase = Color(0xFF1B7F4B)
-            val successContainer = ColorMath.mix(successBase, LIGHT_CONTAINER_ALPHA, page)
-            val warningContainer = ColorMath.mix(alerts.warning, LIGHT_CONTAINER_ALPHA, page)
-            val dangerFill = ColorMath.mix(alerts.danger, LIGHT_ALERT_FILL_ALPHA, page)
-            val dangerStrong = ColorMath.fitLightness(dangerBase, dangerContainer, TEXT_CONTRAST, lighter = false)
+        private fun statusColours(colours: ColourChoices, surface: Color, newFill: Color): StatusColours {
+            fun chosen(kind: ColourKind) = Color(colours.colour(kind))
+            fun tint(kind: ColourKind, original: Long) = if (colours.isChanged(kind)) ColorMath.mix(chosen(kind), ALERT_TINT_ALPHA, surface) else Color(original)
+            fun border(kind: ColourKind, original: Long) = if (colours.isChanged(kind)) ColorMath.mix(chosen(kind), ALERT_BORDER_ALPHA, surface) else Color(original)
+            fun orChosen(kind: ColourKind, original: Long) = if (colours.isChanged(kind)) chosen(kind) else Color(original)
+            val error = chosen(ColourKind.ERROR)
             return StatusColours(
-                success = ColorMath.fitLightness(successBase, successContainer, TEXT_CONTRAST, lighter = false),
-                successContainer = successContainer,
-                dangerStrong = dangerStrong,
-                dangerContainer = dangerContainer,
-                dangerNoteBorder = ColorMath.mix(dangerBase, LIGHT_BORDER_ALPHA, page),
-                dangerNoteText = ColorMath.fitLightness(dangerBase, dangerFill, TEXT_CONTRAST, lighter = false),
-                warningContainer = warningContainer,
-                warningIcon = ColorMath.fitLightness(alerts.warning, warningContainer, TEXT_CONTRAST, lighter = false),
-                warningNoteBorder = ColorMath.mix(alerts.warning, LIGHT_BORDER_ALPHA, page),
-                infoNoteBorder = ColorMath.mix(alerts.info, LIGHT_BORDER_ALPHA, page),
-                onWarning = ColorMath.bestTextOn(newEpisode),
-                onDanger = ColorMath.bestTextOn(dangerStrong),
+                danger = error,
+                dangerFill = tint(ColourKind.ERROR, 0xFF2A1D22),
+                dangerContainer = tint(ColourKind.ERROR, 0xFF3A2024),
+                dangerNoteBorder = border(ColourKind.ERROR, 0xFF5B2F3A),
+                dangerNoteText = orChosen(ColourKind.ERROR, 0xFFFFD5D5),
+                dangerStrong = orChosen(ColourKind.ERROR, 0xFFFF6B6B),
+                onDanger = if (colours.isChanged(ColourKind.ERROR)) ColorMath.bestTextOn(error) else ORIGINAL_ON_WARNING,
+                warning = chosen(ColourKind.WARNING),
+                warningFill = tint(ColourKind.WARNING, 0xFF2C2313),
+                warningContainer = tint(ColourKind.WARNING, 0xFF3A2D12),
+                warningNoteBorder = border(ColourKind.WARNING, 0xFF5B4513),
+                warningIcon = orChosen(ColourKind.WARNING, 0xFFFFB020),
+                // The Replace button uses the NEW fill, so its label follows the NEW fill.
+                onWarning = if (newFill == Color(ColourKind.NEW.original)) ORIGINAL_ON_WARNING else ColorMath.bestTextOn(newFill),
+                info = chosen(ColourKind.INFO),
+                infoFill = tint(ColourKind.INFO, 0xFF14283A),
+                infoNoteBorder = border(ColourKind.INFO, 0xFF264A66),
+                success = chosen(ColourKind.SUCCESS),
+                successContainer = tint(ColourKind.SUCCESS, 0xFF143A2E),
             )
         }
 
@@ -329,24 +309,18 @@ data class ThemePalette(
         private val AMOLED_ON_MUTED = Color(0xFFA0A7B8)
         private val LIGHT_ON_BACKGROUND = Color(0xFF12151C)
         private val LIGHT_ON_MUTED = Color(0xFF4A5163)
-        private val DARK_LIKE = Color(0xFFFF4D79)
-        private val LIGHT_LIKE = Color(0xFFD81B60)
-        private val DARK_NEW = Color(0xFFFFB020)
-        private val LIGHT_NEW = Color(0xFFF5A000)
         private val ORIGINAL_ON_NEW = Color(0xFF2A1B00)
+        private val ORIGINAL_ON_WARNING = Color(0xFF1A1200)
+        private val DARK_TEXT = Color(0xFF0B0D12)
+        private const val ALERT_TINT_ALPHA = 0.16
+        private const val ALERT_BORDER_ALPHA = 0.40
         private const val OPAQUE = 0xFF000000.toInt()
 
-        /** WCAG targets: text and icons 4.5:1, filled shapes 3:1, the NEW fill on Light only 1.5:1 (it gets an outline), the outline 3:1. */
+        /** The accent used as text or icon must reach this contrast (WCAG 4.5:1) against the card colour. */
         private const val TEXT_CONTRAST = 4.5
-        private const val FILL_CONTRAST = 3.0
-        private const val LIGHT_NEW_CONTRAST = 1.5
-        private const val OUTLINE_CONTRAST = 3.0
         private const val CUSTOM_SECONDARY_HUE_OFFSET = 160.0
         private const val CUSTOM_SECONDARY_SATURATION = 0.8
         private const val CUSTOM_SECONDARY_LIGHTNESS = 0.65
-        private const val LIGHT_ALERT_FILL_ALPHA = 0.10
-        private const val LIGHT_CONTAINER_ALPHA = 0.12
-        private const val LIGHT_BORDER_ALPHA = 0.40
         private const val ACCENT_TILE_ALPHA = 0.22
         private const val ON_ACCENT_TILE_ALPHA = 0.60
         private const val ACCENT_MIDDLE_ALPHA = 0.65
@@ -374,9 +348,6 @@ object ColorMath {
 
     /** Hue (0..360), HSV saturation and HSV brightness (both 0..1): what the Custom colour sliders show. */
     data class Hsv(val hue: Float, val saturation: Float, val value: Float)
-
-    /** A colour and whether it had to move. */
-    data class Shifted(val color: Color, val moved: Boolean)
 
     fun toHsl(color: Color): Hsl {
         val r = red(color) / MAX
@@ -448,20 +419,6 @@ object ColorMath {
     fun bestTextOn(background: Color): Color =
         if (contrast(DARK_TEXT, background) >= contrast(Color.White, background)) DARK_TEXT else Color.White
 
-    /**
-     * Keeps a fixed colour (Like pink, NEW amber) from looking like the accent: when its hue is within 25 degrees of the
-     * accent's hue (and the accent is not grey: HSL saturation 0.25 or more) it turns to exactly 25 degrees away on the same side.
-     */
-    fun shiftAwayFrom(color: Color, accent: Color): Shifted {
-        val accentHsl = toHsl(accent)
-        if (accentHsl.saturation < GREY_LIMIT) return Shifted(color, moved = false)
-        val hsl = toHsl(color)
-        val difference = ((hsl.hue - accentHsl.hue + HALF_TURN_PLUS_FULL) % FULL_TURN) - HALF_TURN
-        if (Math.abs(difference) >= CLASH_DEGREES) return Shifted(color, moved = false)
-        val side = if (difference >= 0) 1 else -1
-        return Shifted(fromHsl(accentHsl.hue + side * CLASH_DEGREES, hsl.saturation, hsl.lightness), moved = true)
-    }
-
     /** WCAG contrast ratio between two opaque colours (1 = identical, 21 = black on white). */
     fun contrast(a: Color, b: Color): Double {
         val (lighter, darker) = listOf(luminance(a), luminance(b)).sortedDescending()
@@ -488,12 +445,8 @@ object ColorMath {
     private const val GREEN_SHIFT = 8
     private const val OPAQUE_ALPHA = 0xFF000000.toInt()
     private const val FULL_TURN = 360.0
-    private const val HALF_TURN = 180.0
-    private const val HALF_TURN_PLUS_FULL = 540.0
     private const val SECTORS = 6.0
     private const val DEGREES_PER_SECTOR = 60.0
-    private const val CLASH_DEGREES = 25.0
-    private const val GREY_LIMIT = 0.25
     private const val FIT_STEP = 0.01
     private const val MAX_FIT_STEPS = 100
     private const val CONTRAST_OFFSET = 0.05
