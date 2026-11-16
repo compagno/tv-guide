@@ -1,6 +1,8 @@
 package com.tvguide.app.ui.settings
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
@@ -8,6 +10,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.tvguide.app.domain.appearance.AccentChoice
+import com.tvguide.app.domain.appearance.Appearance
+import com.tvguide.app.domain.appearance.BackgroundChoice
 import com.tvguide.app.ui.theme.TvGuideTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -33,13 +38,17 @@ abstract class SettingsContentTestBase {
         onMobileData: (Boolean) -> Unit = {},
         onAutoHide: (Boolean) -> Unit = {},
         onNotifications: () -> Unit = {},
+        onPickTime: () -> Unit = {},
+        onAppearance: () -> Unit = {},
         onBack: () -> Unit = {},
     ) {
         compose.setContent {
             TvGuideTheme {
                 SettingsContent(
-                    state = state, versionName = "1.0", onUseMobileDataChange = onMobileData,
-                    onAutoHideBottomBarChange = onAutoHide, onOpenNotificationSettings = onNotifications, onBack = onBack,
+                    state = state, versionName = "1.0", notificationTimeText = "18:00", nextAlertText = "Next alert: today at 18:00",
+                    onUseMobileDataChange = onMobileData, onAutoHideBottomBarChange = onAutoHide,
+                    onOpenNotificationSettings = onNotifications, onPickNotificationTime = onPickTime,
+                    onOpenAppearance = onAppearance, onBack = onBack,
                 )
             }
         }
@@ -50,8 +59,26 @@ abstract class SettingsContentTestBase {
     @Test
     fun `the page shows its title, groups and rows`() {
         show()
-        listOf("Settings", "Data", "Navigation", "Alerts and about", mobileDataLabel, autoHideLabel, "New-episode notifications", "About")
+        listOf("Settings", "Data", "Navigation", "Alerts", "Appearance", mobileDataLabel, autoHideLabel, "New-episode notifications", "Notification time", "Theme and accent colour")
             .forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onAllNodesWithText("About").assertCountEquals(2) // the group title and its row
+    }
+
+    @Test
+    fun `the notification time row shows the next alert and the time, and opens the picker`() {
+        var opened = 0
+        show(onPickTime = { opened++ })
+        compose.onNodeWithText("Next alert: today at 18:00").assertExists()
+        compose.onNodeWithText("18:00").performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `the appearance row shows the choice and opens the Appearance page`() {
+        var opened = 0
+        show(state = SettingsUiState(appearance = Appearance(AccentChoice.TEAL, BackgroundChoice.AMOLED)), onAppearance = { opened++ })
+        compose.onNodeWithText("Teal - AMOLED black").performClick()
+        assertEquals(1, opened)
     }
 
     @Test

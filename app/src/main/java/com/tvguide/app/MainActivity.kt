@@ -11,25 +11,33 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.tvguide.app.data.local.UserPreferencesStore
+import com.tvguide.app.di.AppScope
 import com.tvguide.app.domain.detail.TitleRef
+import com.tvguide.app.domain.notify.AlertRescheduler
+import com.tvguide.app.domain.widget.WidgetRefreshWatcher
 import com.tvguide.app.ui.OpenTitleIntent
 import com.tvguide.app.ui.TvGuideApp
 import com.tvguide.app.ui.theme.LayoutSpec
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.TvGuideTheme
-import com.tvguide.app.di.AppScope
-import com.tvguide.app.domain.widget.WidgetRefreshWatcher
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** Single activity of the app: sets up the theme, the window-size-based layout and the notification permission. */
@@ -37,6 +45,8 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject lateinit var widgetWatcher: WidgetRefreshWatcher
     @Inject lateinit var appScope: AppScope
+    @Inject lateinit var preferences: UserPreferencesStore
+    @Inject lateinit var alertRescheduler: AlertRescheduler
 
     /** Title a widget row asked to open; cleared once the screen has opened it. */
     private var requestedTitle by mutableStateOf<TitleRef?>(null)
@@ -48,9 +58,14 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) requestedTitle = OpenTitleIntent.titleFrom(intent)
         // Redraw the home widget when a like or a watched mark changes (once per process, not once per activity).
         appScope.launchOnce { widgetWatcher.run() }
+        // Make sure the held notification is planned for the saved time. ensurePlanned keeps an existing plan, so opening
+        // the app never moves it (only changing the time in Settings does).
+        lifecycleScope.launch { alertRescheduler.ensurePlanned(preferences.preferences.first().notificationTime) }
         enableEdgeToEdge()
         setContent {
-            TvGuideTheme {
+            val appearance by remember { preferences.preferences.map { it.appearance } }
+                .collectAsState(initial = preferences.lastKnownAppearance)
+            TvGuideTheme(appearance) {
                 AskForNotificationPermissionOnce()
                 val widthClass = calculateWindowSizeClass(this).widthSizeClass
                 val heightDp = LocalConfiguration.current.screenHeightDp.dp

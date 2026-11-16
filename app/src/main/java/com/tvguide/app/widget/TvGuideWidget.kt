@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +48,8 @@ import com.tvguide.app.domain.widget.WidgetItem
 import com.tvguide.app.domain.widget.WidgetItemKind
 import com.tvguide.app.ui.OpenTitleIntent
 import com.tvguide.app.ui.theme.AppColors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 
 /** One row ready to draw: the item plus its poster picture. */
 private data class WidgetRowModel(val item: WidgetItem, val poster: Bitmap)
@@ -63,12 +67,28 @@ class TvGuideWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Single
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val model = loadModel(context)
-        provideContent { WidgetView(model) }
+        val live = WidgetEntryPoint.from(context).liveContent()
+        // The first model is built BEFORE provideContent, so the first frame is never blank.
+        val firstModel = buildModel(context, live.content.first())
+        provideContent {
+            // Why a flow after the first load: a Glance session that is still alive does not call provideGlance again on
+            // an update, so the content must reload itself (stale Liked shows and watched chips were the bug).
+            val model by produceState(initialValue = firstModel) {
+                live.content.collect { content ->
+                    try {
+                        value = buildModel(context, content)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (problem: Exception) {
+                        // Keep the last model on screen; the next refresh request tries again.
+                    }
+                }
+            }
+            WidgetView(model)
+        }
     }
 
-    private suspend fun loadModel(context: Context): WidgetModel {
-        val content: WidgetContent = WidgetEntryPoint.from(context).itemsProvider().load()
+    private suspend fun buildModel(context: Context, content: WidgetContent): WidgetModel {
         return WidgetModel(
             header = context.getString(R.string.widget_header, context.getString(R.string.app_name)),
             emptyText = context.getString(R.string.widget_empty),

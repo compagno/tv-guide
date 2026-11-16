@@ -43,6 +43,10 @@ class EpisodeInfoProvider(
         }
     }
 
+    /** What was already found today for [title], or null. Never waits and never uses the network. */
+    fun cachedInfoFor(title: Title): EpisodeInfo? =
+        if (title.kind != TitleKind.TV) EpisodeInfo.NONE else found[title.id to LocalDate.now(clock)]
+
     /** Forgets everything (after a finished scan is a good moment to look at episodes again). */
     fun clear() {
         found.clear()

@@ -6,6 +6,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.tvguide.app.domain.appearance.Appearance
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -13,18 +21,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Colour tokens from docs/designs/design-system.md. All colours of the app live here. */
+/**
+ * Colour tokens from docs/designs/design-system.md. All colours of the app live here. The ones that follow the owner's
+ * theme choice (background, surfaces, accents and their tiles and scrims) are read from [ThemeState]; the rest are fixed.
+ */
 object AppColors {
-    val Background = Color(0xFF0B0D12)
-    val Surface = Color(0xFF141822)
-    val SurfaceVariant = Color(0xFF1E2330)
-    val SurfaceHighest = Color(0xFF2A3040)
-    val Outline = Color(0xFF2F3647)
+    val Background: Color get() = ThemeState.palette.background
+    val Surface: Color get() = ThemeState.palette.surface
+    val SurfaceVariant: Color get() = ThemeState.palette.surfaceVariant
+    val SurfaceHighest: Color get() = ThemeState.palette.surfaceHighest
+    val Outline: Color get() = ThemeState.palette.outline
     val OnBackground = Color(0xFFF2F4F8)
     val OnMuted = Color(0xFF9AA3B5)
-    val Accent = Color(0xFF8B7BFF)
-    val AccentSecondary = Color(0xFF5EC8FF)
-    val OnAccent = Color(0xFF0B0D12)
+    val Accent: Color get() = ThemeState.palette.accent
+    val AccentSecondary: Color get() = ThemeState.palette.accentSecondary
+    val OnAccent: Color get() = ThemeState.palette.onAccent
     val Liked = Color(0xFFFF4D79)
 
     /** Fill of the thumbs-down button and the "Disliked" marker: a calm slate, so it never looks like an error. */
@@ -51,10 +62,10 @@ object AppColors {
     val OnFilled = Color.White
 
     /** Hero and detail backdrops fade to the page colour through these steps. */
-    val HeroScrimTop = Color(0x330B0D12)
-    val HeroScrimMid = Color(0x660B0D12)
-    val HeroScrimBottom = Color(0xF20B0D12)
-    val DetailScrimMid = Color(0xB30B0D12)
+    val HeroScrimTop: Color get() = ThemeState.palette.heroScrimTop
+    val HeroScrimMid: Color get() = ThemeState.palette.heroScrimMid
+    val HeroScrimBottom: Color get() = ThemeState.palette.heroScrimBottom
+    val DetailScrimMid: Color get() = ThemeState.palette.detailScrimMid
 
     /** Hero page dots: the other slides. */
     val DotInactive = Color(0x66FFFFFF)
@@ -84,9 +95,9 @@ object AppColors {
 
     /** Icon tiles on the page cards: accent tile (Export) and blue tile (Import). */
     /** Track of a parent switch with only some children on (design: collections). */
-    val AccentMiddle = Color(0xFF5B50B8)
-    val AccentTile = Color(0xFF2B2660)
-    val OnAccentTile = Color(0xFFCFC8FF)
+    val AccentMiddle: Color get() = ThemeState.palette.accentMiddle
+    val AccentTile: Color get() = ThemeState.palette.accentTile
+    val OnAccentTile: Color get() = ThemeState.palette.onAccentTile
     val InfoTile = Color(0xFF12384A)
 
     /** Switch and checkbox off state, and disabled button text. */
@@ -95,7 +106,7 @@ object AppColors {
     val OnDisabled = Color(0xFF7B8397)
 
     /** Border of an import list card that is switched on. */
-    val ListCardOnBorder = Color(0xFF4B4290)
+    val ListCardOnBorder: Color get() = ThemeState.palette.listCardOnBorder
 
     /** Palette for the deterministic poster fallback gradient. */
     val PosterFallback = listOf(
@@ -149,6 +160,13 @@ object Sizes {
     /** New cards rise this far while they fade in after a refresh. */
     val RefreshCardRise = 8.dp
 
+    /** The notification time dialog (design: notification-time-and-themes, "Time picker"). */
+    val TimeDialogCornerRadius = 28.dp
+    val TimeDialogWidth = 328.dp
+
+    /** A screen shorter than this (a phone held sideways) opens the time picker as typed input. */
+    const val ShortScreenHeightDp = 500
+
     val HeroDotSize = 6.dp
     val HeroDotSelectedWidth = 18.dp
 }
@@ -192,17 +210,18 @@ object Motion {
     const val HINT_FADE_MS = 150
 }
 
-private val DarkColors = darkColorScheme(
-    primary = AppColors.Accent,
-    onPrimary = AppColors.OnAccent,
-    secondary = AppColors.AccentSecondary,
-    background = AppColors.Background,
+/** The Material colour scheme for the palette that is on screen. */
+private fun colorSchemeOf(palette: ThemePalette) = darkColorScheme(
+    primary = palette.accent,
+    onPrimary = palette.onAccent,
+    secondary = palette.accentSecondary,
+    background = palette.background,
     onBackground = AppColors.OnBackground,
-    surface = AppColors.Surface,
+    surface = palette.surface,
     onSurface = AppColors.OnBackground,
-    surfaceVariant = AppColors.SurfaceVariant,
+    surfaceVariant = palette.surfaceVariant,
     onSurfaceVariant = AppColors.OnMuted,
-    outline = AppColors.Outline,
+    outline = palette.outline,
     error = AppColors.Liked,
 )
 
@@ -227,8 +246,23 @@ private val AppShapes = Shapes(
 /** Pill shape for search field, buttons and the segmented toggle. */
 val PillShape = CircleShape
 
-/** The app theme: dark and cinematic only. */
+/**
+ * The app theme: dark and cinematic, with the owner's accent colour and background ([appearance]). A change fades over
+ * [Motion.STATE_CHANGE] ms. The first frame already has the right colours, because the palette is set before drawing.
+ */
 @Composable
-fun TvGuideTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = DarkColors, typography = AppTypography, shapes = AppShapes, content = content)
+fun TvGuideTheme(appearance: Appearance = Appearance.DEFAULT, content: @Composable () -> Unit) {
+    val target = ThemePalette.of(appearance)
+    remember { ThemeState.show(target) } // first composition: no fade from the default
+    val progress = remember { Animatable(1f) }
+    var from by remember { mutableStateOf(target) }
+    var to by remember { mutableStateOf(target) }
+    LaunchedEffect(target) {
+        if (target == to) return@LaunchedEffect
+        from = ThemeState.palette // continue from what is on screen if a fade is still running
+        to = target
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(Motion.STATE_CHANGE)) { ThemeState.show(ThemePalette.blend(from, to, value)) }
+    }
+    MaterialTheme(colorScheme = colorSchemeOf(ThemeState.palette), typography = AppTypography, shapes = AppShapes, content = content)
 }

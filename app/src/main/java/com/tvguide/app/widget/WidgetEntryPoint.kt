@@ -1,7 +1,7 @@
 package com.tvguide.app.widget
 
 import android.content.Context
-import com.tvguide.app.domain.widget.WidgetItemsProvider
+import com.tvguide.app.domain.widget.LiveWidgetContent
 import com.tvguide.app.domain.widget.WidgetUpdater
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -12,7 +12,7 @@ import dagger.hilt.components.SingletonComponent
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface WidgetEntryPoint {
-    fun itemsProvider(): WidgetItemsProvider
+    fun liveContent(): LiveWidgetContent
     fun updater(): WidgetUpdater
 
     companion object {

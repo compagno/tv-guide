@@ -243,6 +243,48 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `on a cold start the saved titles show even while the episode lookups of a liked show are slow`() = runTest {
+        // Real-life cause of the skeletons on open: the rows were only built after the episode lookups (network) finished.
+        tasteRepository.toggleLike(silo)
+        val lookupGate = CompletableDeferred<List<Episode>>()
+        val slowEpisodes = object : com.tvguide.app.domain.episodes.EpisodeSource {
+            override suspend fun episodes(title: Title): List<Episode> = lookupGate.await()
+        }
+        val scanGate = CompletableDeferred<Unit>()
+        val scanner = FakeTitleScanner(saved = { catalogFor(it) }) { kind, _ -> scanGate.await(); fresh(catalogFor(kind)) }
+        val viewModel = HomeViewModel(
+            FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, scanner, provider(slowEpisodes), clock,
+            SavedStateHandle(), InMemoryWatchedEpisodes(), RandomSource { 0.0 },
+        )
+        backgroundScope.launch { viewModel.uiState.collect { } }
+        advanceUntilIdle()
+
+        val state = viewModel.state()
+        assertTrue(state.isScanning)
+        assertFalse("skeletons although saved titles exist", state.showSkeletons)
+        assertEquals(tvCatalog.size, state.top.size)
+    }
+
+    @Test
+    fun `a scan that ends while the episode lookups are still slow keeps the titles on screen`() = runTest {
+        tasteRepository.toggleLike(silo)
+        val lookupGate = CompletableDeferred<List<Episode>>()
+        val slowEpisodes = object : com.tvguide.app.domain.episodes.EpisodeSource {
+            override suspend fun episodes(title: Title): List<Episode> = lookupGate.await()
+        }
+        val viewModel = HomeViewModel(
+            FakeUserPreferencesStore(), tasteRepository, watchLaterRepository, defaultScanner(), provider(slowEpisodes), clock,
+            SavedStateHandle(), InMemoryWatchedEpisodes(), RandomSource { 0.0 },
+        )
+        backgroundScope.launch { viewModel.uiState.collect { } }
+        advanceUntilIdle()
+
+        val state = viewModel.state()
+        assertFalse(state.isScanning)
+        assertEquals(tvCatalog.size, state.top.size)
+    }
+
+    @Test
     fun `a failing saved list does not stop the scan`() = runTest {
         val viewModel = start(FakeTitleScanner(saved = { throw java.io.IOException("cache broken") }) { kind, _ -> fresh(catalogFor(kind)) })
         assertFalse(viewModel.state().isScanning)
