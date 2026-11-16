@@ -7,9 +7,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import com.tvguide.app.data.local.DataStoreLastExportStore
 import com.tvguide.app.data.local.DataStoreNotifiedEpisodes
-import com.tvguide.app.data.local.DataStoreWatchedEpisodes
-import com.tvguide.app.domain.episodes.WatchedEpisodes
+import com.tvguide.app.data.local.DataStorePendingAlerts
 import com.tvguide.app.data.local.DataStoreUserPreferencesStore
+import com.tvguide.app.data.local.DataStoreWatchedEpisodes
 import com.tvguide.app.data.local.UserPreferencesStore
 import com.tvguide.app.data.local.db.AppDatabase
 import com.tvguide.app.data.local.db.MIGRATION_1_2
@@ -18,15 +18,8 @@ import com.tvguide.app.data.local.db.MIGRATION_3_4
 import com.tvguide.app.data.local.db.MIGRATION_4_5
 import com.tvguide.app.data.local.db.MIGRATION_5_6
 import com.tvguide.app.data.local.db.MIGRATION_6_7
-import com.tvguide.app.data.local.db.RoomCreditsStore
-import com.tvguide.app.data.remote.tvmaze.TvMazeCreditsSource
-import com.tvguide.app.data.remote.wikidata.RetrofitWikidataSearchApi
-import com.tvguide.app.data.remote.wikidata.WikidataMovieCreditsSource
-import com.tvguide.app.data.remote.wikidata.WikidataSearchService
-import com.tvguide.app.domain.cast.CastCreditsRepository
-import com.tvguide.app.domain.cast.FilmographySource
 import com.tvguide.app.data.local.db.RoomCollectionStore
-import com.tvguide.app.domain.collections.CollectionRepository
+import com.tvguide.app.data.local.db.RoomCreditsStore
 import com.tvguide.app.data.local.db.RoomScanLog
 import com.tvguide.app.data.local.db.RoomServiceCache
 import com.tvguide.app.data.local.db.RoomTasteStore
@@ -45,29 +38,39 @@ import com.tvguide.app.data.remote.TvMazeService
 import com.tvguide.app.data.remote.UserAgentInterceptor
 import com.tvguide.app.data.remote.cinemeta.CinemetaTopSource
 import com.tvguide.app.data.remote.tvmaze.TvMazeCastSource
+import com.tvguide.app.data.remote.tvmaze.TvMazeCreditsSource
 import com.tvguide.app.data.remote.tvmaze.TvMazeEpisodeSource
 import com.tvguide.app.data.remote.wikidata.RetrofitWikidataApi
+import com.tvguide.app.data.remote.wikidata.RetrofitWikidataSearchApi
 import com.tvguide.app.data.remote.wikidata.WikidataLanguageSource
+import com.tvguide.app.data.remote.wikidata.WikidataMovieCreditsSource
+import com.tvguide.app.data.remote.wikidata.WikidataSearchService
 import com.tvguide.app.data.remote.wikidata.WikidataService
 import com.tvguide.app.data.system.AndroidNetworkStatus
 import com.tvguide.app.data.system.CacheExportFileWriter
 import com.tvguide.app.data.system.ContentResolverFileReader
 import com.tvguide.app.data.system.PickedFileReader
+import com.tvguide.app.domain.cast.CastCreditsRepository
+import com.tvguide.app.domain.cast.FilmographySource
+import com.tvguide.app.domain.collections.CollectionRepository
 import com.tvguide.app.domain.detail.TitleDetailsRepository
 import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.domain.episodes.EpisodeSource
+import com.tvguide.app.domain.episodes.WatchedEpisodes
 import com.tvguide.app.domain.exchange.ExportFileWriter
 import com.tvguide.app.domain.exchange.LastExportStore
 import com.tvguide.app.domain.exchange.ListsExporter
 import com.tvguide.app.domain.exchange.ListsTransfer
+import com.tvguide.app.domain.network.MobileDataAwareNetwork
+import com.tvguide.app.domain.network.MobileDataNotice
+import com.tvguide.app.domain.notify.AlertRescheduler
 import com.tvguide.app.domain.notify.NewEpisodeChecker
 import com.tvguide.app.domain.notify.NewEpisodeJob
 import com.tvguide.app.domain.notify.NotifiedEpisodes
+import com.tvguide.app.domain.notify.PendingAlerts
 import com.tvguide.app.domain.scan.CatalogSource
 import com.tvguide.app.domain.scan.EnglishOnlyCatalogSource
 import com.tvguide.app.domain.scan.EnglishOnlyPageSource
-import com.tvguide.app.domain.network.MobileDataAwareNetwork
-import com.tvguide.app.domain.network.MobileDataNotice
 import com.tvguide.app.domain.scan.NetworkStatus
 import com.tvguide.app.domain.scan.ResolverServiceEnricher
 import com.tvguide.app.domain.scan.ScanTitles
@@ -84,27 +87,30 @@ import com.tvguide.app.domain.service.ServiceResolver
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.domain.widget.LikedEpisodesSaver
+import com.tvguide.app.domain.widget.LiveWidgetContent
 import com.tvguide.app.domain.widget.WidgetItemsProvider
+import com.tvguide.app.domain.widget.WidgetRefreshSignal
 import com.tvguide.app.domain.widget.WidgetRefreshWatcher
 import com.tvguide.app.domain.widget.WidgetRefreshingScanner
 import com.tvguide.app.domain.widget.WidgetUpdater
+import com.tvguide.app.util.RandomSource
 import com.tvguide.app.widget.GlanceWidgetUpdater
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import com.tvguide.app.work.WorkManagerAlertRescheduler
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import com.tvguide.app.util.RandomSource
-import java.time.Clock
-import java.util.concurrent.TimeUnit
-import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.scalars.ScalarsConverterFactory
+import java.time.Clock
+import java.util.concurrent.TimeUnit
+import javax.inject.Singleton
 
 private val Context.appDataStore: DataStore<Preferences> by preferencesDataStore(name = "tv_guide_preferences")
 
@@ -138,6 +144,13 @@ object AppModule {
 
     @Provides @Singleton
     fun notifiedEpisodes(dataStore: DataStore<Preferences>): NotifiedEpisodes = DataStoreNotifiedEpisodes(dataStore)
+
+    @Provides @Singleton
+    fun alertRescheduler(@ApplicationContext context: Context, clock: Clock): AlertRescheduler =
+        WorkManagerAlertRescheduler(context, clock)
+
+    @Provides @Singleton
+    fun pendingAlerts(dataStore: DataStore<Preferences>): PendingAlerts = DataStorePendingAlerts(dataStore)
 
     @Provides
     @Singleton
@@ -338,7 +351,14 @@ object AppModule {
     }
 
     @Provides @Singleton
-    fun widgetUpdater(@ApplicationContext context: Context): WidgetUpdater = GlanceWidgetUpdater(context)
+    fun widgetUpdater(@ApplicationContext context: Context, signal: WidgetRefreshSignal): WidgetUpdater =
+        GlanceWidgetUpdater(context, signal)
+
+    @Provides @Singleton
+    fun widgetRefreshSignal() = WidgetRefreshSignal()
+
+    @Provides @Singleton
+    fun liveWidgetContent(provider: WidgetItemsProvider, signal: WidgetRefreshSignal) = LiveWidgetContent(provider, signal)
 
     /** Saves the episodes of Liked shows (the widget reads Room only); used by the scan and the new-episode check. */
     @Provides @Singleton
@@ -358,7 +378,8 @@ object AppModule {
         taste: TasteRepository,
         episodes: EpisodeSource,
         notified: NotifiedEpisodes,
+        pending: PendingAlerts,
         network: NetworkStatus,
         clock: Clock,
-    ) = NewEpisodeJob(NewEpisodeChecker(taste, episodes, notified, clock), network)
+    ) = NewEpisodeJob(NewEpisodeChecker(taste, episodes, notified, clock), network, pending, taste)
 }

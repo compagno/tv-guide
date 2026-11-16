@@ -134,7 +134,7 @@ private fun MoreItems(
         icon = CollectionsIcon,
     )
     MoreItem("Export and import", onOpenExportImport, subtitle = "Lists and collections")
-    MoreItem("Settings", onOpenSettings, subtitle = "Mobile data, navigation", icon = SettingsIcon)
+    MoreItem("Settings", onOpenSettings, subtitle = "Data, alerts, appearance", icon = SettingsIcon)
 }
 
 /** "1 title" / "6 titles". */

@@ -49,6 +49,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -170,7 +172,20 @@ class HomeViewModel @Inject constructor(
         combine(expandedFlow, lastTasteChange, upToDate, refreshVersion, watchedEpisodes.watched, ::Extras),
         ::Inputs,
     )
-        .mapLatest { build(it) }
+        .transformLatest { inputs ->
+            // The episode lookups use the network and can be slow. When they are, show the rows from the saved titles
+            // first (episode badges follow), so the cached data is on screen at once instead of skeletons.
+            coroutineScope {
+                val full = async { build(inputs, withLookups = true) }
+                val quick = withTimeoutOrNull(SLOW_BUILD_MS) { full.await() }
+                if (quick != null) {
+                    emit(quick)
+                } else {
+                    emit(build(inputs, withLookups = false))
+                    emit(full.await())
+                }
+            }
+        }
         .onEach { firstBuildDone.value = true }
         .stateIn(
             viewModelScope,
@@ -333,7 +348,7 @@ class HomeViewModel @Inject constructor(
 
     // ---- building the screen state -----------------------------------------------------------------
 
-    private suspend fun build(inputs: Inputs): HomeUiState {
+    private suspend fun build(inputs: Inputs, withLookups: Boolean): HomeUiState {
         val kind = inputs.prefs.kind
         val filters = inputs.prefs.filters.forKind(kind)
         // The liked / disliked / Watch later flows switch to the new section a moment after the preferences do, so
@@ -350,12 +365,12 @@ class HomeViewModel @Inject constructor(
         val dislikedIds = disliked.map { it.id }.toSet()
         val top = DislikeRules.hideDisliked(relevant.filter { filters.matches(it) }, dislikedIds, filters) // Cinemeta's popularity order is kept
         val favouriteItems = MyListSorter.sort(
-            episodeInfoFor(liked).map { (title, info) ->
+            episodeInfoFor(liked, withLookups).map { (title, info) ->
                 FavouriteItem(title, info, WatchedEpisodes.isNewEpisodeWatched(info.newEpisode, inputs.watched[title.id]))
             },
             today,
         )
-        val watchLaterItems = episodeInfoFor(watchLater)
+        val watchLaterItems = episodeInfoFor(watchLater, withLookups)
         val newEpisodes: Map<String, NewEpisode> = (favouriteItems.map { it.title to it.episodeInfo } + watchLaterItems)
             .mapNotNull { (title, info) -> newEpisodeOf(info)?.let { title.id to it } }
             .toMap()
@@ -395,9 +410,12 @@ class HomeViewModel @Inject constructor(
     }
 
     /** Looks up episode info for each title; a failed lookup only affects that title. */
-    private suspend fun episodeInfoFor(titles: List<Title>): List<Pair<Title, EpisodeInfo>> = coroutineScope {
-        titles.map { title -> async { title to episodeInfo.infoFor(title) } }.awaitAll()
-    }
+    private suspend fun episodeInfoFor(titles: List<Title>, withLookups: Boolean): List<Pair<Title, EpisodeInfo>> =
+        if (withLookups) {
+            coroutineScope { titles.map { title -> async { title to episodeInfo.infoFor(title) } }.awaitAll() }
+        } else {
+            titles.map { it to (episodeInfo.cachedInfoFor(it) ?: EpisodeInfo.NONE) } // no waiting: lookups come later
+        }
 
     // ---- user actions ------------------------------------------------------------------------------
 
@@ -467,5 +485,8 @@ class HomeViewModel @Inject constructor(
 
         /** Quick filter taps within this time become one scan. */
         const val FILTER_DEBOUNCE_MS = 300L
+
+        /** Rows are shown without episode info when the lookups take longer than this. */
+        const val SLOW_BUILD_MS = 150L
     }
 }

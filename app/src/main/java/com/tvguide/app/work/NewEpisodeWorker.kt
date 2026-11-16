@@ -20,20 +20,23 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.tvguide.app.MainActivity
 import com.tvguide.app.R
-import com.tvguide.app.domain.episodes.EpisodeInfoFormatter
+import com.tvguide.app.data.local.UserPreferencesStore
+import com.tvguide.app.domain.notify.AlertRescheduler
 import com.tvguide.app.domain.notify.NewEpisodeAlert
 import com.tvguide.app.domain.notify.NewEpisodeJob
 import com.tvguide.app.domain.notify.NewEpisodeJobResult
+import com.tvguide.app.domain.notify.NewEpisodeNotificationText
 import com.tvguide.app.domain.widget.LikedEpisodesSaver
 import com.tvguide.app.domain.widget.WidgetUpdater
 import dagger.assisted.Assisted
-import kotlinx.coroutines.CancellationException
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
 /**
  * Background check (always on): once a day, on Wi-Fi (or on any connection when the Settings mobile-data switch is on),
- * looks for new episodes of liked shows and posts one notification per new episode. Users can switch notifications off in Android settings.
+ * looks for new episodes of liked shows and HOLDS them; [AlertDeliveryWorker] posts them at the owner's notification time. Users can switch notifications off in Android settings.
  */
 @HiltWorker
 class NewEpisodeWorker @AssistedInject constructor(
@@ -42,13 +45,15 @@ class NewEpisodeWorker @AssistedInject constructor(
     private val job: NewEpisodeJob,
     private val likedEpisodesSaver: LikedEpisodesSaver,
     private val widgetUpdater: WidgetUpdater,
+    private val preferences: UserPreferencesStore,
+    private val rescheduler: AlertRescheduler,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         return try {
             // Not on Wi-Fi: the job does nothing and we report success (no retry; the next daily run tries again).
-            // Only alerts that were really shown are remembered; without permission they stay pending.
-            val result = job.run { alert -> NewEpisodeNotifier.show(context, alert) }
+            // New episodes are only HELD here; AlertDeliveryWorker posts them at the notification time.
+            val result = job.collect()
             // The widget reads saved data only: after a real check (not a skipped one) save the episodes and redraw it.
             if (result == NewEpisodeJobResult.DONE) refreshWidget()
             Result.success()
@@ -56,6 +61,19 @@ class NewEpisodeWorker @AssistedInject constructor(
             throw cancelled // WorkManager stopped us: do not turn that into a retry
         } catch (problem: Exception) {
             Result.retry()
+        } finally {
+            ensureAlertIsPlanned()
+        }
+    }
+
+    /** Daily safety net: if the alert-time run was ever lost, it is planned again here (KEEP leaves an existing plan alone). */
+    private suspend fun ensureAlertIsPlanned() {
+        try {
+            rescheduler.ensurePlanned(preferences.preferences.first().notificationTime)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (problem: Exception) {
+            // Nothing to do: the next daily run or the next app start tries again.
         }
     }
 
@@ -72,10 +90,11 @@ class NewEpisodeWorker @AssistedInject constructor(
     }
 }
 
-/** Creates the notification channel and posts new-episode notifications. */
+/** Creates the notification channel and posts the grouped new-episode notification. */
 object NewEpisodeNotifier {
     private const val CHANNEL_ID = "new_episodes"
 
+    /** Creates the channel (Android 8+); safe to call on every app start. */
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(CHANNEL_ID, "New episodes", NotificationManager.IMPORTANCE_DEFAULT).apply {
@@ -84,8 +103,8 @@ object NewEpisodeNotifier {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    /** Posts the notification; returns false (and shows nothing) when the notification permission is missing. */
-    fun show(context: Context, alert: NewEpisodeAlert): Boolean {
+    /** Posts ONE notification for all [alerts]; returns false (and shows nothing) when the notification permission is missing. */
+    fun show(context: Context, alerts: List<NewEpisodeAlert>): Boolean {
         val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (!allowed) return false
@@ -93,18 +112,21 @@ object NewEpisodeNotifier {
             context, 0, Intent(context, MainActivity::class.java),
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val text = NewEpisodeNotificationText.of(alerts)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("New episode: ${alert.title.name}")
-            .setContentText(EpisodeInfoFormatter.badge(alert.episode) + " is out now")
+            .setContentTitle(text.title)
+            .setContentText(text.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text.body))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        // One notification per episode: the id is derived from the title and episode.
-        val id = (alert.title.id + alert.episode).hashCode()
-        NotificationManagerCompat.from(context).notify(id, notification)
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
         return true
     }
+
+    /** One grouped notification: a new one replaces the older one instead of piling up. */
+    private const val NOTIFICATION_ID = 1001
 }
 
 /** Schedules the daily check. Safe to call on every app start; UPDATE makes older installs pick up the CONNECTED constraint. */

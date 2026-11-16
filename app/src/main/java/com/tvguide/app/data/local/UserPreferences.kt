@@ -5,9 +5,14 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.tvguide.app.domain.appearance.AccentChoice
+import com.tvguide.app.domain.appearance.Appearance
+import com.tvguide.app.domain.appearance.BackgroundChoice
 import com.tvguide.app.domain.collections.CollectionSort
+import com.tvguide.app.domain.notify.AlertSchedule
 import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.Service
 import com.tvguide.app.domain.model.TitleKind
@@ -16,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
+import java.time.LocalTime
 
 /**
  * What is remembered between app launches: the current section and the filter selection. An older app version also
@@ -34,6 +40,10 @@ data class UserPreferences(
     val autoHideBottomBar: Boolean = false,
     /** The owner tapped the X on the "Using mobile data" notice; it stays hidden until Wi-Fi availability changes. */
     val mobileDataNoticeDismissed: Boolean = false,
+    /** Settings > Alerts: the phone-local time of day when the held new-episode notification is posted. */
+    val notificationTime: LocalTime = AlertSchedule.DEFAULT_TIME,
+    /** Settings > Appearance: accent colour and background. */
+    val appearance: Appearance = Appearance.DEFAULT,
 )
 
 /** Persistence of [UserPreferences]. */
@@ -74,6 +84,15 @@ interface UserPreferencesStore {
      * restart) the notice dismissal is cleared. The very first sighting changes nothing.
      */
     suspend fun noteWifiState(onWifi: Boolean)
+
+    /** The saved appearance, available without waiting for [preferences], so the first frame already has the right colours. */
+    val lastKnownAppearance: Appearance
+
+    /** Saves the time of day when the new-episode notification is posted. */
+    suspend fun setNotificationTime(time: LocalTime)
+
+    /** Saves the accent colour and background. */
+    suspend fun setAppearance(appearance: Appearance)
 }
 
 /** DataStore-backed implementation. Unknown stored values are ignored instead of crashing. */
@@ -88,6 +107,9 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
     private val autoHideBottomBarKey = booleanPreferencesKey("auto_hide_bottom_bar")
     private val noticeDismissedKey = booleanPreferencesKey("mobile_data_notice_dismissed")
     private val lastSeenWifiKey = booleanPreferencesKey("last_seen_wifi")
+    private val notificationMinutesKey = intPreferencesKey("notification_minutes")
+    private val accentKey = stringPreferencesKey("appearance_accent")
+    private val backgroundKey = stringPreferencesKey("appearance_background")
 
     /**
      * Read once when the store is created (a tiny file, so the wait is short) and then kept up to date, so every
@@ -104,6 +126,10 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
     override var mobileDataAllowed: Boolean = savedAtStart[useMobileDataKey] ?: false
         private set
 
+    @Volatile
+    override var lastKnownAppearance: Appearance = readAppearance(savedAtStart)
+        private set
+
     override val preferences: Flow<UserPreferences> = dataStore.data.map { stored ->
         UserPreferences(
             kind = readKind(stored).also { lastKnownKind = it },
@@ -118,6 +144,8 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
             useMobileData = (stored[useMobileDataKey] ?: false).also { mobileDataAllowed = it },
             autoHideBottomBar = stored[autoHideBottomBarKey] ?: false,
             mobileDataNoticeDismissed = stored[noticeDismissedKey] ?: false,
+            notificationTime = readTime(stored),
+            appearance = readAppearance(stored).also { lastKnownAppearance = it },
         )
     }
 
@@ -166,6 +194,29 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
         dataStore.edit { it[noticeDismissedKey] = true }
     }
 
+    /** The time is stored as minutes since midnight; a value outside one day falls back to the default. */
+    private fun readTime(stored: Preferences): LocalTime {
+        val minutes = stored[notificationMinutesKey] ?: return AlertSchedule.DEFAULT_TIME
+        return if (minutes in 0 until MINUTES_PER_DAY) LocalTime.of(minutes / 60, minutes % 60) else AlertSchedule.DEFAULT_TIME
+    }
+
+    private fun readAppearance(stored: Preferences) = Appearance(
+        accent = AccentChoice.entries.firstOrNull { it.name == stored[accentKey] } ?: AccentChoice.VIOLET,
+        background = BackgroundChoice.entries.firstOrNull { it.name == stored[backgroundKey] } ?: BackgroundChoice.DARK,
+    )
+
+    override suspend fun setNotificationTime(time: LocalTime) {
+        dataStore.edit { it[notificationMinutesKey] = time.hour * 60 + time.minute }
+    }
+
+    override suspend fun setAppearance(appearance: Appearance) {
+        lastKnownAppearance = appearance
+        dataStore.edit {
+            it[accentKey] = appearance.accent.name
+            it[backgroundKey] = appearance.background.name
+        }
+    }
+
     override suspend fun noteWifiState(onWifi: Boolean) {
         dataStore.edit {
             val lastSeen = it[lastSeenWifiKey]
@@ -174,3 +225,5 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
         }
     }
 }
+
+private const val MINUTES_PER_DAY = 24 * 60

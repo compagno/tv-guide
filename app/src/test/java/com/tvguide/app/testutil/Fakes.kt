@@ -183,6 +183,16 @@ class FakeUserPreferencesStore(initial: UserPreferences = UserPreferences()) : U
         state.value = state.value.copy(mobileDataNoticeDismissed = true)
     }
 
+    override val lastKnownAppearance: com.tvguide.app.domain.appearance.Appearance get() = state.value.appearance
+
+    override suspend fun setNotificationTime(time: java.time.LocalTime) {
+        state.value = state.value.copy(notificationTime = time)
+    }
+
+    override suspend fun setAppearance(appearance: com.tvguide.app.domain.appearance.Appearance) {
+        state.value = state.value.copy(appearance = appearance)
+    }
+
     private var lastSeenWifi: Boolean? = null
 
     /** Mirrors the real store: a change of Wi-Fi availability (not the first sighting) clears the dismissal. Real behaviour across restarts is covered in SettingsPreferencesTest. */

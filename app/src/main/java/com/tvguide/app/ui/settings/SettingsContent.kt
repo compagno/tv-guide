@@ -3,20 +3,24 @@ package com.tvguide.app.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,11 +30,18 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -38,6 +49,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tvguide.app.domain.notify.AlertSchedule
+import com.tvguide.app.domain.notify.AlertTimeText
+import com.tvguide.app.ui.components.showBrief
 import com.tvguide.app.ui.exchange.IconTile
 import com.tvguide.app.ui.exchange.SwitchTrack
 import com.tvguide.app.ui.home.ScreenBar
@@ -45,6 +59,9 @@ import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.Sizes
 import com.tvguide.app.ui.theme.Spacing
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 
 /** Corner radius of a settings group card. */
 private val GroupCornerRadius = 16.dp
@@ -57,17 +74,42 @@ val SettingsIcon: ImageVector get() = Icons.Filled.Settings
 
 /** The Settings page with its ViewModel; [onBack] is the arrow in the top bar. */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    snackbarHost: SnackbarHostState,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val is24Hour = DateFormat.is24HourFormat(context) // the phone's clock setting decides 24 h or AM/PM
+    var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    val nextAlertDay = AlertSchedule.nextAlertDay(Instant.now(), ZoneId.systemDefault(), state.notificationTime)
     SettingsContent(
         state = state,
         versionName = appVersionName(context),
+        notificationTimeText = AlertTimeText.clock(state.notificationTime, is24Hour),
+        nextAlertText = AlertTimeText.nextAlert(nextAlertDay, state.notificationTime, is24Hour),
         onUseMobileDataChange = viewModel::setUseMobileData,
         onAutoHideBottomBarChange = viewModel::setAutoHideBottomBar,
         onOpenNotificationSettings = { openNotificationSettings(context) },
+        onPickNotificationTime = { pickerOpen = true },
+        onOpenAppearance = onOpenAppearance,
         onBack = onBack,
     )
+    if (pickerOpen) {
+        NotificationTimeDialog(
+            initial = state.notificationTime,
+            is24Hour = is24Hour,
+            onConfirm = { time ->
+                pickerOpen = false
+                viewModel.setNotificationTime(time)
+                scope.launch { snackbarHost.showBrief(AlertTimeText.confirmation(time, is24Hour)) }
+            },
+            onDismiss = { pickerOpen = false },
+        )
+    }
 }
 
 /**
@@ -78,9 +120,13 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
 fun SettingsContent(
     state: SettingsUiState,
     versionName: String,
+    notificationTimeText: String,
+    nextAlertText: String,
     onUseMobileDataChange: (Boolean) -> Unit,
     onAutoHideBottomBarChange: (Boolean) -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onPickNotificationTime: () -> Unit,
+    onOpenAppearance: () -> Unit,
     onBack: () -> Unit,
 ) {
     val gutter = LocalLayoutSpec.current.gutter
@@ -107,8 +153,23 @@ fun SettingsContent(
                         onCheckedChange = onAutoHideBottomBarChange,
                     )
                 }
-                SettingsGroup("Alerts and about") {
+                SettingsGroup(
+                    "Alerts",
+                    footer = "Uses your phone's local time and clock format. Several new episodes arrive as one notification.",
+                ) {
                     LinkRow(Icons.Filled.Notifications, "New-episode notifications", "Open Android settings to change or turn off", onOpenNotificationSettings)
+                    LinkRow(
+                        SettingsIcons.Clock, "Notification time", nextAlertText, onPickNotificationTime,
+                        value = notificationTimeText, valueInBox = true, showChevron = false,
+                    )
+                }
+                SettingsGroup("Appearance") {
+                    LinkRow(
+                        SettingsIcons.Palette, "Theme and accent colour", "Accent colour and background", onOpenAppearance,
+                        value = state.appearance.summary, valueDot = AppColors.Accent,
+                    )
+                }
+                SettingsGroup("About") {
                     InfoRow(Icons.Filled.Info, "About", "Version $versionName")
                 }
             }
@@ -117,11 +178,14 @@ fun SettingsContent(
 }
 
 @Composable
-private fun SettingsGroup(title: String, rows: @Composable () -> Unit) {
+private fun SettingsGroup(title: String, footer: String? = null, rows: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
         Text(title, style = MaterialTheme.typography.labelLarge, color = AppColors.OnMuted, modifier = Modifier.padding(horizontal = Spacing.Xs))
         val shape = RoundedCornerShape(GroupCornerRadius)
         Column(Modifier.fillMaxWidth().background(AppColors.Surface, shape).border(BorderStroke(1.dp, AppColors.Outline), shape)) { rows() }
+        footer?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted, modifier = Modifier.padding(horizontal = Spacing.Xs))
+        }
     }
 }
 
@@ -140,7 +204,16 @@ private fun SwitchRow(label: String, subtitle: String, checked: Boolean, onCheck
 }
 
 @Composable
-private fun LinkRow(icon: ImageVector, label: String, subtitle: String, onClick: () -> Unit) {
+private fun LinkRow(
+    icon: ImageVector,
+    label: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    value: String? = null,
+    valueDot: Color? = null,
+    valueInBox: Boolean = false,
+    showChevron: Boolean = true,
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = Sizes.ListRowMinHeight).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.Lg, vertical = Spacing.Md),
@@ -149,7 +222,20 @@ private fun LinkRow(icon: ImageVector, label: String, subtitle: String, onClick:
     ) {
         IconTile(icon)
         RowText(label, subtitle, Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = AppColors.OnMuted)
+        if (value != null && valueInBox) {
+            // The "value box" of the mockup: a small raised box with the value in bold.
+            Text(
+                value, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = AppColors.OnBackground,
+                modifier = Modifier.background(AppColors.SurfaceHighest, MaterialTheme.shapes.small)
+                    .padding(horizontal = Spacing.Md, vertical = Spacing.Sm),
+            )
+        } else if (value != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
+                valueDot?.let { Box(Modifier.size(Spacing.Md).background(it, CircleShape)) }
+                Text(value, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
+            }
+        }
+        if (showChevron) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = AppColors.OnMuted)
     }
 }
 

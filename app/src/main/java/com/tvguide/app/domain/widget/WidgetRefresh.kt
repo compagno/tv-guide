@@ -5,6 +5,8 @@ import com.tvguide.app.domain.taste.Taste
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.model.TitleKind
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -29,7 +31,10 @@ class WidgetRefreshWatcher(
     private val saver: LikedEpisodesSaver,
 ) {
     /** Collects until cancelled. */
-    suspend fun run() {
+    suspend fun run() = supervisorScope {
+        // Why a separate coroutine for saving: a slow download must never delay the redraw of a later un-like or un-mark.
+        // Why supervisorScope: a save that fails in an unexpected way must not cancel its parent and kill the watcher.
+        val saving = this
         var previousLikedIds: Set<String>? = null
         combine(taste.observeIds(Taste.LIKED), watched.watched) { likedIds, marks -> likedIds to marks }
             .distinctUntilChanged()
@@ -38,8 +43,7 @@ class WidgetRefreshWatcher(
                 previousLikedIds = likedIds
                 if (before == null) return@collect // the first value is just the state at start-up, nothing changed yet
                 val newlyLiked = likedIds - before
-                if (newlyLiked.isNotEmpty()) saveEpisodesOf(newlyLiked)
-                redraw()
+                if (newlyLiked.isEmpty()) redraw() else saving.launch { saveEpisodesOf(newlyLiked); redraw() }
             }
     }
 
