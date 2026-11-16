@@ -5,7 +5,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
@@ -31,22 +33,22 @@ object AppColors {
     val SurfaceVariant: Color get() = ThemeState.palette.surfaceVariant
     val SurfaceHighest: Color get() = ThemeState.palette.surfaceHighest
     val Outline: Color get() = ThemeState.palette.outline
-    val OnBackground = Color(0xFFF2F4F8)
-    val OnMuted = Color(0xFF9AA3B5)
+    val OnBackground: Color get() = ThemeState.palette.onBackground
+    val OnMuted: Color get() = ThemeState.palette.onMuted
     val Accent: Color get() = ThemeState.palette.accent
     val AccentSecondary: Color get() = ThemeState.palette.accentSecondary
     val OnAccent: Color get() = ThemeState.palette.onAccent
-    val Liked = Color(0xFFFF4D79)
+    val Liked: Color get() = ThemeState.palette.like
 
     /** Fill of the thumbs-down button and the "Disliked" marker: a calm slate, so it never looks like an error. */
     val Disliked = Color(0xFF5A6478)
-    val NewEpisode = Color(0xFFFFB020)
+    val NewEpisode: Color get() = ThemeState.palette.newEpisode
 
-    /** [NewEpisode] amber at 55% over the surface: border, kicker and control of a new episode marked as watched. */
-    val NewEpisodeWatched = Color(0xFF956C21)
+    /** [NewEpisode] at 55% over the surface: border, kicker and control of a new episode marked as watched. */
+    val NewEpisodeWatched: Color get() = ColorMath.mix(NewEpisode, NEW_WATCHED_ALPHA, Surface)
 
     /** The star next to a rating (amber). */
-    val Rating = Color(0xFFFFB020)
+    val Rating: Color get() = ThemeState.palette.rating
 
     /** Translucent black behind round buttons on top of a poster backdrop. */
     val ScrimLight = Color(0x66000000)
@@ -59,7 +61,42 @@ object AppColors {
     val OnHeroMuted = Color(0xFFC9D0DE)
 
     /** Text and icons on an accent, liked or disliked coloured fill. */
-    val OnFilled = Color.White
+    val OnFilled = Color.White // only on fills that stay the same on every theme (poster overlays, the slate Disliked fill)
+
+    /** Label on the Like fill: dark or white, whichever reads better on the current Like colour. */
+    val OnLiked: Color get() = ThemeState.palette.onLike
+
+    /** Label on the strong danger fill (delete button) and the warning icon on its container. */
+    val OnDanger: Color get() = ThemeState.palette.onDanger
+    val WarningIcon: Color get() = ThemeState.palette.warningIcon
+
+    /** True on the Light background. */
+    val IsLight: Boolean get() = ThemeState.palette.isLight
+
+    /** The 1dp edge of the NEW badge: transparent on dark backgrounds, a visible amber edge on Light. */
+    val NewEpisodeOutline: Color get() = ThemeState.palette.newEpisodeOutline
+
+    /** Text and icons over a poster or a hero scrim: near-white on every theme, because those scrims stay dark. */
+    val OnScrim = Color(0xFFF2F4F8)
+
+    /** Where the detail hero fades to: the page colour on dark themes, the dark scrim colour on Light. */
+    val DetailScrimEnd: Color get() = ThemeState.palette.heroScrimBottom.copy(alpha = 1f)
+
+    /** The widget has its own dark background, so its text colours do not follow the theme. */
+    val WidgetOnNew = Color(0xFF2A1B00)
+    val WidgetDate = Color(0xFF5EC8FF)
+
+    /**
+     * The label colour for text or an icon on a filled pill of the given [kind]: Like and the accent each have their own
+     * readable label colour, every other fill (the slate Disliked fill) keeps white.
+     */
+    fun onFill(kind: FillKind): Color = when (kind) {
+        FillKind.LIKE -> OnLiked
+        FillKind.ACCENT -> OnAccent
+        FillKind.OTHER -> OnFilled
+    }
+
+    private const val NEW_WATCHED_ALPHA = 0.55
 
     /** Hero and detail backdrops fade to the page colour through these steps. */
     val HeroScrimTop: Color get() = ThemeState.palette.heroScrimTop
@@ -71,27 +108,27 @@ object AppColors {
     val DotInactive = Color(0x66FFFFFF)
 
     /** Dark text on the amber NEW badge. */
-    val OnNewEpisode = Color(0xFF2A1B00)
+    val OnNewEpisode: Color get() = ThemeState.palette.onNewEpisode
 
     /** Export and import page (docs/designs/export-import): good / bad / warning tones for chips, notes and big icons. */
-    val Success = Color(0xFF4CD6A0)
-    val SuccessContainer = Color(0xFF143A2E)
-    val Danger = Color(0xFFFF6B6B)
-    val DangerText = Color(0xFFFF9A9A)
-    val DangerContainer = Color(0xFF3A2024)
-    val DangerNoteFill = Color(0xFF2A1D22)
-    val DangerNoteBorder = Color(0xFF5B2F3A)
-    val DangerNoteText = Color(0xFFFFD5D5)
-    val WarningContainer = Color(0xFF3A2D12)
-    val WarningNoteFill = Color(0xFF2C2313)
-    val WarningNoteBorder = Color(0xFF5B4513)
-    val WarningNoteText = Color(0xFFFFE3A8)
-    val InfoNoteFill = Color(0xFF14283A)
-    val InfoNoteBorder = Color(0xFF264A66)
-    val InfoNoteText = Color(0xFFCFE8FF)
+    val Success: Color get() = ThemeState.palette.success
+    val SuccessContainer: Color get() = ThemeState.palette.successContainer
+    val Danger: Color get() = ThemeState.palette.dangerStrong
+    val DangerText: Color get() = ThemeState.palette.danger
+    val DangerContainer: Color get() = ThemeState.palette.dangerContainer
+    val DangerNoteFill: Color get() = ThemeState.palette.dangerFill
+    val DangerNoteBorder: Color get() = ThemeState.palette.dangerNoteBorder
+    val DangerNoteText: Color get() = ThemeState.palette.dangerNoteText
+    val WarningContainer: Color get() = ThemeState.palette.warningContainer
+    val WarningNoteFill: Color get() = ThemeState.palette.warningFill
+    val WarningNoteBorder: Color get() = ThemeState.palette.warningNoteBorder
+    val WarningNoteText: Color get() = ThemeState.palette.warning
+    val InfoNoteFill: Color get() = ThemeState.palette.infoFill
+    val InfoNoteBorder: Color get() = ThemeState.palette.infoNoteBorder
+    val InfoNoteText: Color get() = ThemeState.palette.info
 
     /** Dark text on the amber Replace button. */
-    val OnWarning = Color(0xFF1A1200)
+    val OnWarning: Color get() = ThemeState.palette.onWarning
 
     /** Icon tiles on the page cards: accent tile (Export) and blue tile (Import). */
     /** Track of a parent switch with only some children on (design: collections). */
@@ -114,6 +151,9 @@ object AppColors {
         Color(0xFF2BB673), Color(0xFFC0392B), Color(0xFF5B6EE1), Color(0xFF9B59B6),
     )
 }
+
+/** Which fill a button or pill has, so its label colour can be chosen (see [AppColors.onFill]). */
+enum class FillKind { LIKE, ACCENT, OTHER }
 
 /** Spacing on a 4dp grid. */
 object Spacing {
@@ -167,6 +207,34 @@ object Sizes {
     /** A screen shorter than this (a phone held sideways) opens the time picker as typed input. */
     const val ShortScreenHeightDp = 500
 
+    /** The accent dot at the end of the Theme row (design: appearance-v2). */
+    val AccentDot = 24.dp
+
+    /** Appearance page layout: where the preview moves beside the options, background grid columns, content width. */
+    val SideBySideMinWidth = 700.dp
+    val ThreeColumnsMinWidth = 480.dp
+    val AppearanceMaxWidth = 960.dp
+    val AppearanceCardCorner = 16.dp
+
+    /** Colour sliders: label and value column widths and the thickness of the coloured track. */
+    val SliderLabelWidth = 84.dp
+    val SliderValueWidth = 32.dp
+    val SliderTrackHeight = 14.dp
+
+    /** The gap between the accent dot and its ring. */
+    val AccentDotGap = 2.dp
+    val AccentDotRing = 1.dp
+
+    /** The detail hero gets rounded bottom corners on Light so its dark scrim ends in a clean edge above the light page. */
+    val DetailHeroLightCorner = 20.dp
+
+    /** Appearance page: colour swatch, the small "You chose / Shown as" swatch, notice icon, background card thumbnail, preview frame. */
+    val Swatch = 48.dp
+    val PairSwatch = 20.dp
+    val NoticeIcon = 20.dp
+    val BackgroundThumb = 40.dp
+    val PreviewBorder = 2.dp
+
     val HeroDotSize = 6.dp
     val HeroDotSelectedWidth = 18.dp
 }
@@ -210,20 +278,23 @@ object Motion {
     const val HINT_FADE_MS = 150
 }
 
-/** The Material colour scheme for the palette that is on screen. */
-private fun colorSchemeOf(palette: ThemePalette) = darkColorScheme(
-    primary = palette.accent,
-    onPrimary = palette.onAccent,
-    secondary = palette.accentSecondary,
-    background = palette.background,
-    onBackground = AppColors.OnBackground,
-    surface = palette.surface,
-    onSurface = AppColors.OnBackground,
-    surfaceVariant = palette.surfaceVariant,
-    onSurfaceVariant = AppColors.OnMuted,
-    outline = palette.outline,
-    error = AppColors.Liked,
-)
+/** The Material colour scheme for the palette that is on screen (a light base on Light, so defaults like ripples fit). */
+private fun colorSchemeOf(palette: ThemePalette): ColorScheme {
+    val base = if (palette.isLight) lightColorScheme() else darkColorScheme()
+    return base.copy(
+        primary = palette.accent,
+        onPrimary = palette.onAccent,
+        secondary = palette.accentSecondary,
+        background = palette.background,
+        onBackground = palette.onBackground,
+        surface = palette.surface,
+        onSurface = palette.onBackground,
+        surfaceVariant = palette.surfaceVariant,
+        onSurfaceVariant = palette.onMuted,
+        outline = palette.outline,
+        error = palette.like,
+    )
+}
 
 private val AppTypography = Typography(
     headlineLarge = TextStyle(fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 42.sp), // hero title

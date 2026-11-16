@@ -1,7 +1,7 @@
 package com.tvguide.app.ui.detail
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -17,30 +17,32 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -65,25 +67,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.tvguide.app.domain.detail.EpisodeDateText
-import com.tvguide.app.domain.detail.AiredEpisodeTile
 import com.tvguide.app.domain.cast.PersonRef
+import com.tvguide.app.domain.detail.AiredEpisodeTile
 import com.tvguide.app.domain.detail.CastMember
 import com.tvguide.app.domain.detail.DetailsState
+import com.tvguide.app.domain.detail.EpisodeDateText
 import com.tvguide.app.domain.detail.EpisodeFreshness
 import com.tvguide.app.domain.detail.TitleDetails
 import com.tvguide.app.domain.detail.UpcomingEpisodeTile
@@ -98,6 +99,7 @@ import com.tvguide.app.ui.components.SkeletonBlock
 import com.tvguide.app.ui.components.fallbackGradient
 import com.tvguide.app.ui.components.rememberReducedMotion
 import com.tvguide.app.ui.theme.AppColors
+import com.tvguide.app.ui.theme.FillKind
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.Motion
 import com.tvguide.app.ui.theme.PillShape
@@ -209,7 +211,7 @@ private fun TopBar(title: String?, solid: Boolean, onBack: () -> Unit) {
             onClick = onBack,
             modifier = Modifier.size(Sizes.TouchTarget).clip(CircleShape).background(if (solid) Color.Transparent else AppColors.ScrimLight),
         ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = AppColors.OnBackground)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = if (solid) AppColors.OnBackground else AppColors.OnScrim)
         }
         if (title != null) {
             Text(
@@ -227,7 +229,9 @@ private fun TopBar(title: String?, solid: Boolean, onBack: () -> Unit) {
 private fun Hero(state: TitleDetailUiState, posterWidth: Dp, reveal: Float) {
     val layout = LocalLayoutSpec.current
     val title = state.title
-    Box(Modifier.fillMaxWidth()) {
+    // On Light the dark hero ends in rounded corners above the light page, so the edge looks intended.
+    val edge = if (AppColors.IsLight) Modifier.clip(RoundedCornerShape(bottomStart = Sizes.DetailHeroLightCorner, bottomEnd = Sizes.DetailHeroLightCorner)) else Modifier
+    Box(Modifier.fillMaxWidth().then(edge)) {
         // Backdrop: the poster, blurred, under a dark scrim (blur needs Android 12+; older versions show it darker).
         Box(Modifier.matchParentSize().background(fallbackGradient(title?.name.orEmpty())))
         if (title?.imageUrl != null) {
@@ -238,7 +242,7 @@ private fun Hero(state: TitleDetailUiState, posterWidth: Dp, reveal: Float) {
         }
         Box(
             Modifier.matchParentSize().background(
-                Brush.verticalGradient(0f to AppColors.HeroScrimMid, 0.6f to AppColors.DetailScrimMid, 1f to AppColors.Background),
+                Brush.verticalGradient(0f to AppColors.HeroScrimMid, 0.6f to AppColors.DetailScrimMid, 1f to AppColors.DetailScrimEnd),
             ),
         )
         Row(
@@ -259,6 +263,7 @@ private fun Hero(state: TitleDetailUiState, posterWidth: Dp, reveal: Float) {
                 if (title != null) {
                     Text(
                         title.name, style = MaterialTheme.typography.headlineLarge.copy(fontSize = layout.heroTitleSize(posterWidth * 3)),
+                        color = AppColors.OnScrim,
                     ) // the title is never cut
                 } else {
                     SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(28.dp))
@@ -297,7 +302,7 @@ private fun MetaLine(state: TitleDetailUiState) {
                     Text(
                         String.format(Locale.ENGLISH, "%.1f", it),
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, lineHeightStyle = CenteredLines),
-                        color = AppColors.OnBackground,
+                        color = AppColors.OnScrim,
                     )
                 }
             }
@@ -351,6 +356,7 @@ private fun Badge(text: String, isRecent: Boolean) {
         modifier = Modifier
             .clip(MaterialTheme.shapes.small)
             .background(if (isRecent) AppColors.SurfaceHighest else AppColors.NewEpisode)
+            .then(if (!isRecent && AppColors.NewEpisodeOutline.alpha > 0f) Modifier.border(1.dp, AppColors.NewEpisodeOutline, MaterialTheme.shapes.small) else Modifier)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
@@ -368,7 +374,7 @@ private fun Buttons(state: TitleDetailUiState, actions: TitleDetailActions, modi
                 modifier = Modifier.weight(1f),
                 label = if (state.isLiked) "Liked" else "Like",
                 icon = if (state.isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
-                active = state.isLiked, activeColor = AppColors.Liked, enabled = title != null,
+                active = state.isLiked, activeColor = AppColors.Liked, activeFill = FillKind.LIKE, enabled = title != null,
                 onClick = { title?.let(actions.onToggleLike) },
             )
             ActionButton(
@@ -376,7 +382,7 @@ private fun Buttons(state: TitleDetailUiState, actions: TitleDetailActions, modi
                 label = if (state.isDisliked) "Disliked" else "Dislike",
                 icon = if (state.isDisliked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
                 iconFacesDown = true,
-                active = state.isDisliked, activeColor = AppColors.Disliked, enabled = title != null,
+                active = state.isDisliked, activeColor = AppColors.Disliked, activeFill = FillKind.OTHER, enabled = title != null,
                 onClick = { title?.let(actions.onToggleDislike) },
             )
         }
@@ -384,7 +390,7 @@ private fun Buttons(state: TitleDetailUiState, actions: TitleDetailActions, modi
             modifier = Modifier,
             label = if (state.isWatchLater) "Saved for later" else "Watch later",
             icon = if (state.isWatchLater) BookmarkFilled else BookmarkOutline,
-            active = state.isWatchLater, activeColor = AppColors.Accent, enabled = title != null,
+            active = state.isWatchLater, activeColor = AppColors.Accent, activeFill = FillKind.ACCENT, enabled = title != null,
             onClick = { title?.let(actions.onToggleWatchLater) },
         )
         collectionButton?.invoke()
@@ -398,6 +404,7 @@ private fun ActionButton(
     icon: ImageVector,
     active: Boolean,
     activeColor: Color,
+    activeFill: FillKind,
     enabled: Boolean,
     onClick: () -> Unit,
     /** The core icon set has no Thumb down, so Dislike draws the thumb upside down. */
@@ -410,7 +417,7 @@ private fun ActionButton(
         shape = PillShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (active) activeColor else AppColors.SurfaceVariant,
-            contentColor = if (active) AppColors.OnFilled else AppColors.OnBackground,
+            contentColor = if (active) AppColors.onFill(activeFill) else AppColors.OnBackground,
             disabledContainerColor = AppColors.Surface,
             disabledContentColor = AppColors.OnMuted,
         ),

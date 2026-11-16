@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,20 +38,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import com.tvguide.app.domain.hero.HeroPlayback
-import com.tvguide.app.domain.model.Title
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
-import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,8 +46,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -69,12 +61,21 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.tvguide.app.domain.episodes.EpisodeInfoFormatter
 import com.tvguide.app.domain.hero.HeroItem
+import com.tvguide.app.domain.hero.HeroPlayback
+import com.tvguide.app.domain.model.Title
 import com.tvguide.app.ui.theme.AppColors
+import com.tvguide.app.ui.theme.FillKind
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.Motion
 import com.tvguide.app.ui.theme.PillShape
 import com.tvguide.app.ui.theme.Sizes
 import com.tvguide.app.ui.theme.Spacing
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -285,7 +286,7 @@ private fun HeroSlide(
                 Text(
                     title.name,
                     style = MaterialTheme.typography.headlineLarge.copy(fontSize = titleSize, lineHeight = titleSize * 1.1f),
-                    color = AppColors.OnBackground,
+                    color = AppColors.OnScrim,
                     // Three lines for a long title; short landscape screens keep two so the buttons stay visible.
                     maxLines = if (layout.isShort) 2 else 3,
                     overflow = TextOverflow.Ellipsis,
@@ -309,12 +310,12 @@ private fun HeroSlide(
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Sm), verticalAlignment = Alignment.CenterVertically) {
                     HeroPill(
                         label = if (isLiked) "Liked" else "Like",
-                        active = isLiked, activeColor = AppColors.Liked, facesDown = false, onClick = onToggleLike,
+                        active = isLiked, activeColor = AppColors.Liked, activeFill = FillKind.LIKE, facesDown = false, onClick = onToggleLike,
                         modifier = Modifier.onSizeChanged { likeWidthPx.intValue = it.width },
                     )
                     HeroPill(
                         label = if (isDisliked) "Disliked" else "Dislike",
-                        active = isDisliked, activeColor = AppColors.Disliked, facesDown = true, onClick = onToggleDislike,
+                        active = isDisliked, activeColor = AppColors.Disliked, activeFill = FillKind.OTHER, facesDown = true, onClick = onToggleDislike,
                     )
                 }
             }
@@ -344,10 +345,12 @@ private val HINT_MAX_WIDTH = 250.dp
 /** A pill button of the hero: thumb icon plus text. The core icon set has no Thumb down, so it is drawn upside down. */
 @Composable
 private fun HeroPill(
-    label: String, active: Boolean, activeColor: Color, facesDown: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+    label: String, active: Boolean, activeColor: Color, activeFill: FillKind, facesDown: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
 ) {
     // Slimmer buttons on phones in portrait, where the width is tight.
     val pillPadding = if (LocalLayoutSpec.current.useNavRail) Spacing.Lg else Spacing.Md
+    // Readable on the pill in both states: the fill's own label colour when active, white on the glass pill otherwise.
+    val labelColor = if (active) AppColors.onFill(activeFill) else AppColors.OnFilled
     Row(
         modifier
             .height(Sizes.HeroButtonHeight)
@@ -361,11 +364,11 @@ private fun HeroPill(
         Icon(
             if (active) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
             contentDescription = null,
-            tint = AppColors.OnFilled, // explicit white: the pill colour changes with the state, the text must stay readable
+            tint = labelColor,
             modifier = Modifier.size(18.dp).graphicsLayer { scaleY = if (facesDown) -1f else 1f },
         )
         // A button label is never split over two lines.
-        Text(label, style = MaterialTheme.typography.labelLarge, color = AppColors.OnFilled, maxLines = 1, softWrap = false)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = labelColor, maxLines = 1, softWrap = false)
     }
 }
 

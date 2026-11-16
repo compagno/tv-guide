@@ -32,16 +32,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +53,7 @@ import com.tvguide.app.domain.episodes.CardBadge
 import com.tvguide.app.domain.episodes.EpisodeLineKind
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.ui.theme.AppColors
+import com.tvguide.app.ui.theme.FillKind
 import com.tvguide.app.ui.theme.Motion
 import com.tvguide.app.ui.theme.Spacing
 import kotlin.math.abs
@@ -77,7 +78,7 @@ fun PosterImage(title: Title, modifier: Modifier = Modifier, showScrim: Boolean 
             Text(
                 title.name,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold),
-                color = AppColors.OnBackground,
+                color = AppColors.OnScrim,
                 modifier = Modifier.align(Alignment.BottomStart).padding(Spacing.Sm).padding(bottom = 36.dp),
             )
         } else {
@@ -112,6 +113,7 @@ object TasteLabels {
 private fun ThumbButton(
     active: Boolean,
     activeColor: Color,
+    activeFill: FillKind,
     description: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -147,7 +149,7 @@ private fun ThumbButton(
             Icon(
                 if (active) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
                 contentDescription = null,
-                tint = AppColors.OnFilled,
+                tint = if (active) AppColors.onFill(activeFill) else AppColors.OnFilled,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -164,6 +166,7 @@ fun LikeButton(
 ) = ThumbButton(
     active = isLiked,
     activeColor = AppColors.Liked,
+    activeFill = FillKind.LIKE,
     description = TasteLabels.like(title.name, isLiked),
     onClick = onToggle,
     modifier = modifier,

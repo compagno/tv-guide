@@ -6,6 +6,7 @@ import com.tvguide.app.data.local.UserPreferencesStore
 import com.tvguide.app.domain.appearance.AccentChoice
 import com.tvguide.app.domain.appearance.Appearance
 import com.tvguide.app.domain.appearance.BackgroundChoice
+import com.tvguide.app.domain.appearance.HexColor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +30,19 @@ class AppearanceViewModel @Inject constructor(private val preferences: UserPrefe
     /** Picks [background]; the accent stays. */
     fun selectBackground(background: BackgroundChoice) = change { it.copy(background = background) }
 
+    /** Picks the Custom swatch; the colour chosen earlier (or the default #3A7BFF) is used. */
+    fun selectCustomAccent() = change { it.copy(accent = AccentChoice.CUSTOM) }
+
+    /** Saves [color] as the custom colour and selects Custom. The background stays. */
+    fun setCustomColor(color: Int) = change { it.copy(accent = AccentChoice.CUSTOM, customColor = color or OPAQUE) }
+
+    /** Applies typed hex text. Returns false (and changes nothing) when it is not six hex digits. */
+    fun applyHex(text: String): Boolean {
+        val color = HexColor.parse(text) ?: return false
+        setCustomColor(color)
+        return true
+    }
+
     /** "Reset to defaults": Violet and Dark. */
     fun resetToDefaults() = change { Appearance.DEFAULT }
 
@@ -40,6 +54,7 @@ class AppearanceViewModel @Inject constructor(private val preferences: UserPrefe
     }
 
     private companion object {
+        const val OPAQUE = 0xFF000000.toInt()
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

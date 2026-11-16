@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.tvguide.app.domain.appearance.AccentChoice
 import com.tvguide.app.domain.appearance.Appearance
 import com.tvguide.app.domain.appearance.BackgroundChoice
+import com.tvguide.app.domain.appearance.HexColor
 import com.tvguide.app.domain.collections.CollectionSort
 import com.tvguide.app.domain.notify.AlertSchedule
 import com.tvguide.app.domain.model.Filters
@@ -110,6 +111,7 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
     private val notificationMinutesKey = intPreferencesKey("notification_minutes")
     private val accentKey = stringPreferencesKey("appearance_accent")
     private val backgroundKey = stringPreferencesKey("appearance_background")
+    private val customColorKey = stringPreferencesKey("appearance_custom_hex")
 
     /**
      * Read once when the store is created (a tiny file, so the wait is short) and then kept up to date, so every
@@ -203,6 +205,9 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
     private fun readAppearance(stored: Preferences) = Appearance(
         accent = AccentChoice.entries.firstOrNull { it.name == stored[accentKey] } ?: AccentChoice.VIOLET,
         background = BackgroundChoice.entries.firstOrNull { it.name == stored[backgroundKey] } ?: BackgroundChoice.DARK,
+        // Values saved by the first themes version have no custom colour (and only the old names): unknown or missing
+        // values simply fall back to the defaults.
+        customColor = stored[customColorKey]?.let { HexColor.parse(it) } ?: Appearance.DEFAULT_CUSTOM_COLOR,
     )
 
     override suspend fun setNotificationTime(time: LocalTime) {
@@ -214,6 +219,7 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
         dataStore.edit {
             it[accentKey] = appearance.accent.name
             it[backgroundKey] = appearance.background.name
+            it[customColorKey] = HexColor.format(appearance.customColor)
         }
     }
 

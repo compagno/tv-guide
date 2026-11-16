@@ -532,7 +532,7 @@ private fun DialogButtons(confirmLabel: String, enabled: Boolean, danger: Boolea
             modifier = Modifier.height(44.dp).widthIn(min = 96.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (danger) AppColors.Danger else AppColors.Accent,
-                contentColor = if (danger) AppColors.OnWarning else AppColors.OnAccent,
+                contentColor = if (danger) AppColors.OnDanger else AppColors.OnAccent,
                 disabledContainerColor = AppColors.SurfaceHighest,
                 disabledContentColor = AppColors.OnDisabled,
             ),
