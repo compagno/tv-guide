@@ -1,0 +1,270 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Appearance v3: your own status colours and a better landscape - mockup</title>
+<link rel="stylesheet" href="../home/assets/home.css">
+<style>
+/* Reuses home.css and the look of docs/designs/appearance-v2. New: Colours page (Like, NEW + label, star, alerts), per-colour reset, Reset all, low-contrast hint, two-pane landscape. */
+.device{display:flex;flex-direction:column;transition:background 220ms;color:var(--on-bg)}
+.app{position:relative;flex:1;min-height:0;height:auto}
+.fit{display:flex;justify-content:center;padding:16px}
+.viewer-bar .grp{display:inline-flex;gap:4px;align-items:center;padding-right:10px;border-right:1px solid #333}
+.viewer-bar button.cur{background:#8B7BFF;color:#0B0D12}
+.legend{max-width:1000px;margin:0 auto 32px;padding:0 16px;color:#aab;font-size:13px;line-height:1.55}
+.legend h2{font-size:16px;color:#F2F4F8;margin:18px 0 4px}
+.legend table{border-collapse:collapse;width:100%;margin:6px 0}.legend td,.legend th{border:1px solid #2a3040;padding:5px 8px;text-align:left;font-size:12px;vertical-align:top}
+.bottom-nav,.app-nav,.card2,.pvframe{transition:background 220ms,border-color 220ms}
+.main.v3{display:flex;flex-direction:column;min-height:0}
+.main.v3.scroll{overflow:auto}.main.v3.split{overflow:hidden}
+.screen-bar{flex:none}
+.stack{padding:var(--s3) var(--s4) var(--s5);display:grid;gap:var(--s4);max-width:640px;width:100%;margin:0 auto;box-sizing:border-box}
+/* landscape / wide: two independent panes, preview stays put while the options scroll */
+.panes{flex:1;min-height:0;display:grid;grid-template-columns:44% 1fr}
+.wide .panes{grid-template-columns:40% 1fr}.short .panes{grid-template-columns:42% 1fr}
+.pl{overflow:auto;padding:var(--s3) var(--s4);border-right:1px solid var(--outline);display:grid;gap:var(--s3);align-content:start}
+.pr{overflow:auto;padding:var(--s3) var(--s4) var(--s5);display:grid;gap:var(--s3);align-content:start}
+.pr>*{max-width:680px}
+.short .pl,.short .pr{padding:var(--s2) var(--s3) var(--s4)}
+.card2{background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-lg);padding:var(--s4);display:grid;gap:var(--s3)}
+.short .card2{padding:var(--s3)}
+.card2 h4{font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--on-muted)}
+.sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:var(--s2)}
+.swb{border:0;background:none;color:var(--on-bg);font:500 11px var(--font);display:grid;justify-items:center;gap:4px;padding:2px 0;cursor:pointer;min-height:48px}
+.swb i{width:40px;height:40px;border-radius:50%;background:var(--c);display:grid;place-items:center;color:#0B0D12;font-style:normal;font-weight:800;box-shadow:0 0 0 2px var(--surface),0 0 0 4px transparent;transition:box-shadow 220ms var(--ease)}
+.swb.custom i{background:conic-gradient(#f44,#fd4,#4f4,#4ff,#44f,#f4f,#f44);color:#fff;text-shadow:0 0 3px #000}
+.swb.on i{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--c)}.swb.custom.on i{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--on-bg)}
+.swb.on i::after{content:"\2713"}
+.picker{display:grid;gap:var(--s3);animation:fade 220ms;border-top:1px solid var(--outline);padding-top:var(--s3)}
+@keyframes fade{from{opacity:0;transform:translateY(-6px)}}
+.sl{display:grid;grid-template-columns:78px 1fr 40px;gap:10px;align-items:center;font-size:12px;color:var(--on-muted)}
+.sl output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;height:28px;border-radius:14px;background:var(--track);outline:0;width:100%;margin:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:var(--c,#fff);border:3px solid #fff;box-shadow:0 0 0 1px #0007}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--c,#fff);border:3px solid #fff}
+.hexrow{display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap}
+.hexin{background:var(--surface-3);border:2px solid transparent;border-radius:var(--r-sm);color:var(--on-bg);font:600 15px var(--font);padding:0 12px;height:44px;width:112px;text-transform:uppercase;outline:0}
+.hexin:focus{border-color:var(--accent)}.hexin.bad{border-color:var(--danger)}
+.lnk{background:none;border:0;color:var(--on-bg);text-decoration:underline;font:600 12px var(--font);padding:4px 0;cursor:pointer;min-height:32px}
+.ghost{background:var(--surface-2);color:var(--on-bg);border:1px solid var(--outline);justify-self:start}
+.ghost[disabled]{opacity:.45}
+.adj{font-size:12px;border-radius:var(--r-md);padding:8px 10px;display:flex;gap:8px;align-items:flex-start;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--on-muted)}
+/* the low-contrast hint is deliberately neutral so it stays readable whatever colours the user picked */
+.adj.low{background:var(--surface-3);color:var(--on-bg);border:1px dashed var(--on-muted)}
+.vars{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:var(--s2)}
+.vopt{border:1px solid var(--outline);background:none;border-radius:var(--r-md);padding:8px;color:var(--on-bg);font:600 13px var(--font);display:grid;gap:6px;text-align:left;cursor:pointer;align-content:start}
+.vopt.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.vopt .th{height:40px;border-radius:8px;border:1px solid #8888;display:flex;flex-direction:column;justify-content:flex-end;padding:5px;gap:4px}
+.vopt .th i{display:block;height:5px;border-radius:3px;background:var(--accent);width:55%}.vopt .th u{display:block;height:5px;border-radius:3px;background:var(--sf);width:80%}
+.vopt small{font-weight:400;color:var(--on-muted);font-size:11px}
+/* rows */
+.set-row{display:flex;align-items:center;gap:var(--s3);width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box}
+.set-row b{font-weight:600;display:block}.set-row .tx{min-width:0;flex:1}.set-row small{display:block;font-size:12px;color:var(--on-muted);line-height:1.4}
+.tile{width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--accent) 22%,var(--bg));color:color-mix(in srgb,var(--accent) 60%,var(--on-bg));display:grid;place-items:center;flex:none}
+.chev{color:var(--on-muted);font-size:18px}
+.dots{display:flex;gap:4px}.dots i{width:12px;height:12px;border-radius:50%;display:block}
+/* colour accordion */
+.crow{border-top:1px solid var(--outline);display:grid;gap:var(--s3)}.crow:first-of-type{border-top:0}
+.chead{display:flex;align-items:center;gap:var(--s3);background:none;border:0;color:var(--on-bg);font:inherit;text-align:left;padding:8px 0;min-height:56px;cursor:pointer;width:100%}
+.chead .dot{width:28px;height:28px;border-radius:50%;flex:none;box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--on-muted)}
+.chead .tx{flex:1;min-width:0}.chead b{display:block;font-weight:600}.chead small{display:block;font-size:12px;color:var(--on-muted);line-height:1.35}
+.chead .meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--on-muted);flex:none}
+.chead code{font:600 12px var(--font);font-variant-numeric:tabular-nums}
+.chead .chev{transition:transform 220ms}.crow.open .chev{transform:rotate(90deg)}
+.tag{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--surface-3);color:var(--on-bg)}
+.lw{width:18px;height:18px;border-radius:50%;border:1.5px dashed var(--on-bg);display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--on-bg)}
+.crow .picker{border-top:0;padding:0 0 var(--s3)}
+.seg{display:flex;border:1px solid var(--outline);border-radius:var(--r-md);overflow:hidden;width:max-content;max-width:100%}
+.seg button{background:none;border:0;color:var(--on-bg);font:600 13px var(--font);padding:0 14px;min-height:44px;cursor:pointer}
+.seg button.on{background:color-mix(in srgb,var(--accent) 25%,transparent)}
+.lab{display:grid;gap:6px;font-size:12px;color:var(--on-muted)}
+.more{background:none;border:0;color:var(--on-bg);font:600 13px var(--font);display:flex;gap:8px;align-items:center;min-height:48px;cursor:pointer;padding:0}
+/* preview */
+.pvframe{border:2px solid var(--on-muted);border-radius:var(--r-lg);background:var(--surface);overflow:hidden}
+.pvframe>header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px dashed var(--on-muted);font-size:12px}
+.pvframe>header b{letter-spacing:1.2px;text-transform:uppercase}.pvframe>header span{color:var(--on-muted)}
+.pvframe .inner{margin:12px;border-radius:var(--r-md);overflow:hidden;background:var(--bg);border:1px solid var(--outline)}
+.short .pvframe .inner{margin:8px}.short .pvframe>header{padding:6px 10px}.short .pvframe>header span{display:none}
+.pv .ph{height:84px;background:linear-gradient(135deg,#3b2e7a,#14304a);display:flex;flex-direction:column;justify-content:flex-end;padding:12px;position:relative;color:#fff}
+.short .pv .ph{height:44px;padding:8px 12px}.short .pv .mini-nav{display:none}
+.pv .ph::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,var(--bg),transparent 90%)}
+.pv .ph>*{position:relative;z-index:1}.pv .ph b{font-size:18px;font-weight:800;color:var(--on-bg)}
+.pv .pb{padding:10px 12px 12px;display:grid;gap:10px}
+.prow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pv .kicker{color:var(--accent-2)}
+.btn.fav-btn.on{background:var(--fav);color:var(--on-fav)}
+.badge-new{background:var(--new);color:var(--on-new);position:static;animation:none}
+.star{color:var(--star);font-weight:700;font-size:13px}
+.note{border-radius:var(--r-md);padding:6px 10px;font-size:12px;font-weight:600;display:flex;gap:6px;align-items:center}
+.note.d{background:color-mix(in srgb,var(--danger) 16%,transparent);color:var(--danger)}.note.w{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}.note.i{background:color-mix(in srgb,var(--info) 16%,transparent);color:var(--info)}.note.s{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.mini-nav{display:flex;justify-content:space-around;border-top:1px solid var(--outline);background:var(--surface);padding:6px 0;font-size:10px;color:var(--on-muted)}
+.mini-nav span{display:grid;justify-items:center;gap:2px}.mini-nav i{width:40px;height:20px;border-radius:10px;display:block}.mini-nav .a{color:var(--on-bg)}.mini-nav .a i{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+.chip.on{color:var(--on-bg)}
+.pvwarn{font-size:12px;color:var(--on-bg);background:var(--surface-3);border:1px dashed var(--on-muted);border-radius:var(--r-md);padding:6px 10px}
+/* sticky mini strip: portrait phones on the Colours page */
+.strip{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--outline);padding:8px var(--s4);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.strip .btn{height:28px;font-size:12px;padding:0 10px}
+.strip .note{padding:3px 8px;font-size:11px}
+</style></head><body>
+<div class="viewer-bar" id="bar">
+ <span class="grp"><b>Device</b><button data-k="dev" data-v="small">Small phone</button><button data-k="dev" data-v="large">Large phone</button><button data-k="dev" data-v="tablet">Tablet</button></span>
+ <span class="grp"><b>Orientation</b><button data-k="ori" data-v="p">Portrait</button><button data-k="ori" data-v="l">Landscape</button></span>
+ <span class="grp"><b>Page</b><button data-k="view" data-v="appearance">Appearance</button><button data-k="view" data-v="colours">Colours (new)</button></span>
+ <span class="grp"><b>Accent</b><span id="palbtns"></span></span>
+ <span class="grp"><b>Background</b><span id="bgbtns"></span></span>
+ <span class="grp"><b>Demo</b><button id="demo">Hard-to-see colours</button><button id="orig">Original colours</button></span>
+ <span id="dim"></span>
+</div>
+<div class="fit" id="fitwrap"><div id="holder"><div class="device" id="dev">
+ <div class="app"><nav class="app-nav" id="rail"></nav><div class="main v3" id="view"></div><nav class="bottom-nav" id="bnav"></nav></div>
+</div></div></div>
+<div class="legend" id="legend"></div>
+<script>
+/* ---------- colour maths (same ColorMath as appearance-v2) ---------- */
+const hx=h=>{h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))};
+const toHex=r=>'#'+r.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('').toUpperCase();
+function rgb2hsl([r,g,b]){r/=255;g/=255;b/=255;const M=Math.max(r,g,b),m=Math.min(r,g,b),l=(M+m)/2,d=M-m;let h=0,s=0;
+ if(d){s=d/(1-Math.abs(2*l-1));h=M===r?((g-b)/d)%6:M===g?(b-r)/d+2:(r-g)/d+4;h=(h*60+360)%360}return[h,s,l]}
+function hsl2rgb(h,s,l){h=((h%360)+360)%360;const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
+ const[r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return[(r+m)*255,(g+m)*255,(b+m)*255]}
+const lum=hex=>{const[r,g,b]=hx(hex).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b};
+const cr=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+const mix=(a,b,t)=>{const A=hx(a),B=hx(b);return toHex(A.map((v,i)=>v*(1-t)+B[i]*t))};
+function fit(hex,ref,min,up){let[h,s,l]=rgb2hsl(hx(hex)),c=hex,n=0;while(cr(c,ref)<min&&n++<100){l+=up?.01:-.01;l=Math.max(0,Math.min(1,l));c=toHex(hsl2rgb(h,s,l))}return c}
+const best=bg=>cr('#0B0D12',bg)>=cr('#FFFFFF',bg)?'#0B0D12':'#FFFFFF';
+const hsv2hex=(h,s,v)=>{const l=v*(1-s/2),sl=(l===0||l===1)?0:(v-l)/Math.min(l,1-l);return toHex(hsl2rgb(h,sl,l))};
+const hex2hsv=hex=>{const[h,s,l]=rgb2hsl(hx(hex)),v=l+s*Math.min(l,1-l);return[Math.round(h),v?2*(1-l/v):0,v]};
+/* ---------- data ---------- */
+const PAL={violet:['Violet','#8B7BFF','#5EC8FF'],blue:['Blue','#4F8DFF','#7FE3D0'],teal:['Teal','#2CD3C0','#8FB5FF'],green:['Green','#5BD67A','#7FD0FF'],magenta:['Magenta','#E26BFF','#8FD0FF'],silver:['Silver','#C9D0DE','#7FC8FF']};
+const BG={dark:{n:'Dark',d:'Default',bg:'#0B0D12',s:'#141822',s2:'#1E2330',s3:'#2A3040',o:'#2F3647'},
+ amoled:{n:'AMOLED black',d:'Pure black',bg:'#000000',s:'#0A0B0F',s2:'#14161C',s3:'#22252E',o:'#22252C'},
+ midnight:{n:'Midnight',d:'Deep navy',bg:'#0A1024'},forest:{n:'Forest',d:'Dark green',bg:'#0A1510'},plum:{n:'Plum',d:'Dark purple',bg:'#150C1A'},
+ light:{n:'Light',d:'Bright',light:true,bg:'#F6F7FB',s:'#FFFFFF',s2:'#EBEEF5',s3:'#DADFEA',o:'#C3C9D8'}};
+for(const k of['midnight','forest','plum']){const v=BG[k];v.s=mix(v.bg,'#FFFFFF',.05);v.s2=mix(v.bg,'#FFFFFF',.10);v.s3=mix(v.bg,'#FFFFFF',.17);v.o=mix(v.bg,'#FFFFFF',.20)}
+/* the configurable colours; def = the ORIGINAL app value, the same on every background (nothing adapts any more) */
+const COL=[
+ {k:'like',n:'Like (heart)',def:'#FF4D79',kind:'fill',use:'Like button, heart on posters and lists',g:'High'},
+ {k:'nw',n:'NEW badge',def:'#FFB020',kind:'fill',label:1,use:'NEW badge on posters and episodes',g:'High'},
+ {k:'star',n:'Rating star',def:'#FFC83D',kind:'icon',use:'Star and rating number',g:'High'},
+ {k:'danger',n:'Error',def:'#FF9A9A',kind:'text',use:'Offline and failure messages',g:'Alerts'},
+ {k:'warn',n:'Warning',def:'#FFB020',kind:'text',use:'Mobile data and caution messages',g:'Alerts'},
+ {k:'info',n:'Info',def:'#5EC8FF',kind:'text',use:'Neutral notes, scan done',g:'More'},
+ {k:'ok',n:'Success',def:'#4CD6A0',kind:'text',use:'Saved and finished messages',g:'More'}];
+const PRESETS=['#FF4D79','#D81B60','#FF5A5F','#B3261E','#FF8A3D','#FFB020','#FFE14D','#4CD6A0','#1B7F4B','#5EC8FF','#0B6A99','#6C8CFF'];
+const defCols=()=>Object.fromEntries(COL.map(c=>[c.k,c.def]));
+const S={dev:'small',ori:'p',view:'colours',pal:'violet',bg:'dark',hex:'#3A7BFF',col:defCols(),nwLabel:'auto',open:'like',more:false};
+const DEV={small:[360,640],large:[412,915],tablet:[800,1280]};
+const q=s=>document.querySelector(s),cdef=k=>COL.find(c=>c.k===k);
+const chosen=()=>S.pal==='custom'?S.hex:PAL[S.pal][1];
+const getHex=k=>k==='acc'?S.hex:S.col[k];
+const changed=k=>S.col[k].toUpperCase()!==cdef(k).def||(k==='nw'&&S.nwLabel!=='auto');
+const nChanged=()=>COL.filter(c=>changed(c.k)).length;
+function labelNew(){return S.nwLabel==='dark'?'#0B0D12':S.nwLabel==='light'?'#FFFFFF':best(S.col.nw)}
+/* theme: only the ACCENT is still fitted. Everything else is exactly what the user (or the original app) chose. */
+function theme(){const V=BG[S.bg],L=!!V.light,up=!L,acc=fit(chosen(),V.s2,4.5,up),sec=S.pal==='custom'?fit(toHex(hsl2rgb(rgb2hsl(hx(S.hex))[0]+160,.8,.65)),V.s2,4.5,up):PAL[S.pal][2],c=S.col;
+ return{'--accent':acc,'--accent-2':sec,'--on-accent':best(acc),'--bg':V.bg,'--surface':V.s,'--surface-2':V.s2,'--surface-3':V.s3,'--outline':V.o,'--on-bg':L?'#12151C':'#F2F4F8','--on-muted':L?'#4A5163':(S.bg==='amoled'?'#A0A7B8':'#9AA3B5'),
+  '--fav':c.like,'--on-fav':best(c.like),'--new':c.nw,'--on-new':labelNew(),'--star':c.star,'--danger':c.danger,'--warn':c.warn,'--info':c.info,'--ok':c.ok,'--track':V.s3,_acc:acc}}
+function lowOf(k){const V=BG[S.bg],c=cdef(k),hex=S.col[k],ref=c.kind==='text'?V.s:V.bg,min=c.kind==='text'?4.5:3,r=cr(hex,ref);
+ const lr=c.label?cr(labelNew(),hex):99;return{r,min,low:r<min,lowLabel:lr<4.5,lr,ref}}
+function hintHTML(k){if(k==='acc'){const V=BG[S.bg],a=theme()._acc,adj=a!==S.hex.toUpperCase();return adj?`<div class="adj"><span>&#9432;</span><span>Adjusted for this background so text in this colour stays readable (${cr(a,V.s2).toFixed(1)}:1). Hue is kept, only the lightness moved.</span></div>`:`<div class="adj"><span>&#10003;</span><span>Readable on this background (${cr(a,V.s2).toFixed(1)}:1). Used exactly as chosen.</span></div>`}
+ const o=lowOf(k),c=cdef(k);let h='';
+ if(o.low)h+=`<div class="adj low"><span>&#9888;</span><span>Low contrast on this background (${o.r.toFixed(1)}:1, ${o.min}:1 or more is easy to see). It may be hard to see. Kept exactly as you chose. <button class="lnk" data-fix="${k}">Make it readable</button></span></div>`;
+ else h+=`<div class="adj"><span>&#10003;</span><span>Easy to see on this background (${o.r.toFixed(1)}:1).</span></div>`;
+ if(c.label&&o.lowLabel)h+=`<div class="adj low" style="margin-top:6px"><span>&#9888;</span><span>The label is hard to read on this fill (${o.lr.toFixed(1)}:1). Try Dark or Light, or Auto.</span></div>`;return h}
+/* ---------- pieces ---------- */
+const svg=p=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">${p}</svg>`;
+const I={home:svg('<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),liked:svg('<path d="M2 10h4v11H2zM6 10l4-8c2 0 3 1 3 3l-1 4h7a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 1H6"/>'),later:svg('<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>'),more:svg('<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>'),
+ pal:svg('<path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.9 1.5-2-.3-1 .4-2 1.5-2H17a4 4 0 0 0 4-4c0-5-4-10-9-10zM7.5 12a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>')};
+function nav(){const it=[['home','Home'],['liked','Liked'],['later','Watch later'],['more','More']];
+ const h=it.map(([i,l])=>`<a class="nav-item ${i==='more'?'active':''}"><span class="ic">${I[i]}</span><span class="lb">${l}</span></a>`);
+ q('#bnav').innerHTML=h.join('');q('#rail').innerHTML=h.slice(0,3).join('')+`<span style="margin-top:auto;width:100%;display:flex">${h[3]}</span>`}
+const bar=(t,back)=>`<div class="screen-bar"><button class="icon-btn" data-go="${back}" aria-label="Back">&larr;</button><h2>${t}</h2></div>`;
+function preview(){return `<section class="pvframe" aria-label="Preview"><header><b>Preview</b><span>Sample only, nothing here is tappable</span></header><div class="inner pv"><div class="ph"><span class="kicker">New episode S2E4 - Streaming service</span><b>Slow Horses</b></div><div class="pb">
+ <div class="prow"><button class="btn">Watch trailer</button><button class="btn fav-btn on">&#9829; Like</button><span class="badge-new">NEW</span><span class="star">&#9733; 8.1</span></div>
+ <div class="prow"><span class="chip on" style="padding:6px 12px">Drama</span><button class="switch on" style="width:48px" tabindex="-1" aria-hidden="true"></button><span style="color:var(--accent);font-weight:600;font-size:13px">See all</span></div>
+ <div class="prow"><span class="note d">Offline</span><span class="note w">Mobile data</span><span class="note i">Scan done</span><span class="note s">Saved</span></div></div>
+ <div class="mini-nav"><span class="a"><i></i>Home</span><span><i></i>Liked</span><span><i></i>Watch later</span></div></div></section><div class="pvwarn" id="pvwarn" style="display:none"></div>`}
+const strip=()=>`<div class="strip" aria-label="Live preview"><button class="btn fav-btn on">&#9829; Like</button><span class="badge-new">NEW</span><span class="star">&#9733; 8.1</span><span class="note d">Error</span><span class="note w">Warn</span><span class="note i">Info</span><span class="note s">OK</span></div>`;
+function picker(k){const hex=getHex(k),[h,s,v]=hex2hsv(hex);
+ const sl=(ch,lab,max,val,track)=>`<div class="sl">${lab}<input type="range" data-ch="${ch}" data-k="${k}" min="${ch==='v'?10:0}" max="${max}" value="${val}" style="--track:${track};--c:${hex}" aria-label="${lab}"><output>${val}</output></div>`;
+ const pre=k==='acc'?'':`<div class="sws" role="group" aria-label="Presets"><button class="swb ${hex.toUpperCase()===cdef(k).def?'on':''}" style="--c:${cdef(k).def}" data-set="${k}" data-v="${cdef(k).def}"><i></i>Original</button>${PRESETS.filter(p=>p!==cdef(k).def).map(p=>`<button class="swb ${hex.toUpperCase()===p?'on':''}" style="--c:${p}" data-set="${k}" data-v="${p}" aria-label="${p}"><i></i>${p.slice(1)}</button>`).join('')}</div>`;
+ return `<div class="picker" data-pk="${k}">${pre}
+  ${sl('h','Hue',359,h,'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)')}${sl('s','Saturation',100,Math.round(s*100),`linear-gradient(90deg,${hsv2hex(h,0,v)},${hsv2hex(h,1,v)})`)}${sl('v','Brightness',100,Math.round(v*100),`linear-gradient(90deg,#000,${hsv2hex(h,s,1)})`)}
+  <div class="hexrow"><input class="hexin" data-hex="${k}" value="${hex}" maxlength="7" aria-label="Hex colour"><span style="font-size:12px;color:var(--on-muted)">Hex, for example #3A7BFF</span>${k==='acc'?'':`<button class="btn ghost" data-reset="${k}" ${changed(k)?'':'disabled'}>Reset</button>`}</div>
+  ${k==='nw'?`<div class="lab">Label on the NEW badge<div class="seg" role="radiogroup">${['auto','dark','light'].map(m=>`<button class="${S.nwLabel===m?'on':''}" data-lab="${m}" role="radio" aria-checked="${S.nwLabel===m}">${{auto:'Auto',dark:'Dark',light:'Light'}[m]}</button>`).join('')}</div><span>Auto picks black or white for the best contrast (the original label while the fill is the original colour).</span></div>`:''}
+  <div id="hint-${k}">${hintHTML(k)}</div></div>`}
+function crow(c){const open=S.open===c.k,hex=S.col[c.k];
+ return `<div class="crow ${open?'open':''}"><button class="chead" data-open="${c.k}" aria-expanded="${open}"><i class="dot" id="dot-${c.k}" style="background:${hex}"></i><span class="tx"><b>${c.n}</b><small>${c.use}</small></span><span class="meta"><span class="tag" id="tag-${c.k}" style="display:${changed(c.k)?'':'none'}">Changed</span><span class="lw" id="lw-${c.k}" title="Low contrast" style="display:none">!</span><code id="hx-${c.k}">${hex.toUpperCase()}</code><span class="chev">&rsaquo;</span></span></button>${open?picker(c.k):''}</div>`}
+const group=(t,g)=>`<div class="card2"><h4>${t}</h4>${COL.filter(c=>c.g===g).map(crow).join('')}</div>`;
+function coloursBody(){return `${group('Highlights','High')}${group('Alerts','Alerts')}
+ <div class="card2"><button class="more" data-more="1" aria-expanded="${S.more}"><span class="chev" style="transform:rotate(${S.more?90:0}deg);transition:transform 220ms">&rsaquo;</span>More status colours (Info, Success)</button>${S.more?COL.filter(c=>c.g==='More').map(crow).join(''):''}</div>
+ <button class="btn ghost" data-reset="all" ${nChanged()?'':'disabled'}>Reset all colours</button>
+ <p style="font-size:12px;color:var(--on-muted);margin:0">Reset puts the original app colours back. Accent and background are not touched.</p>`}
+function appearanceBody(){
+ const sws=Object.entries(PAL).map(([k,[n,c]])=>`<button class="swb ${S.pal===k?'on':''}" style="--c:${c}" data-pal="${k}" aria-pressed="${S.pal===k}"><i></i>${n}</button>`).join('')+`<button class="swb custom ${S.pal==='custom'?'on':''}" style="--c:${S.pal==='custom'?theme()._acc:'#888'}" data-pal="custom"><i></i>Custom</button>`;
+ const vs=Object.entries(BG).map(([k,v])=>`<button class="vopt ${S.bg===k?'on':''}" style="--sf:${v.s2}" data-bg="${k}" role="radio" aria-checked="${S.bg===k}"><span class="th" style="background:${v.bg}"><i></i><u></u></span>${v.n}<small>${v.d}</small></button>`).join('');
+ return `<div class="card2"><h4>Accent colour</h4><div class="sws">${sws}</div>${S.pal==='custom'?picker('acc'):''}</div>
+ <div class="card2"><h4>Background</h4><div class="vars" role="radiogroup">${vs}</div></div>
+ <div class="card2"><button class="set-row" data-go="colours" style="background:none;border:0;padding:0;min-height:56px"><span class="tile">${I.pal}</span><span class="tx"><b>Colours</b><small id="colsum"></small></span><span class="dots" id="coldots"></span><span class="chev">&rsaquo;</span></button></div>
+ <button class="btn ghost" data-reset="theme">Reset accent and background</button>`}
+/* ---------- render ---------- */
+let W=0,H=0;
+function render(){
+ const[w0,h0]=DEV[S.dev],land=S.ori==='l';W=land?h0:w0;H=land?w0:h0;const d=q('#dev'),v=q('#view');
+ const split=W>=700||land,short=H<500;
+ d.style.setProperty('--w',W+'px');d.style.setProperty('--h',H+'px');d.classList.toggle('short',short);d.classList.toggle('wide',W>=900);
+ const keepL=q('.pl')?.scrollTop||0,keepR=q('.pr')?.scrollTop||0,keepM=v.scrollTop;
+ applyVars();document.body.style.background=S.bg==='light'?'#222':'';
+ const sc=Math.min(1,(innerWidth-48)/(W+16),(innerHeight-150)/(H+16));d.style.transform=`scale(${sc})`;q('#holder').style.cssText=`width:${(W+16)*sc}px;height:${(H+16)*sc}px`;
+ q('#dim').textContent=`${W} x ${H} dp, ${split?'two panes':'single column'}, scale ${Math.round(sc*100)}%`;
+ q('#palbtns').innerHTML=Object.entries(PAL).map(([k,[n,c]])=>`<button data-k="pal" data-v="${k}" style="border-left:10px solid ${c}">${n}</button>`).join('')+`<button data-k="pal" data-v="custom" style="border-left:10px solid ${S.hex}">Custom</button>`;
+ q('#bgbtns').innerHTML=Object.entries(BG).map(([k,x])=>`<button data-k="bg" data-v="${k}">${x.n}</button>`).join('');
+ document.querySelectorAll('#bar button[data-k]').forEach(b=>b.classList.toggle('cur',S[b.dataset.k]===b.dataset.v));
+ nav();const A=S.view==='appearance',body=A?appearanceBody():coloursBody(),title=A?'Appearance':'Colours',back=A?'settings':'appearance';
+ v.className='main v3 '+(split?'split':'scroll');
+ v.innerHTML=bar(title,back)+(split?`<div class="panes"><div class="pl">${preview()}</div><div class="pr">${body}</div></div>`:`<div class="stack">${A?preview():''}${body}</div>`);
+ if(!split&&!A)v.querySelector('.screen-bar').insertAdjacentHTML('afterend',strip());
+ q('.pl')&&(q('.pl').scrollTop=keepL);q('.pr')&&(q('.pr').scrollTop=keepR);v.scrollTop=keepM;
+ updateUI();legend()}
+function applyVars(){const T=theme();for(const k in T)if(k[0]==='-')q('#dev').style.setProperty(k,T[k])}
+/* cheap update used while dragging a slider: no re-render, so the drag is never interrupted */
+function updateUI(){applyVars();const bad=[];
+ for(const c of COL){const o=lowOf(c.k),dot=q('#dot-'+c.k);if(dot){dot.style.background=S.col[c.k];q('#hx-'+c.k).textContent=S.col[c.k].toUpperCase();q('#tag-'+c.k).style.display=changed(c.k)?'':'none';q('#lw-'+c.k).style.display=(o.low||o.lowLabel)?'':'none'}
+  if(o.low||o.lowLabel)bad.push(c.n);const h=q('#hint-'+c.k);if(h)h.innerHTML=hintHTML(c.k)}
+ const ha=q('#hint-acc');if(ha)ha.innerHTML=hintHTML('acc');
+ const pw=q('#pvwarn');if(pw){pw.style.display=bad.length?'':'none';pw.innerHTML=`&#9888; Low contrast here: ${bad.join(', ')}. Shown as you chose.`}
+ const cs=q('#colsum');if(cs){cs.textContent=nChanged()?`${nChanged()} changed - Like, NEW, star, alerts`:'Original - Like, NEW, star, alerts';q('#coldots').innerHTML=['like','nw','star','danger'].map(k=>`<i style="background:${S.col[k]}"></i>`).join('')}}
+function setHex(k,hex){if(k==='acc'){S.hex=hex;S.pal='custom'}else S.col[k]=hex}
+/* ---------- events ---------- */
+document.addEventListener('input',e=>{const r=e.target.closest('input[data-ch]');if(!r)return;const p=r.closest('.picker'),k=r.dataset.k,g=c=>+p.querySelector(`[data-ch=${c}]`).value;
+ const h=g('h'),s=g('s')/100,v=g('v')/100,hex=hsv2hex(h,s,v);setHex(k,hex);
+ p.querySelectorAll('input[data-ch]').forEach(i=>{i.style.setProperty('--c',hex);i.nextElementSibling.textContent=i.value});
+ p.querySelector('[data-ch=s]').style.setProperty('--track',`linear-gradient(90deg,${hsv2hex(h,0,v)},${hsv2hex(h,1,v)})`);
+ p.querySelector('[data-ch=v]').style.setProperty('--track',`linear-gradient(90deg,#000,${hsv2hex(h,s,1)})`);
+ p.querySelector('.hexin').value=hex;if(k==='acc'){const b=q('.swb.custom i');if(b)b.style.setProperty('background','conic-gradient(#f44,#fd4,#4f4,#4ff,#44f,#f4f,#f44)')}updateUI()});
+document.addEventListener('change',e=>{const x=e.target.closest('.hexin');if(!x)return;let v=x.value.trim();if(v[0]!=='#')v='#'+v;
+ if(/^#[0-9a-fA-F]{6}$/.test(v)){setHex(x.dataset.hex,v.toUpperCase());render()}else x.classList.add('bad')});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+ if(D.k){S[D.k]=D.v;render();return}if(D.pal){S.pal=D.pal;render();return}if(D.bg){S.bg=D.bg;render();return}
+ if(D.go){S.view=D.go==='settings'?S.view:D.go;render();return}
+ if(D.open){S.open=S.open===D.open?'':D.open;render();return}if(D.more){S.more=!S.more;render();return}
+ if(D.set){S.col[D.set]=D.v;render();return}if(D.lab){S.nwLabel=D.lab;render();return}
+ if(D.fix){const c=cdef(D.fix),V=BG[S.bg];S.col[D.fix]=fit(S.col[D.fix],c.kind==='text'?V.s:V.bg,c.kind==='text'?4.5:3,!V.light);render();return}
+ if(D.reset){if(D.reset==='all'){S.col=defCols();S.nwLabel='auto'}else if(D.reset==='theme'){S.pal='violet';S.bg='dark'}else{S.col[D.reset]=cdef(D.reset).def;if(D.reset==='nw')S.nwLabel='auto'}render();return}
+ if(b.id==='demo'){Object.assign(S.col,{like:'#2A3040',nw:'#E8E8F0',star:'#DDE0E8',danger:'#5A3A44',warn:'#6B5A20',info:'#2A5A70',ok:'#2F6A55'});S.nwLabel='light';render()}
+ if(b.id==='orig'){S.col=defCols();S.nwLabel='auto';render()}});
+function legend(){q('#legend').innerHTML=`
+<h2>What looked wrong in landscape (read from AppearanceScreen.kt and appearance-v2)</h2><table>
+<tr><th>Shipped behaviour</th><th>Problem</th><th>Now</th></tr>
+<tr><td>Whole page is ONE vertical scroll; from 700dp wide it becomes two 50/50 columns inside it (v2 mockup promised a sticky preview, the code does not do it)</td><td>Scroll the options and the preview scrolls away, so you never see the colour change you are making. On a phone in landscape (about 360dp tall minus the bar) the preview alone is taller than the screen.</td><td>Two independent panes. Left pane (preview) never scrolls with the options; right pane scrolls by itself. Both scroll only if their own content is taller than the screen.</td></tr>
+<tr><td>Preview is a portrait-phone sample, same size in landscape</td><td>Half the screen height is hero image and nav bar that tell you nothing about colours.</td><td>Short screens (under 500dp tall) use a compact preview: 44dp hero strip, no mini nav bar, no sub-title. Every colour sample (button, Like, NEW, star, chip, switch, See all, four alerts) stays visible.</td></tr>
+<tr><td>50/50 split, centred in a 960dp box</td><td>On tablet landscape (1280dp) there are empty bands left and right; on a 640dp phone each column is about 290dp, so swatches and background cards cram.</td><td>Split 42/58 on phone landscape, 40/60 on tablet, using the full width; option cards max 680dp. Swatches 40dp (48dp touch cell), background cards 112dp min, so they flow into 2 to 4 columns.</td></tr>
+<tr><td>Split decided by width only</td><td>Portrait tablet and landscape phone behave alike.</td><td>Two panes from 700dp wide OR any landscape. Portrait phones stay single column.</td></tr></table>
+<h2>Pages</h2><b>Appearance</b> keeps Preview, Accent (6 presets + Custom) and Background, and gets one new row "Colours" (tile, summary "Original" or "3 changed", four colour dots, chevron) that opens the <b>Colours</b> page. Reset button there is renamed "Reset accent and background" so it cannot wipe colours by surprise.
+<br><b>Colours</b> page: grouped cards (Highlights: Like, NEW, Rating star; Alerts: Error, Warning; collapsed "More status colours": Info, Success). Each colour is an accordion row: dot, name, what it is used for, hex, "Changed" tag, dashed "!" when low contrast. One row open at a time (expands 220ms with a fade). Inside: 12 presets plus "Original" (first), Hue / Saturation / Brightness sliders, hex field, per-colour Reset (disabled when already original), and the contrast hint. NEW also has the label control Auto / Dark / Light. "Reset all colours" at the bottom. In portrait on a phone a sticky strip under the bar shows Like, NEW, star and the four alerts live while you edit lower down; in two-pane layouts the full preview stays on the left.
+<h2>Decisions</h2><table>
+<tr><td>Exposed colours</td><td>Minimum: Like, NEW (+ label), Rating star, Error, Warning. Info and Success are optional and hidden behind "More status colours" (they are rarely seen). The derived tints (alert fills, borders, containers) are NOT exposed: each is the chosen colour mixed at 16% over the surface. At the original colour the original fixed fills are kept (pixel identical).</td></tr>
+<tr><td>NEW label</td><td>Auto (default), Dark, Light. Auto = the original label while the fill is the original amber; once the fill changes, black or white by contrast. Manual override exists because the NEW label is the one place where text sits on a user colour and the owner named it. The Like label is Auto only (black or white by contrast, original while default); not worth a control.</td></tr>
+<tr><td>Accent rule</td><td>KEPT unchanged for the accent: fitted to 4.5:1 as text, black/white label by contrast, with the "Adjusted" message. Argument: the accent is used as text everywhere (See all, links, tab labels) and the owner asked only to stop changing the other colours. The adjusted message already tells the user.</td></tr>
+<tr><td>Removed for good</td><td>Dark/light variants of Like, NEW, star, alerts; 25 degree clash shift; 1dp NEW outline; per-background fitting of these colours. The defaults are the original values on every background. Consequence: the original star and NEW look weak on Light; the hint will say so and offer "Make it readable" (one tap, optional). Check it with Background: Light.</td></tr>
+<tr><td>Low-contrast hint</td><td>Non-blocking, never changes the colour. Thresholds: Like, NEW, star (fills and icons) under 3:1 against the page background; Error, Warning, Info, Success (text) under 4.5:1 against the surface; NEW label under 4.5:1 on its fill. Shown (1) next to the picker (neutral dashed box, so it stays readable whatever colours are chosen) with an optional "Make it readable" link that fits lightness only, (2) as a "!" mark on the row, (3) as a line under the preview listing the affected colours. Try the Demo button.</td></tr>
+<tr><td>Settings row summary</td><td>Stays "Custom - Midnight". It does not mention status colours: that detail lives on the Colours row ("3 changed").</td></tr>
+<tr><td>Animations</td><td>Colour changes cross-fade 220ms (existing Motion.STATE_CHANGE); accordion expands with a 220ms fade and slide; chevron rotates 90 degrees. Slider drags update the preview instantly with no re-layout.</td></tr></table>`}
+addEventListener('resize',render);render();
+</script></body></html>
