@@ -27,6 +27,9 @@ sealed interface AppDestination {
     /** The Appearance page (theme and accent colour), opened from Settings. */
     data object Appearance : AppDestination
 
+    /** The Colours page (Like, NEW, star and alert colours), opened from the Appearance page. */
+    data object Colours : AppDestination
+
     /** The Collections page, opened from the More item. */
     data object Collections : AppDestination
 
@@ -67,7 +70,7 @@ enum class TopLevelItem {
             AppDestination.Liked -> LIKED
             AppDestination.WatchLater -> WATCH_LATER
             AppDestination.ExportImport, AppDestination.Disliked, AppDestination.Collections, is AppDestination.CollectionDetail,
-            AppDestination.Settings, AppDestination.Appearance -> MORE
+            AppDestination.Settings, AppDestination.Appearance, AppDestination.Colours -> MORE
             else -> null
         }
     }
@@ -166,6 +169,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             AppDestination.Collections -> "collections"
             AppDestination.Settings -> "settings"
             AppDestination.Appearance -> "appearance"
+            AppDestination.Colours -> "colours"
             is AppDestination.CollectionDetail -> "$COLLECTION_PREFIX$collectionId"
             AppDestination.SeeAllTop -> "see_all_top"
             AppDestination.SeeAllForYou -> "see_all_for_you"
@@ -183,6 +187,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             this == "collections" -> AppDestination.Collections
             this == "settings" -> AppDestination.Settings
             this == "appearance" -> AppDestination.Appearance
+            this == "colours" -> AppDestination.Colours
             startsWith(COLLECTION_PREFIX) -> removePrefix(COLLECTION_PREFIX).toLongOrNull()?.let { AppDestination.CollectionDetail(it) }
             this == "see_all_top" -> AppDestination.SeeAllTop
             this == "see_all_for_you" -> AppDestination.SeeAllForYou

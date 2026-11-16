@@ -1,27 +1,27 @@
 package com.tvguide.app.ui.theme
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.tvguide.app.domain.appearance.Appearance
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tvguide.app.domain.appearance.Appearance
 
 /**
  * Colour tokens from docs/designs/design-system.md. All colours of the app live here. The ones that follow the owner's
@@ -73,8 +73,6 @@ object AppColors {
     /** True on the Light background. */
     val IsLight: Boolean get() = ThemeState.palette.isLight
 
-    /** The 1dp edge of the NEW badge: transparent on dark backgrounds, a visible amber edge on Light. */
-    val NewEpisodeOutline: Color get() = ThemeState.palette.newEpisodeOutline
 
     /** Text and icons over a poster or a hero scrim: near-white on every theme, because those scrims stay dark. */
     val OnScrim = Color(0xFFF2F4F8)
@@ -210,11 +208,26 @@ object Sizes {
     /** The accent dot at the end of the Theme row (design: appearance-v2). */
     val AccentDot = 24.dp
 
-    /** Appearance page layout: where the preview moves beside the options, background grid columns, content width. */
-    val SideBySideMinWidth = 700.dp
-    val ThreeColumnsMinWidth = 480.dp
-    val AppearanceMaxWidth = 960.dp
+    /** Hairline borders and the ring around a selected swatch or card. */
+    val HairlineBorder = 1.dp
+    val SelectedBorder = 2.dp
+    val SelectedRing = 3.dp
+
+    /** Appearance and Colours pages: width of the options, the smallest background card, the card corner. */
+    val OptionsMaxWidth = 680.dp
+    val BackgroundCardMinWidth = 112.dp
     val AppearanceCardCorner = 16.dp
+
+    /** Colours page: the dot in a row, the small dots of the Colours row, preset swatches and their touch cell. */
+    val ColourDot = 24.dp
+    val ColourDotSmall = 14.dp
+    val PresetSwatch = 40.dp
+    val PresetCell = 48.dp
+
+    /** The compact preview (short screens): the hero strip, and the little switch of the sample. */
+    val CompactHero = 44.dp
+    val SampleSwitchWidth = 40.dp
+    val SampleSwitchHeight = 22.dp
 
     /** Colour sliders: label and value column widths and the thickness of the coloured track. */
     val SliderLabelWidth = 84.dp

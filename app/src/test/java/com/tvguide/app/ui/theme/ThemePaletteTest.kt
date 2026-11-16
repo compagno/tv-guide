@@ -4,6 +4,9 @@ import androidx.compose.ui.graphics.Color
 import com.tvguide.app.domain.appearance.AccentChoice
 import com.tvguide.app.domain.appearance.Appearance
 import com.tvguide.app.domain.appearance.BackgroundChoice
+import com.tvguide.app.domain.appearance.ColourChoices
+import com.tvguide.app.domain.appearance.ColourKind
+import com.tvguide.app.domain.appearance.NewLabelMode
 import com.tvguide.app.testutil.ColorReference
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -12,10 +15,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The colour values and the contrast contract of docs/designs/appearance-v2. Expected hex values are the results of the
- * designer's reference script (also written out as plain numbers here); the contrast checks use an independent WCAG
- * function and run over the worst-case accents on every background. The default (Violet + Dark) is pinned
- * separately in DefaultThemePinTest.
+ * The colour values and the contrast rule of docs/designs/appearance-v3. Only the ACCENT is still fitted for reading; Like,
+ * NEW, star and the alert colours are exactly what the owner chose, and the original app values on every background by
+ * default. Expected hex values are written out as plain numbers (from the designer's reference script); contrast checks use
+ * an independent WCAG function. The default (Violet + Dark) is pinned separately in DefaultThemePinTest.
  */
 class ThemePaletteTest {
     @After
@@ -31,11 +34,13 @@ class ThemePaletteTest {
     private fun custom(rgb: Long, background: BackgroundChoice) =
         ThemePalette.of(Appearance(AccentChoice.CUSTOM, background, customColor = (0xFF000000 or rgb).toInt()))
 
+    private fun withColours(choices: ColourChoices, background: BackgroundChoice = BackgroundChoice.DARK) =
+        ThemePalette.of(Appearance(AccentChoice.VIOLET, background, colours = choices))
+
+    private fun argb(rgb: Long) = (0xFF000000 or rgb).toInt()
+
     /** Hard accents of the design's worst-case table plus greys, black and white. */
-    private val worstCustomColours = listOf(
-        0xFFE600L, 0xFF4D79L, 0x14143AL, 0xF4F4F4L, 0x0000FFL, 0x808080L, 0x000000L, 0xFFFFFFL,
-        0xFF5500L, 0xFF9900L, // hue 20 and 35: Like (pink) and NEW (amber) are both close to the accent
-    )
+    private val worstCustomColours = listOf(0xFFE600L, 0xFF4D79L, 0x14143AL, 0xF4F4F4L, 0x0000FFL, 0x808080L, 0x000000L, 0xFFFFFFL, 0xFF5500L, 0xFF9900L)
 
     /** Every accent the owner can end up with, on every background. */
     private val everyCombination: List<Pair<String, ThemePalette>> = BackgroundChoice.entries.flatMap { background ->
@@ -46,15 +51,9 @@ class ThemePaletteTest {
     // ---- accents and backgrounds ----
 
     @Test
-    fun `there are six presets and Custom, in the design order`() {
-        assertEquals(
-            listOf("Violet", "Blue", "Teal", "Green", "Magenta", "Silver", "Custom"),
-            AccentChoice.entries.map { it.label },
-        )
-        assertEquals(
-            listOf("Dark", "AMOLED black", "Midnight", "Forest", "Plum", "Light"),
-            BackgroundChoice.entries.map { it.label },
-        )
+    fun `there are six presets and Custom, and six backgrounds, in the design order`() {
+        assertEquals(listOf("Violet", "Blue", "Teal", "Green", "Magenta", "Silver", "Custom"), AccentChoice.entries.map { it.label })
+        assertEquals(listOf("Dark", "AMOLED black", "Midnight", "Forest", "Plum", "Light"), BackgroundChoice.entries.map { it.label })
     }
 
     @Test
@@ -93,10 +92,11 @@ class ThemePaletteTest {
 
     @Test
     fun `text and muted text colours per background`() {
-        assertEquals(listOf("FFF2F4F8", "FF9AA3B5"), palette(AccentChoice.VIOLET, BackgroundChoice.DARK).let { listOf(hex(it.onBackground), hex(it.onMuted)) })
-        assertEquals(listOf("FFF2F4F8", "FFA0A7B8"), palette(AccentChoice.VIOLET, BackgroundChoice.AMOLED).let { listOf(hex(it.onBackground), hex(it.onMuted)) })
-        assertEquals(listOf("FFF2F4F8", "FF9AA3B5"), palette(AccentChoice.VIOLET, BackgroundChoice.MIDNIGHT).let { listOf(hex(it.onBackground), hex(it.onMuted)) })
-        assertEquals(listOf("FF12151C", "FF4A5163"), palette(AccentChoice.VIOLET, BackgroundChoice.LIGHT).let { listOf(hex(it.onBackground), hex(it.onMuted)) })
+        fun texts(background: BackgroundChoice) = palette(AccentChoice.VIOLET, background).let { listOf(hex(it.onBackground), hex(it.onMuted)) }
+        assertEquals(listOf("FFF2F4F8", "FF9AA3B5"), texts(BackgroundChoice.DARK))
+        assertEquals(listOf("FFF2F4F8", "FFA0A7B8"), texts(BackgroundChoice.AMOLED))
+        assertEquals(listOf("FFF2F4F8", "FF9AA3B5"), texts(BackgroundChoice.MIDNIGHT))
+        assertEquals(listOf("FF12151C", "FF4A5163"), texts(BackgroundChoice.LIGHT))
     }
 
     @Test
@@ -104,13 +104,7 @@ class ThemePaletteTest {
         BackgroundChoice.entries.forEach { assertEquals(it.name, it == BackgroundChoice.LIGHT, palette(AccentChoice.BLUE, it).isLight) }
     }
 
-    @Test
-    fun `the background does not change the chosen accent and the accent does not change the background`() {
-        assertEquals(palette(AccentChoice.TEAL, BackgroundChoice.DARK).accent, palette(AccentChoice.TEAL, BackgroundChoice.AMOLED).accent)
-        assertEquals(palette(AccentChoice.TEAL, BackgroundChoice.AMOLED).surface, palette(AccentChoice.GREEN, BackgroundChoice.AMOLED).surface)
-    }
-
-    // ---- the contrast rule, with reference values ----
+    // ---- the accent rule (kept): fitted for reading ----
 
     @Test
     fun `violet is adjusted a little on Midnight and Forest`() {
@@ -164,111 +158,6 @@ class ThemePaletteTest {
         assertEquals("FF0C5CFF", hex(custom(0x3A7BFF, BackgroundChoice.LIGHT).accent))
     }
 
-    // ---- the clash rule on Like and NEW ----
-
-    @Test
-    fun `a yellow accent turns NEW orange and leaves Like alone`() {
-        val p = custom(0xFFE600, BackgroundChoice.DARK)
-        assertEquals("FFFF8C20", hex(p.newEpisode))
-        assertEquals("FFFF4D79", hex(p.like))
-    }
-
-    @Test
-    fun `a pink accent turns Like coral and leaves NEW alone`() {
-        val p = custom(0xFF4D79, BackgroundChoice.DARK)
-        assertEquals("FFFF6B4D", hex(p.like))
-        assertEquals("FFFFB020", hex(p.newEpisode))
-    }
-
-    @Test
-    fun `Like and NEW are always at least 24 degrees away from a coloured accent`() {
-        for ((name, p) in everyCombination) {
-            if (ColorReference.saturation(p.accent) < 0.25) continue
-            listOf("like" to p.like, "NEW" to p.newEpisode).forEach { (what, colour) ->
-                val distance = ColorReference.hueDistance(ColorReference.hue(colour), ColorReference.hue(p.accent))
-                assertTrue("$what vs accent on $name: $distance degrees", distance >= 24.0)
-            }
-        }
-    }
-
-    @Test
-    fun `when Like and NEW both clash with the accent they move apart and stay clear of it`() {
-        for (background in BackgroundChoice.entries) for (rgb in listOf(0xFF5500L, 0xFF9900L)) {
-            val p = custom(rgb, background)
-            val between = ColorReference.hueDistance(ColorReference.hue(p.like), ColorReference.hue(p.newEpisode))
-            assertTrue("Like and NEW must not look the same: $between degrees ($rgb on $background)", between >= 10.0)
-            assertTrue("Like vs accent", ColorReference.hueDistance(ColorReference.hue(p.like), ColorReference.hue(p.accent)) >= 24.0)
-            assertTrue("NEW vs accent", ColorReference.hueDistance(ColorReference.hue(p.newEpisode), ColorReference.hue(p.accent)) >= 24.0)
-        }
-    }
-
-    // ---- label colours on the Like and NEW fills ----
-
-    private val darkText = "FF0B0D12"
-    private val white = "FFFFFFFF"
-
-    private fun bestOf(fill: Color) =
-        if (ColorReference.contrast(Color(0xFF0B0D12.toInt()), fill) >= ColorReference.contrast(Color.White, fill)) darkText else white
-
-    @Test
-    fun `the Like label is white unless white is below 3 to 1 on the Like colour, then dark or white by contrast`() {
-        for ((name, p) in everyCombination.filter { !it.second.isLight }) {
-            val whiteOk = ColorReference.contrast(Color.White, p.like) >= 3.0
-            assertEquals("Like label, $name", if (whiteOk) white else bestOf(p.like), hex(p.onLike))
-        }
-    }
-
-    @Test
-    fun `the NEW label keeps its dark brown while it reaches 3 to 1, then dark or white by contrast`() {
-        val brown = Color(0xFF2A1B00.toInt())
-        for ((name, p) in everyCombination.filter { !it.second.isLight }) {
-            val brownOk = ColorReference.contrast(brown, p.newEpisode) >= 3.0
-            assertEquals("NEW label, $name", if (brownOk) "FF2A1B00" else bestOf(p.newEpisode), hex(p.onNewEpisode))
-        }
-    }
-
-    @Test
-    fun `the Like label turns dark on coral`() {
-        val p = custom(0xFF4D79, BackgroundChoice.DARK) // pink accent: Like moves to coral, white on coral is about 2.8 to 1
-        assertEquals("FFFF6B4D", hex(p.like))
-        assertEquals(darkText, hex(p.onLike))
-    }
-
-    @Test
-    fun `on Light the Like and NEW labels are dark or white by contrast`() {
-        for ((name, p) in everyCombination.filter { it.second.isLight }) {
-            assertEquals("Like label, $name", bestOf(p.like), hex(p.onLike))
-            assertEquals("NEW label, $name", bestOf(p.newEpisode), hex(p.onNewEpisode))
-        }
-    }
-
-    // ---- the variants for dark and light backgrounds ----
-
-    @Test
-    fun `on Light the status colours turn to their light variants`() {
-        val p = palette(AccentChoice.VIOLET, BackgroundChoice.LIGHT)
-        assertEquals("FFD81B60", hex(p.like))
-        assertEquals("FFFFFFFF", hex(p.onLike))
-        assertEquals("FFF5A000", hex(p.newEpisode))
-        assertEquals("FF0B0D12", hex(p.onNewEpisode))
-        assertEquals("FF985B00", hex(p.rating))
-        assertEquals("FFB3261E", hex(p.danger))
-        assertEquals("FF8A5A00", hex(p.warning))
-        assertEquals("FF0B6A99", hex(p.info))
-    }
-
-    @Test
-    fun `the NEW badge gets a visible outline on Light and none on dark backgrounds`() {
-        val light = palette(AccentChoice.VIOLET, BackgroundChoice.LIGHT)
-        assertEquals("the outline is opaque", 1f, light.newEpisodeOutline.alpha, 0.001f)
-        assertTrue(ColorReference.contrast(light.newEpisodeOutline, light.background) >= 3.0)
-        BackgroundChoice.entries.filter { it != BackgroundChoice.LIGHT }.forEach {
-            assertEquals(it.name, Color.Transparent, palette(AccentChoice.VIOLET, it).newEpisodeOutline)
-        }
-    }
-
-    // ---- the contrast contract, worst cases on every background ----
-
     @Test
     fun `accent text and icons reach 4 5 to 1 on the card colour and 3 to 1 on every other surface`() {
         for ((name, p) in everyCombination) {
@@ -303,31 +192,6 @@ class ThemePaletteTest {
     }
 
     @Test
-    fun `Like and NEW fills stand out from the background and their labels are readable`() {
-        for ((name, p) in everyCombination) {
-            val light = p.isLight
-            assertTrue("Like fill, $name", ColorReference.contrast(p.like, p.background) >= 3.0)
-            assertTrue("NEW fill, $name", ColorReference.contrast(p.newEpisode, p.background) >= if (light) 1.5 else 3.0)
-            // Bold labels on a fill: 3:1 on dark backgrounds (the original white and dark brown labels are kept), 4.5:1 on Light.
-            val labelMin = if (light) 4.5 else 3.0
-            assertTrue("Like label, $name", ColorReference.contrast(p.onLike, p.like) >= labelMin)
-            assertTrue("NEW label, $name", ColorReference.contrast(p.onNewEpisode, p.newEpisode) >= labelMin)
-        }
-    }
-
-    @Test
-    fun `star and alert colours reach 4 5 to 1 on the card colour, and alert text on its own fill`() {
-        for ((name, p) in everyCombination) {
-            listOf("star" to p.rating, "danger" to p.danger, "warning" to p.warning, "info" to p.info).forEach { (what, colour) ->
-                assertTrue("$what, $name", ColorReference.contrast(colour, p.surfaceVariant) >= 4.5)
-            }
-            assertTrue("danger on its fill, $name", ColorReference.contrast(p.danger, p.dangerFill) >= 4.5)
-            assertTrue("warning on its fill, $name", ColorReference.contrast(p.warning, p.warningFill) >= 4.5)
-            assertTrue("info on its fill, $name", ColorReference.contrast(p.info, p.infoFill) >= 4.5)
-        }
-    }
-
-    @Test
     fun `body and muted text are readable on every background`() {
         for ((name, p) in everyCombination) {
             assertTrue("text on page, $name", ColorReference.contrast(p.onBackground, p.background) >= 4.5)
@@ -335,6 +199,145 @@ class ThemePaletteTest {
             assertTrue("muted on page, $name", ColorReference.contrast(p.onMuted, p.background) >= 4.5)
             assertTrue("muted on card, $name", ColorReference.contrast(p.onMuted, p.surfaceVariant) >= 4.5)
         }
+    }
+
+    // ---- nothing else adapts any more: the original colours on every background and with every accent ----
+
+    @Test
+    fun `Like, NEW, star and the alert colours are the original ones on every background and with every accent`() {
+        for ((name, p) in everyCombination) {
+            assertEquals("like, $name", "FFFF4D79", hex(p.like))
+            assertEquals("onLike, $name", "FFFFFFFF", hex(p.onLike))
+            assertEquals("NEW, $name", "FFFFB020", hex(p.newEpisode))
+            assertEquals("onNew, $name", "FF2A1B00", hex(p.onNewEpisode))
+            assertEquals("star, $name", "FFFFB020", hex(p.rating))
+            assertEquals("error, $name", "FFFF9A9A", hex(p.danger))
+            assertEquals("warning, $name", "FFFFE3A8", hex(p.warning))
+            assertEquals("info, $name", "FFCFE8FF", hex(p.info))
+            assertEquals("success, $name", "FF4CD6A0", hex(p.success))
+        }
+    }
+
+    @Test
+    fun `the original alert fills, containers and borders are the same on every background`() {
+        for ((name, p) in everyCombination) {
+            assertEquals(
+                name,
+                listOf("FF2A1D22", "FF2C2313", "FF14283A", "FF143A2E", "FF3A2024", "FF3A2D12", "FF5B2F3A", "FF5B4513", "FF264A66"),
+                listOf(p.dangerFill, p.warningFill, p.infoFill, p.successContainer, p.dangerContainer, p.warningContainer,
+                    p.dangerNoteBorder, p.warningNoteBorder, p.infoNoteBorder).map(::hex),
+            )
+        }
+    }
+
+    @Test
+    fun `a yellow accent does not turn NEW orange and a pink accent does not turn Like coral any more`() {
+        assertEquals("FFFFB020", hex(custom(0xFFE600, BackgroundChoice.DARK).newEpisode))
+        assertEquals("FFFF4D79", hex(custom(0xFF4D79, BackgroundChoice.DARK).like))
+    }
+
+    @Test
+    fun `the Like label stays white and the NEW label stays dark brown, also on Light`() {
+        val light = palette(AccentChoice.VIOLET, BackgroundChoice.LIGHT)
+        assertEquals("FFFFFFFF", hex(light.onLike))
+        assertEquals("FF2A1B00", hex(light.onNewEpisode))
+    }
+
+    // ---- chosen colours are used exactly ----
+
+    @Test
+    fun `chosen colours are used exactly, even when they are hard to see`() {
+        val choices = ColourChoices()
+            .with(ColourKind.LIKE, argb(0x2A3040))
+            .with(ColourKind.NEW, argb(0xE8E8F0))
+            .with(ColourKind.STAR, argb(0xDDE0E8))
+            .with(ColourKind.ERROR, argb(0x5A3A44))
+            .with(ColourKind.WARNING, argb(0x6B5A20))
+            .with(ColourKind.INFO, argb(0x2A5A70))
+            .with(ColourKind.SUCCESS, argb(0x2F6A55))
+        for (background in BackgroundChoice.entries) {
+            val p = withColours(choices, background)
+            assertEquals(
+                background.name,
+                listOf("FF2A3040", "FFE8E8F0", "FFDDE0E8", "FF5A3A44", "FF6B5A20", "FF2A5A70", "FF2F6A55"),
+                listOf(p.like, p.newEpisode, p.rating, p.danger, p.warning, p.info, p.success).map(::hex),
+            )
+        }
+    }
+
+    @Test
+    fun `changing one colour changes nothing else`() {
+        val base = palette(AccentChoice.VIOLET)
+        val changed = withColours(ColourChoices().with(ColourKind.LIKE, argb(0x00FF00)))
+        assertEquals("FF00FF00", hex(changed.like))
+        assertEquals(base.copy(like = changed.like, onLike = changed.onLike), changed)
+    }
+
+    @Test
+    fun `the Like label is white while Like is the original, then dark or white by contrast`() {
+        assertEquals("FFFFFFFF", hex(withColours(ColourChoices()).onLike))
+        assertEquals("FF0B0D12", hex(withColours(ColourChoices().with(ColourKind.LIKE, argb(0xFFE14D))).onLike))
+        assertEquals("FFFFFFFF", hex(withColours(ColourChoices().with(ColourKind.LIKE, argb(0x2A3040))).onLike))
+    }
+
+    @Test
+    fun `the NEW label in Auto is the original dark brown while NEW is the original, then dark or white by contrast`() {
+        assertEquals("FF2A1B00", hex(withColours(ColourChoices()).onNewEpisode))
+        assertEquals("FF0B0D12", hex(withColours(ColourChoices().with(ColourKind.NEW, argb(0xE8E8F0))).onNewEpisode))
+        assertEquals("FFFFFFFF", hex(withColours(ColourChoices().with(ColourKind.NEW, argb(0x2A3040))).onNewEpisode))
+    }
+
+    @Test
+    fun `the NEW label can be forced dark or light`() {
+        assertEquals("FF0B0D12", hex(withColours(ColourChoices().withNewLabel(NewLabelMode.DARK)).onNewEpisode))
+        assertEquals("FFFFFFFF", hex(withColours(ColourChoices().withNewLabel(NewLabelMode.LIGHT)).onNewEpisode))
+        val darkFill = ColourChoices().with(ColourKind.NEW, argb(0x2A3040))
+        assertEquals("FF0B0D12", hex(withColours(darkFill.withNewLabel(NewLabelMode.DARK)).onNewEpisode))
+        assertEquals("FFFFFFFF", hex(withColours(darkFill.withNewLabel(NewLabelMode.LIGHT)).onNewEpisode))
+    }
+
+    // ---- alert tints: the chosen colour at 16 percent over the surface ----
+
+    @Test
+    fun `a chosen alert colour tints its fill and container at 16 percent over the surface`() {
+        val dark = withColours(ColourChoices().with(ColourKind.ERROR, argb(0xFF0000)), BackgroundChoice.DARK)
+        assertEquals("FF3A141D", hex(dark.dangerFill))
+        assertEquals("FF3A141D", hex(dark.dangerContainer))
+        val light = withColours(ColourChoices().with(ColourKind.ERROR, argb(0xFF0000)), BackgroundChoice.LIGHT)
+        assertEquals("FFFFD6D6", hex(light.dangerFill))
+        assertEquals("FFFFD6D6", hex(light.dangerContainer))
+    }
+
+    @Test
+    fun `a chosen alert colour is also the text, icon and strong fill, with a label by contrast`() {
+        val p = withColours(ColourChoices().with(ColourKind.ERROR, argb(0xFF0000)))
+        assertEquals("FFFF0000", hex(p.danger))
+        assertEquals("FFFF0000", hex(p.dangerNoteText))
+        assertEquals("FFFF0000", hex(p.dangerStrong))
+        assertEquals("FF0B0D12", hex(p.onDanger)) // dark text has 4.9:1 on pure red, white only 4.0:1
+    }
+
+    @Test
+    fun `Warning, Info and Success tint their own fills and leave the other alerts original`() {
+        val p = withColours(
+            ColourChoices().with(ColourKind.WARNING, argb(0xFF0000)).with(ColourKind.INFO, argb(0x00FF00)).with(ColourKind.SUCCESS, argb(0x0000FF)),
+            BackgroundChoice.DARK,
+        )
+        assertEquals("FF3A141D", hex(p.warningFill))
+        assertEquals("FF3A141D", hex(p.warningContainer))
+        assertEquals("FFFF0000", hex(p.warningIcon))
+        assertEquals("FF113D1D", hex(p.infoFill))
+        assertEquals("FF00FF00", hex(p.info))
+        assertEquals("FF0000FF", hex(p.success))
+        assertEquals("FF111445", hex(p.successContainer))
+        // untouched alert: Error keeps every original value
+        assertEquals(listOf("FFFF9A9A", "FF2A1D22", "FF3A2024"), listOf(p.danger, p.dangerFill, p.dangerContainer).map(::hex))
+    }
+
+    @Test
+    fun `the label on the Replace button follows the NEW fill because that button uses the NEW fill (original while NEW is original)`() {
+        assertEquals("FF1A1200", hex(withColours(ColourChoices()).onWarning))
+        assertEquals("FFFFFFFF", hex(withColours(ColourChoices().with(ColourKind.NEW, argb(0x2A3040))).onWarning))
     }
 
     // ---- derived tokens, scrims, blend ----
@@ -375,43 +378,5 @@ class ThemePaletteTest {
         assertEquals(light.background, ThemePalette.blend(dark, light, 1f).background)
         assertFalse(ThemePalette.blend(dark, light, 0.4f).isLight)
         assertTrue(ThemePalette.blend(dark, light, 0.6f).isLight)
-    }
-
-    // ---- status colours of the import, export and collection screens ----
-
-    @Test
-    fun `every status colour reads on the fill it is drawn on, on every background`() {
-        for ((name, p) in everyCombination) {
-            val pairs = listOf(
-                "success on its container" to (p.success to p.successContainer),
-                "strong danger icon on its container" to (p.dangerStrong to p.dangerContainer),
-                "danger text on the danger container" to (p.danger to p.dangerContainer),
-                "danger note text on its fill" to (p.dangerNoteText to p.dangerFill),
-                "warning icon on its container" to (p.warningIcon to p.warningContainer),
-                "label on the NEW (warning) fill" to (p.onWarning to p.newEpisode),
-                "label on the strong danger fill" to (p.onDanger to p.dangerStrong),
-            )
-            pairs.forEach { (what, colours) ->
-                val ratio = ColorReference.contrast(colours.first, colours.second)
-                assertTrue("$what, $name: $ratio", ratio >= 4.5)
-            }
-        }
-    }
-
-    @Test
-    fun `on Light the status borders are tints, not the dark originals`() {
-        val light = palette(AccentChoice.VIOLET, BackgroundChoice.LIGHT)
-        listOf(light.dangerNoteBorder, light.warningNoteBorder, light.infoNoteBorder).forEach {
-            assertTrue("${hex(it)} must be light enough for a light page", ColorReference.lightness(it) > 0.6)
-        }
-        assertTrue(ColorReference.lightness(light.successContainer) > 0.8)
-        assertTrue(ColorReference.lightness(light.dangerContainer) > 0.8)
-    }
-
-    @Test
-    fun `Like and the accent never share a colour, so the label rule can tell them apart`() {
-        for ((name, p) in everyCombination) {
-            assertTrue("Like fill must differ from the accent, $name", p.like != p.accent)
-        }
     }
 }
