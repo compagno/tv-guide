@@ -266,6 +266,10 @@ fun AppShell(
                             showMore = false
                             onStackChange(stack.selectTopLevel(AppDestination.Collections))
                         },
+                        onOpenReleaseCalendar = {
+                            showMore = false
+                            onStackChange(stack.selectTopLevel(AppDestination.ReleaseCalendar))
+                        },
                         onOpenExportImport = {
                             showMore = false
                             onStackChange(stack.selectTopLevel(AppDestination.ExportImport))

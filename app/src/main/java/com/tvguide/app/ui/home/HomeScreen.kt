@@ -530,13 +530,10 @@ private fun TitleCarousel(
 private fun TopBar(state: HomeUiState, searchQuery: String, actions: HomeActions, activeFilterCount: Int) {
     val layout = LocalLayoutSpec.current
     val brand: @Composable () -> Unit = {
+        // One solid colour: the theme accent, so the wordmark follows every theme.
         Text(
-            androidx.compose.ui.text.buildAnnotatedString {
-                append("Nu")
-                pushStyle(androidx.compose.ui.text.SpanStyle(color = AppColors.Accent))
-                append("dge")
-                pop()
-            },
+            "Nudge",
+            color = AppColors.Accent,
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold),
         )
     }

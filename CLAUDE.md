@@ -84,6 +84,7 @@ Core rules stay below. Area details live in `docs/notes/` - read the files relev
 - `docs/notes/data-and-scanning.md`: Data sources, scans, search, English-only, Wi-Fi, episode status, lazy loading.
 - `docs/notes/export-import-collections.md`: Export / import files and Collections.
 - `docs/notes/widget.md`: Home screen widget (Liked, new and upcoming episodes).
+- `docs/notes/release-calendar.md`: Release calendar (More menu), .ics export, per-row calendar button.
 
 - Settings page (More menu, added 2026-11-13): only "Always use mobile data when Wi-Fi is unavailable" (default off), "Auto-hide bottom bar when not on Home" (default off), a notifications link and About. Details in the notes files. Permanent behaviours (no switch for these): new-episode notifications always on (owner uses Android settings to disable); scan on open always on, scoped to the current section (TV or Movies); switching section triggers a scan for that section; skip if that section was scanned within the last 24h; scans are Wi-Fi only (otherwise use cached data).
 - Owner rule: commit design/setup work on main first, then create a new feature branch before any development starts (after owner go-ahead).

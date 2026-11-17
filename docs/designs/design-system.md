@@ -22,7 +22,7 @@ Dark, cinematic, poster-driven. Material 3 on Android (Compose). Source of truth
 Posters come from the data sources (TVmaze `image.medium`, Cinemeta `poster`). Fallback when an image fails: deterministic gradient (from title) with the title text on the poster. Overlay a bottom scrim (black ~65% to transparent). Hero backdrop = blurred poster (22dp blur, slow zoom) plus scrim, with the sharp poster beside the text.
 
 ## Typography (Roboto / system)
-Brand 20/800; hero title 24-42/800 (scales with width); screen title 20/700; row title 17/700; body 15; card caption 12 (secondary 11, muted); chip/button 13; kicker 11 uppercase, tracking 1. M3 mapping: headlineLarge (hero), titleLarge (screen), titleMedium (row), labelLarge (buttons/chips), labelSmall (badges).
+Brand wordmark "Nudge" 20/800 in ONE solid colour = accent (primary) token, follows the theme (Violet default #8B7BFF), never two-tone; hero title 24-42/800 (scales with width); screen title 20/700; row title 17/700; body 15; card caption 12 (secondary 11, muted); chip/button 13; kicker 11 uppercase, tracking 1. M3 mapping: headlineLarge (hero), titleLarge (screen), titleMedium (row), labelLarge (buttons/chips), labelSmall (badges).
 
 ## Spacing (4dp grid)
 4, 8, 12, 16 (gutter; 24 at >= 900dp), 24 (between rows), 32.

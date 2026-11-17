@@ -58,6 +58,8 @@ import com.tvguide.app.domain.detail.TitleDetailsRepository
 import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.episodes.WatchedEpisodes
+import com.tvguide.app.domain.calendar.CalendarSourceReader
+import com.tvguide.app.domain.calendar.SavedCalendarSources
 import com.tvguide.app.domain.exchange.ExportFileWriter
 import com.tvguide.app.domain.exchange.LastExportStore
 import com.tvguide.app.domain.exchange.ListsExporter
@@ -95,6 +97,7 @@ import com.tvguide.app.domain.widget.WidgetRefreshWatcher
 import com.tvguide.app.domain.widget.WidgetRefreshingScanner
 import com.tvguide.app.domain.widget.WidgetUpdater
 import com.tvguide.app.util.RandomSource
+import com.tvguide.app.util.SystemZoneClock
 import com.tvguide.app.widget.GlanceWidgetUpdater
 import com.tvguide.app.work.WorkManagerAlertRescheduler
 import dagger.Module
@@ -132,7 +135,7 @@ object AppModule {
     )
     private const val RATE_LIMIT_WAIT_MILLIS = 1_000L
 
-    @Provides @Singleton fun clock(): Clock = Clock.systemDefaultZone()
+    @Provides @Singleton fun clock(): Clock = SystemZoneClock
 
     @Provides @Singleton fun randomSource(): RandomSource = RandomSource.Default
 
@@ -185,6 +188,10 @@ object AppModule {
 
     @Provides @Singleton
     fun lastExportStore(dataStore: DataStore<Preferences>): LastExportStore = DataStoreLastExportStore(dataStore)
+
+    @Provides @Singleton
+    fun calendarSources(taste: TasteRepository, scanner: TitleScanner, db: AppDatabase): CalendarSourceReader =
+        SavedCalendarSources(taste, scanner, RoomTitleDetailsStore(db.titleDetailsDao()))
 
     @Provides @Singleton
     fun exportFileWriter(@ApplicationContext context: Context): ExportFileWriter = CacheExportFileWriter(context)
