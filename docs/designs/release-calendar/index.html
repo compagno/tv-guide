@@ -1,0 +1,286 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release calendar - mockup</title>
+<link rel="stylesheet" href="../home/assets/home.css">
+<style>
+/* new in this design; tokens, seg, chips, filter card, list cards, bars, skeletons, toast are reused from home.css */
+.fit{display:flex;justify-content:center;padding:16px}
+.viewer-bar .grp{display:inline-flex;gap:4px;align-items:center;padding-right:10px;border-right:1px solid #333}
+.viewer-bar button.cur{background:#8B7BFF;color:#0B0D12}
+.legend{max-width:980px;margin:0 auto 32px;padding:0 16px;color:#aab;font-size:13px;line-height:1.55}
+.legend h2{font-size:16px;color:#F2F4F8;margin:18px 0 4px}
+.legend table{border-collapse:collapse;width:100%;margin:6px 0}.legend td,.legend th{border:1px solid #2a3040;padding:5px 8px;text-align:left;vertical-align:top;font-size:12px}
+.legend li{margin-left:18px}.legend code{color:#CFC8FF}.rec{color:#4CD6A0;font-weight:700}
+.stack{flex:1;min-width:0;position:relative;display:flex;flex-direction:column}
+.stack .main{flex:1;min-height:0}
+.nav-item{min-width:0;max-width:25%}.app-nav .nav-item{max-width:none;width:100%}
+/* scrims / sheets (from settings-and-nav) */
+.scrim{position:absolute;inset:0;background:#000a;z-index:20;animation:fade 220ms}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{transform:translateY(40%);opacity:0}}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:28px 28px 0 0;padding:var(--s3) var(--s4) var(--s5);z-index:21;animation:up 280ms var(--ease);max-height:92%;overflow:auto}
+.sheet .grab{width:32px;height:4px;border-radius:2px;background:var(--surface-3);margin:0 auto var(--s3)}
+.wide .sheet{left:calc(50% - 230px);right:auto;width:460px;bottom:24px;border-radius:28px}
+.short .sheet{left:calc(50% - 230px);right:auto;width:460px;bottom:8px;border-radius:24px;padding-bottom:var(--s3)}
+.sheet h3{font-size:18px;margin-bottom:2px}.sheet .sub{font-size:13px;color:var(--on-muted);margin-bottom:var(--s3)}
+.mrow{display:flex;align-items:center;gap:var(--s3);padding:10px 4px;border-radius:12px}
+.mrow.new{background:color-mix(in srgb,var(--accent) 14%,transparent);outline:1px dashed var(--accent)}
+.tile{width:40px;height:40px;border-radius:12px;background:#2B2660;color:#CFC8FF;display:grid;place-items:center;flex:none}
+.mrow small{display:block;font-size:12px;color:var(--on-muted)}
+.flag{font:700 10px var(--font);background:var(--accent);color:var(--on-accent);padding:2px 6px;border-radius:6px;margin-left:auto}
+.btnp{border:0;background:var(--accent);color:var(--on-accent);font:700 14px var(--font);border-radius:999px;height:48px;padding:0 22px;cursor:pointer;width:100%}
+.btnp[disabled]{opacity:.45}
+.btnt{border:0;background:none;color:var(--on-muted);font:700 13px var(--font);border-radius:999px;height:44px;padding:0 16px;cursor:pointer;width:100%;margin-top:4px}
+.opt{display:flex;gap:12px;align-items:center;min-height:48px;padding:6px 4px;font-size:14px;border-radius:12px;cursor:pointer}
+.opt small{display:block;font-size:12px;color:var(--on-muted)}
+.opt .rd{width:20px;height:20px;border-radius:50%;border:2px solid #7B8397;flex:none;display:grid;place-items:center}
+.opt.on .rd{border-color:var(--accent)}.opt.on .rd::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.grph{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--on-muted);margin:12px 0 2px;font-weight:700}
+.note{background:#14283A;border:1px solid #264A66;color:#CFE8FF;border-radius:12px;padding:10px 12px;font-size:12px;margin:12px 0;line-height:1.4}
+.chooser{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px;text-align:center;font-size:11px;color:var(--on-muted)}
+.chooser .ap{display:grid;justify-items:center;gap:6px}.chooser .ap i{width:48px;height:48px;border-radius:14px;display:block}
+/* ---------- calendar ---------- */
+.calbar{display:flex;align-items:center;gap:var(--s2);padding:0 var(--s4) var(--s2);flex-wrap:wrap}
+.calbar .sp{flex:1}
+.tchip{height:36px;border-radius:999px;border:1px solid var(--outline);background:var(--surface-2);color:var(--on-bg);font:600 13px var(--font);padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.monthnav{display:flex;align-items:center;gap:var(--s1);padding:0 var(--s2) var(--s2) var(--s4)}
+.monthnav h3{flex:1;font-size:20px;font-weight:700;min-width:0}
+.monthnav .icon-btn{width:44px;height:44px}
+.monthnav .icon-btn[disabled]{opacity:.35}
+.key{display:flex;gap:14px;padding:0 var(--s4) var(--s2);font-size:11px;color:var(--on-muted);flex-wrap:wrap}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.dt{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}.dt.o{background:var(--accent-2)}.dt.p{opacity:.5}
+.cal{padding:0 var(--s3)}
+.dow,.days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.dow{padding-bottom:4px;font-size:11px;color:var(--on-muted);text-align:center;letter-spacing:.5px;text-transform:uppercase}
+.cell{position:relative;border-radius:12px;background:var(--surface);border:1px solid transparent;aspect-ratio:1/1.08;padding:5px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;color:var(--on-bg);font:500 13px var(--font);transition:background 220ms,border-color 220ms,transform 120ms;min-width:0;overflow:hidden}
+.cell:active{transform:scale(.95)}
+.cell.out{background:none;cursor:default;opacity:.3;pointer-events:none}
+.cell.past .n{color:var(--on-muted)}
+.cell .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px}
+.cell.today .n{background:var(--accent);color:var(--on-accent);font-weight:800}
+.cell.sel{background:color-mix(in srgb,var(--accent) 28%,var(--surface));border-color:var(--accent)}
+.cdots{display:flex;gap:3px;align-items:center;height:8px}
+.cdots i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block}
+.cdots i.o{background:var(--accent-2)}.cdots i.p{opacity:.5}
+.cdots b{font-size:9px;color:var(--on-muted);font-weight:700;line-height:1}
+.tags{display:none;width:100%;gap:2px;flex-direction:column;text-align:left}
+.tags span{font-size:11px;line-height:1.2;border-radius:6px;padding:2px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--accent) 24%,transparent);display:block}
+.tags span.o{background:color-mix(in srgb,var(--accent-2) 20%,transparent)}.tags span.p{opacity:.6}
+.tags em{font:700 10px var(--font);color:var(--on-muted);font-style:normal;padding-left:5px}
+.tabs .cell{aspect-ratio:auto;min-height:104px;align-items:flex-start;padding:6px}
+.tabs .cell .n{align-self:flex-start}.tabs .cdots{display:none}.tabs .tags{display:flex}
+.panel{padding:var(--s4) 0 0}
+.panel .ph{display:flex;align-items:center;gap:var(--s2);padding:0 var(--s4) var(--s2)}
+.panel .ph h3{font-size:17px;flex:1;min-width:0}.panel .ph h3 small{display:block;font-size:12px;font-weight:400;color:var(--on-muted);margin-top:2px}
+.pill.today{background:var(--accent);color:var(--on-accent);font-weight:700}
+.gh{padding:var(--s2) var(--s4) var(--s2);font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--on-muted);font-weight:700;display:flex;gap:8px;align-items:center}
+.rows{display:grid;gap:var(--s2);padding:0 var(--s4) var(--s2)}
+.rr{position:relative;display:flex;gap:var(--s3);background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-lg);padding:var(--s2);align-items:center;cursor:pointer;transition:background 220ms}
+.rr:hover{background:var(--surface-2)}
+.rr .poster{width:56px;flex:none;box-shadow:none;border-radius:10px}.rr .poster::after{display:none}.rr .poster.noimg .pt{padding-bottom:0;font-size:10px}
+.rr .bd{flex:1;min-width:0;display:grid;gap:3px}
+.rr h4{font-size:15px;font-weight:700;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rr .m{font-size:12px;color:var(--on-muted)}
+.rr .e{font-size:13px;color:var(--accent-2)}.rr .e.past{color:var(--on-muted)}
+.kind{font:800 10px var(--font);letter-spacing:.4px;text-transform:uppercase;border-radius:6px;padding:2px 6px;background:var(--surface-3);color:var(--on-bg);justify-self:start}
+.kind.pre{background:color-mix(in srgb,var(--accent) 35%,var(--surface-3))}
+.addcal{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface-2);color:var(--on-bg);flex:none;display:grid;place-items:center;cursor:pointer;margin-right:2px}
+.addcal:hover{background:var(--surface-3)}
+.hid{padding:0 var(--s4) var(--s3);font-size:12px;color:var(--on-muted);display:flex;gap:8px;align-items:center}
+.bigstate{display:grid;justify-items:center;text-align:center;gap:10px;padding:28px var(--s4);max-width:420px;margin:0 auto}
+.bigstate .ic{width:72px;height:72px;border-radius:50%;background:#2B2660;color:#CFC8FF;display:grid;place-items:center}.bigstate .ic svg{width:36px;height:36px}
+.bigstate h3{font-size:18px}.bigstate p{font-size:14px;color:var(--on-muted);line-height:1.45}
+.bigstate.sm{padding:16px var(--s4)}.bigstate.sm .ic{width:48px;height:48px}.bigstate.sm .ic svg{width:24px;height:24px}
+.bigstate .btns{border:1px solid var(--outline);background:var(--surface-2);color:var(--on-bg);font:700 13px var(--font);border-radius:999px;height:44px;padding:0 22px;cursor:pointer}
+/* two-pane (landscape): grid left, day panel right, each scrolls on its own */
+.land .main{overflow:hidden;display:flex;padding-bottom:0}
+.land .lp{flex:1.15;min-width:0;overflow-y:auto;padding-bottom:var(--s4)}
+.land .rp{flex:1;min-width:0;overflow-y:auto;border-left:1px solid var(--outline);padding-bottom:var(--s5)}
+.land .panel{padding-top:var(--s3)}
+.land.short .cell{aspect-ratio:auto;height:38px;padding:2px;gap:1px}.land.short .cell .n{width:20px;height:20px;font-size:12px}
+.land:not(.wide) .bottom-nav{display:none}
+.wide .calbar,.wide .monthnav,.wide .key{padding-left:var(--s5)}.wide .cal{padding:0 var(--s5)}.wide .panel .ph,.wide .gh,.wide .rows,.wide .hid{padding-left:var(--s5);padding-right:var(--s5)}
+.wide .rr .poster{width:64px}
+</style></head><body>
+<div class="viewer-bar" id="bar">
+ <span class="grp"><b>Device</b><button data-k="dev" data-v="small">Small phone</button><button data-k="dev" data-v="large">Large phone</button><button data-k="dev" data-v="tablet">Tablet</button></span>
+ <span class="grp"><b>Orientation</b><button data-k="ori" data-v="p">Portrait</button><button data-k="ori" data-v="l">Landscape</button></span>
+ <span class="grp"><b>Section</b><button data-k="sec" data-v="tv">TV Shows</button><button data-k="sec" data-v="mv">Movies</button></span>
+ <span class="grp"><b>State</b><button data-k="st" data-v="month">Month + day</button><button data-k="st" data-v="dayempty">Empty day</button><button data-k="st" data-v="loading">Loading</button><button data-k="st" data-v="empty">Empty month</button><button data-k="st" data-v="offline">Offline</button><button data-k="st" data-v="filters">Filters</button></span>
+ <span class="grp"><b>Flow</b><button data-k="st" data-v="more">1 Entry (More)</button><button data-k="st" data-v="export">2 Export sheet</button><button data-k="st" data-v="chooser">3 Share to calendar</button><button data-k="st" data-v="done">4 Done</button><button data-k="st" data-v="nothing">Export, nothing</button></span>
+ <span id="dim"></span>
+</div>
+<div class="fit"><div id="holder"><div class="device" id="dev">
+ <div class="app"><nav class="app-nav" id="rail"></nav><div class="stack"><div class="main" id="view"></div><nav class="bottom-nav" id="bnav"></nav></div></div>
+ <div id="over"></div><div class="toast" id="toast"></div>
+</div></div></div>
+<div class="legend" id="legend"></div>
+<script>
+const svg=p=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">${p}</svg>`;
+const I={home:svg('<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
+ liked:svg('<path d="M2 10h4v11H2zM6 10l4-8c2 0 3 1 3 3l-1 4h7a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 1H6"/>'),
+ later:svg('<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>'),
+ more:svg('<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>'),
+ cal:svg('<path d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3zM5 9v10h14V9zm2 2h4v4H7z"/>'),
+ calplus:svg('<path d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3zM5 9v10h14V9zm6 1h2v3h3v2h-3v3h-2v-3H8v-2h3z"/>'),
+ filt:svg('<path d="M3 5h18l-7 8v6l-4-2v-4z"/>'),
+ back:svg('<path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/>'),
+ prev:svg('<path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/>'),next:svg('<path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/>'),
+ dis:svg('<path d="M22 14h-4V3h4zM18 14l-4 8c-2 0-3-1-3-3l1-4H4a2 2 0 0 1-2-2l2-7a2 2 0 0 1 2-1h12"/>'),
+ col:svg('<path d="M4 6h2v14h14v2H4zM8 2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/>'),
+ ex:svg('<path d="M12 3l5 5h-3.5v6h-3V8H7zM5 16h14v5H5z"/>'),
+ gear:svg('<circle cx="12" cy="12" r="4"/><path d="M11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4z"/>')};
+const g=i=>{const h=(i*47)%360;return `linear-gradient(160deg,hsl(${h} 45% 32%),hsl(${(h+50)%360} 50% 16%))`};
+const TODAY='2026-11-17';
+/* sample release data: [date, title, liked(1/0), poster seed, kind (ep | pre = new series premiere | mv), episode text, service, genre] */
+const R={tv:[
+ ['2026-10-29','Severance',1,1,'ep','Season 2, Episode 2','Apple TV+','Drama'],
+ ['2026-11-03','Severance',1,1,'ep','Season 2, Episode 3','Apple TV+','Drama'],
+ ['2026-11-03','Fallout',0,2,'ep','Season 2, Episode 2','Prime Video','Action'],
+ ['2026-11-10','Severance',1,1,'ep','Season 2, Episode 4','Apple TV+','Drama'],
+ ['2026-11-12','Slow Horses',1,3,'ep','Season 5, Episode 1','Apple TV+','Thriller'],
+ ['2026-11-14','Fallout',0,2,'ep','Season 2, Episode 3','Prime Video','Action'],
+ ['2026-11-17','Severance',1,1,'ep','Season 2, Episode 5','Apple TV+','Drama'],
+ ['2026-11-19','Slow Horses',1,3,'ep','Season 5, Episode 2','Apple TV+','Thriller'],
+ ['2026-11-21','Silo',1,4,'ep','Season 3, Episode 1','Apple TV+','Science-Fiction'],
+ ['2026-11-21','Fallout',0,2,'ep','Season 2, Episode 4','Prime Video','Action'],
+ ['2026-11-21','Ripley',0,5,'pre','Season 2, Episode 1','Netflix','Crime'],
+ ['2026-11-21','Foundation',0,6,'ep','Season 4, Episode 1','Apple TV+','Science-Fiction'],
+ ['2026-11-24','Severance',1,1,'ep','Season 2, Episode 6','Apple TV+','Drama'],
+ ['2026-11-26','Paradise',0,7,'pre','Season 1, Episode 1','Hulu','Drama'],
+ ['2026-11-28','The Bear',1,8,'ep','Season 5, Episode 1','Hulu','Comedy'],
+ ['2026-12-03','Silo',1,4,'ep','Season 3, Episode 2','Apple TV+','Science-Fiction'],
+ ['2026-12-10','Silo',1,4,'ep','Season 3, Episode 3','Apple TV+','Science-Fiction'],
+ ['2026-12-12','Andor',0,9,'pre','Season 3, Episode 1','Disney+','Adventure']],
+ mv:[
+ ['2026-11-13','Past Lives 2',1,10,'mv','','Streaming service','Romance'],
+ ['2026-11-20','Sunrise on the Reaping',0,11,'mv','','Streaming service','Action'],
+ ['2026-11-26','Hoppers',0,12,'mv','','Streaming service','Comedy'],
+ ['2026-11-26','Dune: Part Three',1,13,'mv','','Streaming service','Sci-Fi'],
+ ['2026-12-18','Avengers: Doomsday',0,14,'mv','','Streaming service','Action']]};
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const S={dev:'small',ori:'p',sec:'tv',st:'month',ym:[2026,10],sel:'2026-11-21',offline:false,loading:false,panel:false,sheet:'',toast:'',scope:'liked',period:'month',svc:[],gen:[]};
+const DEV={small:[360,640],large:[412,915],tablet:[800,1280]};
+const q=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const SECN={tv:'TV Shows',mv:'Movies'};
+function fdate(k,long){const [y,m,d]=k.split('-').map(Number);const w=DAY[new Date(Date.UTC(y,m-1,d)).getUTCDay()];return `${w} ${d} ${MON[m-1].slice(0,3)}${long?' '+y:''}`}
+const filtersOn=()=>S.svc.length+S.gen.length;
+/* Liked titles ignore filters (existing rule); filters only narrow "More to watch" */
+function passes(r){if(r[2])return true;if(S.sec==='tv'&&S.svc.length&&!S.svc.includes(r[6]))return false;if(S.gen.length&&!S.gen.includes(r[7]))return false;return true}
+const allOf=k=>R[S.sec].filter(r=>r[0]===k);
+const shownOf=k=>allOf(k).filter(passes);
+function nav(){const it=[['home','Home'],['liked','Liked'],['later','Watch later'],['more','More']],ic={home:I.home,liked:I.liked,later:I.later,more:I.more};
+ const h=it.map(([i,l])=>`<a class="nav-item ${i==='more'?'active':''}"><span class="ic">${ic[i]}</span><span class="lb">${l}</span></a>`);
+ q('#bnav').innerHTML=h.join('');q('#rail').innerHTML=h.slice(0,3).join('')+`<span style="margin-top:auto;width:100%;display:flex">${h[3]}</span>`}
+function topbar(){return `<div class="screen-bar"><button class="icon-btn" aria-label="Back">${I.back}</button><h2>Release calendar</h2>
+ <button class="icon-btn ${S.panel||filtersOn()?'on':''}" data-act="panel" aria-label="Filters">${I.filt}${filtersOn()?`<span class="dot">${filtersOn()}</span>`:''}</button>
+ <button class="icon-btn" data-act="export" aria-label="Add to calendar">${I.calplus}</button></div>`}
+function panelChips(){const svc=['Netflix','HBO','Apple TV+','Prime Video','Disney+','Hulu'],gen=S.sec==='tv'?['Drama','Comedy','Thriller','Science-Fiction','Crime']:['Action','Comedy','Sci-Fi','Romance'];
+ const c=(a,x,t)=>`<button class="chip ${a.includes(x)?'on':''}" data-t="${t}" data-v="${x}">${x}</button>`;
+ return `<div class="filters ${S.panel?'open':''}"><div><div class="filter-card">${S.sec==='tv'?`<div><h4>Network / service</h4><div class="chips">${svc.map(x=>c(S.svc,x,'svc')).join('')}</div></div>`:''}<div><h4>Genre</h4><div class="chips">${gen.map(x=>c(S.gen,x,'gen')).join('')}</div></div>
+ <button class="btn-block" data-act="clear">Clear all filters</button><p style="font-size:11px;color:var(--on-muted)">Same filters as Home. They only narrow "More to watch"; your Liked titles always show.</p></div></div></div>`}
+function head(){const [y,m]=S.ym;
+ return topbar()+(S.offline?`<div class="offline">Offline - showing saved data</div>`:'')+
+ `<div class="calbar"><div class="seg" data-v="${S.sec==='tv'?'tv':'movies'}"><span class="thumb"></span><button class="${S.sec==='tv'?'on':''}" data-sec="tv">TV Shows</button><button class="${S.sec==='mv'?'on':''}" data-sec="mv">Movies</button></div><span class="sp"></span><button class="tchip" data-act="today">Today</button></div>`+panelChips()+
+ `<div class="monthnav"><button class="icon-btn" data-nav="-1" aria-label="Previous month" ${y===2026&&m===4?'disabled':''}>${I.prev}</button><h3>${MON[m]} ${y}</h3><button class="icon-btn" data-nav="1" aria-label="Next month">${I.next}</button></div>
+ <div class="key"><span><i class="dt"></i>${S.sec==='tv'?'Episode of a Liked show':'Liked movie'}</span><span><i class="dt o"></i>More to watch</span><span><i class="dt p"></i>Already out</span></div>`}
+const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<span>${d}</span>`).join('');
+function grid(){const [y,m]=S.ym,first=(new Date(Date.UTC(y,m,1)).getUTCDay()+6)%7,n=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+ if(S.loading)return `<div class="cal"><div class="dow">${DOW}</div><div class="days">${Array(35).fill('<div class="cell sk" style="border:0"></div>').join('')}</div></div>`;
+ let h='';for(let i=0;i<first;i++)h+='<div class="cell out"></div>';
+ for(let d=1;d<=n;d++){const k=key(y,m,d),ev=shownOf(k),past=k<TODAY,
+  dots=ev.slice(0,3).map(r=>`<i class="${r[2]?'':'o'} ${past?'p':''}"></i>`).join('')+(ev.length>3?`<b>+${ev.length-3}</b>`:''),
+  tags=ev.slice(0,2).map(r=>`<span class="${r[2]?'':'o'} ${past?'p':''}">${r[1]}</span>`).join('')+(ev.length>2?`<em>+${ev.length-2} more</em>`:''),
+  lab=`${fdate(k,1)}, ${ev.length?ev.length+' releases':'no releases'}`;
+  h+=`<button class="cell ${k===TODAY?'today':''} ${k===S.sel?'sel':''} ${past?'past':''}" data-day="${k}" aria-label="${lab}"><span class="n">${d}</span><span class="cdots">${dots}</span><span class="tags">${tags}</span></button>`}
+ const tail=(7-(first+n)%7)%7;for(let i=0;i<tail;i++)h+='<div class="cell out"></div>';
+ return `<div class="cal ${S.dev==='tablet'?'tabs':''}"><div class="dow">${DOW}</div><div class="days">${h}</div></div>`}
+function row(r){const past=r[0]<TODAY;
+ const kind=r[4]==='pre'?'<span class="kind pre">New series</span>':r[4]==='mv'?'<span class="kind">Movie</span>':'';
+ const e=r[4]==='mv'?`<div class="e ${past?'past':''}">${past?'Released':'Release day'}</div>`:`<div class="e ${past?'past':''}">${past?'Aired: ':''}${r[5]}</div>`;
+ return `<div class="rr"><div class="poster noimg" style="--g:${g(r[3])}"><span class="pt">${r[1]}</span></div><div class="bd">${kind}<h4>${r[1]}</h4><div class="m">${r[6]} - ${r[7]}</div>${e}</div><button class="addcal" data-act="addone" data-n="${r[1]}" aria-label="Add ${r[1]} to calendar">${I.calplus}</button></div>`}
+function dayPanel(){const k=S.sel;if(S.loading)return `<div class="panel"><div class="sk" style="height:20px;width:160px;margin:0 16px 12px"></div><div class="rows"><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div></div></div>`;
+ const all=allOf(k),ev=all.filter(passes),hid=all.length-ev.length,lk=ev.filter(r=>r[2]),ot=ev.filter(r=>!r[2]);
+ const past=k<TODAY,tdy=k===TODAY,tv=S.sec==='tv';
+ let h=`<div class="panel"><div class="ph"><h3>${fdate(k,1)}<small>${ev.length?`${ev.length} ${ev.length===1?'release':'releases'}`:'No releases'}${past?' - already out':''}</small></h3>${tdy?'<span class="pill today">Today</span>':''}</div>`;
+ if(lk.length)h+=`<div class="gh"><i class="dt"></i>${tv?'Your Liked shows':'Your Liked movies'}</div><div class="rows">${lk.map(row).join('')}</div>`;
+ if(ot.length)h+=`<div class="gh"><i class="dt o"></i>More to watch</div><div class="rows">${ot.map(row).join('')}</div>`;
+ if(!ev.length)h+=`<div class="bigstate sm"><div class="ic">${I.cal}</div><h3>Nothing on this day</h3><p>${hid?`${hid} hidden by your filters.`:`No ${tv?'episodes or premieres':'movie releases'} are known for ${fdate(k,0)}.`}</p></div>`;
+ else if(hid)h+=`<div class="hid">${hid} more hidden by your filters <button class="more" data-act="panel">Show filters</button></div>`;
+ return h+`</div>`}
+function monthEmpty(){const tv=S.sec==='tv';return `<div class="bigstate"><div class="ic">${I.cal}</div><h3>Nothing known for ${MON[S.ym[1]]}</h3><p>${tv?'Release dates show up here once they are published. Like more shows to see their next episodes.':'Movie release dates show up here once they are known.'}</p><button class="btns" data-nav="-9">Go to the next month with releases</button></div>`}
+function view(){const [y,m]=S.ym;const empty=!S.loading&&R[S.sec].every(r=>!r[0].startsWith(`${y}-${pad(m+1)}`));
+ const body=grid();
+ const scan=S.loading?`<div class="scan"><div class="scan-bar"><span class="spin"></span><span>Loading release dates...</span><span class="bar"><i style="width:40%"></i></span></div></div>`:'';
+ const right=empty?monthEmpty():dayPanel();
+ return S.ori==='l'?`<div class="lp">${head()}${scan}${body}</div><div class="rp">${right}</div>`:head()+scan+body+right}
+function exportCount(){const [y,m]=S.ym;let a=S.period==='month'?R[S.sec].filter(r=>r[0].startsWith(`${y}-${pad(m+1)}`)):R[S.sec].filter(r=>r[0]>=TODAY&&r[0]<'2027-02-18');
+ return (S.scope==='liked'?a.filter(r=>r[2]):a.filter(passes)).length}
+function sheet(){const tv=S.sec==='tv',cnt=exportCount();
+ if(S.sheet==='more')return `<div class="scrim" data-act="close"></div><div class="sheet"><div class="grab"></div>
+ <div class="mrow"><span class="tile">${I.dis}</span><div><b>Disliked</b><small>3 titles</small></div></div>
+ <div class="mrow"><span class="tile">${I.col}</span><div><b>Collections</b><small>4 collections</small></div></div>
+ <div class="mrow" data-act="open"><span class="tile">${I.cal}</span><div><b>Release calendar</b><small>Month view of what is coming</small></div></div>
+ <div class="mrow"><span class="tile">${I.ex}</span><div><b>Export and import</b><small>Lists and collections</small></div></div>
+ <div class="mrow"><span class="tile">${I.gear}</span><div><b>Settings</b><small>Mobile data, navigation</small></div></div></div>`;
+ if(S.sheet==='export'||S.sheet==='nothing'){const none=S.sheet==='nothing'||cnt===0;
+  const o=(on,t,s,a,v)=>`<div class="opt ${on?'on':''}" data-opt="${a}" data-v="${v}"><span class="rd"></span><div>${t}<small>${s}</small></div></div>`;
+  return `<div class="scrim" data-act="close"></div><div class="sheet"><div class="grab"></div><h3>Add to calendar</h3><div class="sub">${SECN[S.sec]} - ${none?'nothing to add':cnt+' events'}</div>
+  <div class="grph">What to add</div>${o(S.scope==='liked',tv?'Liked shows only':'Liked movies only','Episodes and releases of your Liked titles','scope','liked')}${o(S.scope==='all','Everything shown','Also "More to watch", with your filters applied','scope','all')}
+  <div class="grph">Period</div>${o(S.period==='month','This month',`${MON[S.ym[1]]} ${S.ym[0]}`,'period','month')}${o(S.period==='3','Next 3 months','From today','period','3')}
+  <div class="note">Creates a calendar file with all-day events. Open it with Google Calendar or any calendar app. Nothing is synced and no sign-in is needed. Adding the same file again updates the events instead of duplicating them.</div>
+  <button class="btnp" data-act="mkfile" ${none?'disabled':''}>${none?'Nothing to add for this choice':'Create calendar file'}</button><button class="btnt" data-act="close">Cancel</button></div>`}
+ if(S.sheet==='chooser')return `<div class="scrim" data-act="close"></div><div class="sheet"><div class="grab"></div><h3>Open with</h3><div class="sub">Android's own chooser, not part of the app</div>
+  <div class="chooser"><div class="ap"><i style="background:#4285F4"></i>Calendar</div><div class="ap"><i style="background:#7B8397"></i>Other calendar app</div><div class="ap"><i style="background:#34A853"></i>Save to files</div><div class="ap"><i style="background:#EA4335"></i>Email</div></div>
+  <div class="note">The calendar app then shows its own "Add ${cnt} events?" screen where the owner picks the account and calendar. Back in the app: snackbar "Calendar file ready".</div></div>`;
+ return ''}
+function render(){const [w0,h0]=DEV[S.dev],land=S.ori==='l',w=land?h0:w0,h=land?w0:h0,d=q('#dev');
+ d.style.setProperty('--w',w+'px');d.style.setProperty('--h',h+'px');d.classList.toggle('short',h<500);d.classList.toggle('wide',w>=600);d.classList.toggle('land',land);
+ const sc=Math.min(1,(innerWidth-48)/(w+16),(innerHeight-150)/(h+16));d.style.transform=`scale(${sc})`;q('#holder').style.cssText=`width:${(w+16)*sc}px;height:${(h+16)*sc}px`;q('#dim').textContent=`${w} x ${h} dp, scale ${Math.round(sc*100)}%`;
+ document.querySelectorAll('#bar button[data-k]').forEach(b=>b.classList.toggle('cur',S[b.dataset.k]===b.dataset.v));
+ nav();const sv=q('#view').scrollTop;q('#view').innerHTML=view();q('#view').scrollTop=sv;
+ q('#over').innerHTML=sheet();const t=q('#toast');t.innerHTML=S.toast;t.classList.toggle('show',!!S.toast);legend()}
+function preset(v){S.st=v;S.offline=S.loading=S.panel=false;S.sheet='';S.toast='';S.ym=[2026,10];S.sel=S.sec==='mv'?'2026-11-26':'2026-11-21';S.svc=[];S.gen=[];S.scope='liked';S.period='month';
+ if(v==='dayempty')S.sel='2026-11-18';
+ if(v==='loading')S.loading=true;
+ if(v==='empty'){S.ym=[2027,0];S.sel='2027-01-05'}
+ if(v==='offline')S.offline=true;
+ if(v==='filters'){S.panel=true;S.svc=S.sec==='tv'?['Apple TV+']:[];S.gen=S.sec==='mv'?['Comedy']:[]}
+ if(v==='more')S.sheet='more';if(v==='export')S.sheet='export';if(v==='chooser')S.sheet='chooser';
+ if(v==='done')S.toast='Calendar file ready<button data-act="close">OK</button>';
+ if(v==='nothing'){S.sheet='nothing';S.scope='all';S.ym=[2027,0]}}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-k],[data-act],[data-sec],[data-day],[data-nav],[data-t],[data-opt]');if(!t)return;
+ if(t.dataset.k){if(t.dataset.k==='st')preset(t.dataset.v);else{S[t.dataset.k]=t.dataset.v;if(t.dataset.k==='sec')preset(S.st)}render();return}
+ if(t.dataset.sec){S.sec=t.dataset.sec;S.sel=S.sec==='mv'?'2026-11-26':'2026-11-21';render();return}
+ if(t.dataset.day){S.sel=t.dataset.day;render();return}
+ if(t.dataset.nav){const n=+t.dataset.nav;if(n===-9){S.ym=[2026,11];S.sel='2026-12-12'}else{let [y,m]=S.ym;m+=n;if(m<0){m=11;y--}if(m>11){m=0;y++}S.ym=[y,m];S.sel=key(y,m,1)}S.loading=false;render();return}
+ if(t.dataset.t){const a=t.dataset.t==='svc'?S.svc:S.gen,i=a.indexOf(t.dataset.v);i<0?a.push(t.dataset.v):a.splice(i,1);render();return}
+ if(t.dataset.opt){S[t.dataset.opt]=t.dataset.v;if(S.sheet==='nothing')S.sheet='export';render();return}
+ const a=t.dataset.act;
+ if(a==='panel')S.panel=!S.panel;if(a==='clear'){S.svc=[];S.gen=[]}
+ if(a==='today'){S.ym=[2026,10];S.sel=TODAY}
+ if(a==='export')S.sheet='export';if(a==='close'){S.sheet='';S.toast=''}
+ if(a==='open')S.sheet='';
+ if(a==='mkfile')S.sheet='chooser';
+ if(a==='addone'){S.toast=`Opening your calendar for ${t.dataset.n}`;setTimeout(()=>{S.toast='';render()},3000)}
+ render()});
+function legend(){q('#legend').innerHTML=`<h2>Release calendar: what to review</h2><ul>
+ <li><b>Entry point:</b> a new row "Release calendar" in the More menu (between Collections and Export and import, styled exactly like the other rows: no tag, no dotted border). The bottom bar / rail stays Home, Liked, Watch later, More (More stays highlighted, as for Settings). Pushed page with a back arrow; back returns to where More was opened. No new top-level tab. Try "1 Entry (More)".</li>
+ <li><b>Month grid:</b> Monday-first (follows the device setting), month title with prev / next arrows (44dp) and a "Today" chip. Cell = day number plus up to 3 dots, "+n" beyond. Violet dot = episode of a Liked show (Liked movie in Movies); blue dot = More to watch; dots at 50% = already out. Today = filled accent number; selected = accent tint and border. Tablet cells are taller and show up to 2 title chips ("+3 more") instead of dots. Each cell has a spoken label ("Fri 21 Nov 2026, 4 releases"); colour is never the only cue because the day panel names the groups.</li>
+ <li><b>Day selection:</b> tap a day (state kept across rotation; opening the page selects today). Portrait: the panel sits under the grid and scrolls into view if off-screen. Landscape (phone and tablet): two panes, grid left, day panel right, each scrolling on its own. Panel header = full date, count, "Today" pill. Groups: "Your Liked shows" (movies: "Your Liked movies") first, then "More to watch". Row = poster, name (2 lines), service - genre, episode text (blue "Season 3, Episode 1"; muted "Aired: ..." for past days), badge "New series" or "Movie", and a 44dp add-to-calendar button. Tap row opens the title detail (like / watch later live there). Day change cross-fades the panel 220ms; month change slides the grid 8dp and fades 220ms.</li>
+ <li><b>Section and filters:</b> same TV Shows | Movies toggle as everywhere, shared with Home; only that section's releases are shown. The filter button reuses the Home FilterPanel and the SAME stored filters. Existing rule kept: Liked titles ignore filters, filters only narrow "More to watch" (line "2 more hidden by your filters" with Show filters). In Movies the service group is hidden. The calendar runs no scan of its own; it reads saved data (see assumptions).</li>
+ <li><b>States:</b> Loading = skeleton cells with shimmer plus the thin scan bar "Loading release dates...". Empty month = full grid without markers plus a state with calendar icon, "Nothing known for January" and "Go to the next month with releases". Empty day = small state "Nothing on this day" (mentions filters if they hid something). Offline = the existing amber line "Offline - showing saved data", everything works from saved data. Range: 6 months back, unlimited forward (sparse beyond about 3 months).</li>
+ <li><b>Export flow:</b> (1) calendar-plus button in the top bar opens "Add to calendar" (bottom sheet on phones, centred card on tablet and phone landscape): What to add (Liked only (default) / Everything shown, filters applied), Period (This month / Next 3 months), live count in the subtitle, one-line explanation, primary "Create calendar file" (disabled with "Nothing to add for this choice" at 0 events). (2) Android's chooser opens the .ics file: Google Calendar or any calendar app. (3) That app shows its own import screen; back in Nudge a snackbar "Calendar file ready". Per row, the 44dp calendar-plus button opens the calendar app's new-event screen prefilled for just that title (snackbar "Opening your calendar for ..."), no sheet, no permission.</li>
+ <li><b>Motion:</b> sheet slide-up 280ms with scrim fade 220ms, cell press scale .95 (120ms), filter panel expand 280ms, skeleton shimmer 1.3s. Honours reduced motion.</li></ul>
+ <h2>Export: what is possible on Android with no API key and no sign-in</h2><table><tr><th>Option</th><th>How</th><th>Permission / sign-in</th><th>Pros / cons</th></tr>
+ <tr><td>A. Add-to-calendar intent, one title</td><td><code>Intent.ACTION_INSERT</code> on <code>CalendarContract.Events.CONTENT_URI</code> with title, all-day date, description</td><td>None / none</td><td>Opens the owner's calendar app (Google Calendar) prefilled; owner taps Save and picks the account. One event at a time.</td></tr>
+ <tr><td>B. .ics file, many titles</td><td>Write a text/calendar file to the app cache, expose with FileProvider, <code>ACTION_VIEW</code> / share chooser. Stable <code>UID</code> per episode so re-import updates instead of duplicating.</td><td>None (no storage permission) / none</td><td>Bulk (a month or 3 months) in one go; Google Calendar shows its import dialog; works with any calendar app. Static snapshot: new dates need another export.</td></tr>
+ <tr><td>C. Write events directly</td><td><code>CalendarContract.Events</code> insert via the content provider into an existing calendar</td><td>Runtime WRITE_CALENDAR (and READ to pick a calendar) / no sign-in</td><td>One tap, could stay current, but needs a permission prompt, calendar picker, duplicate and removal handling; heavy for a personal app.</td></tr>
+ <tr><td>D. Google Calendar API</td><td>REST with OAuth</td><td>Google sign-in plus a Cloud project key</td><td>Ruled out (violates no keys / no sign-in).</td></tr></table>
+ <p><span class="rec">Recommendation: A + B.</span> A per row for "remind me about this one"; B (the Add to calendar sheet) for a month or 3 months. All-day events, since saved data mostly has only a date. Event title "Silo - S3E1" (movie: "Dune: Part Three"), description "Season 3, Episode 1 - Streaming service". No alarm set (the calendar app's default applies). No data-provider name appears anywhere. Skip C and D.</p>
+ <h2>Data assumptions to flag</h2><ul><li>Liked shows: the calendar needs ALL known dated episodes in the visible range, not just the next one the widget uses (a cache query; nothing new fetched).</li><li>"More to watch": TV = dated episodes and premieres already in scanned catalog data; Movies = release dates in scanned catalog data. Coverage equals scan coverage (top titles), so far-future months are often sparse, hence the empty-month state. A new "all upcoming releases" fetch is NOT assumed.</li><li>Movie service is mostly unknown ("Streaming service"); a cinema date may not be a streaming date, so the label stays "Release day".</li></ul>
+ <h2>Open questions (resolved by the owner 2026-11-17: More menu only; Liked only default; no reminders; show More to watch)</h2><ol style="margin-left:18px"><li>Entry point: More menu only (suggested) or also a calendar icon on the Home top bar?</li><li>Export default: Liked only (suggested) or everything shown?</li><li>Reminder in exported events: none (suggested) or an alert at 9:00 on the release day?</li><li>Show "More to watch" (not Liked) in the calendar at all? Suggested yes: it is the discovery part.</li></ol>`}
+window.addEventListener('resize',render);preset('month');render();
+</script></body></html>

@@ -153,3 +153,9 @@ No new colour tokens (notice uses the Warning note colours, switch is the existi
 
 ## Watch later tools (sort/genre REVERTED 2026-11-17; strip kept)
 Sort/Genre chips, the genre panel and the runtime field were removed again at the owner's request. Kept: the **auto-hide strip**: while auto-hide has hidden the bar off Home, a solid 16dp strip (Surface, 1dp Outline, 36x4dp handle; 16dp wide on the left with a rail) is part of the layout; a revealed bar slides over it. The touch zone is NO LONGER 48dp (owner request 2026-11-17): only the visible strip reacts to the tap or slide-up reveal; taps just above it go to the page.
+
+## Release calendar (docs/designs/release-calendar/, approved 2026-11-17)
+- Reached from a "Release calendar" row in the More menu, styled like the other rows with no tag or highlight (pushed page, back arrow, More stays highlighted). Top bar: back, title, Filter button (same Home filters), "Add to calendar" button.
+- Month grid: Monday-first (device setting), 7 columns, cell 12dp radius, surface fill. Today = filled accent day number; selected = accent 28% tint + accent border. Markers: violet dot (accent) = episode of a Liked show / Liked movie, blue dot (accentSecondary) = other upcoming title, dots 50% opacity = already out; max 3 dots then "+n". Tablet: 2 title chips per cell. Month nav arrows 44dp, "Today" chip 36dp.
+- Day panel: full date + count, groups "Your Liked shows/movies" then "More to watch"; compact release row (56-64dp poster, name 2 lines, service - genre, blue episode text, "New series"/"Movie" badge, 44dp add-to-calendar button). Landscape = two panes (grid | day panel). Liked titles ignore filters, filters narrow "More to watch" only.
+- Add to calendar sheet: radio groups (what, period), live event count, info note, primary "Create calendar file" (.ics via FileProvider, all-day events, stable UIDs; no permission, no sign-in). Per-row button uses the calendar app's insert intent.
