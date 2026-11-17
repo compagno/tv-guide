@@ -195,6 +195,14 @@ class FakeUserPreferencesStore(initial: UserPreferences = UserPreferences()) : U
         state.value = state.value.copy(appearance = appearance)
     }
 
+    override suspend fun setWatchlistSort(page: com.tvguide.app.domain.tracking.TrackingList, sort: com.tvguide.app.domain.watchlist.WatchlistSort) {
+        state.value = state.value.copy(watchlistSorts = state.value.watchlistSorts + (page to sort))
+    }
+
+    override suspend fun setWatchlistGenres(page: com.tvguide.app.domain.tracking.TrackingList, kind: TitleKind, genres: Set<String>) {
+        state.value = state.value.copy(watchlistGenreSelections = state.value.watchlistGenreSelections + ((page to kind) to genres))
+    }
+
     private var lastSeenWifi: Boolean? = null
 
     /** Mirrors the real store: a change of Wi-Fi availability (not the first sighting) clears the dismissal. Real behaviour across restarts is covered in SettingsPreferencesTest. */

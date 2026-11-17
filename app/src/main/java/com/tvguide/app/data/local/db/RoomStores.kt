@@ -19,6 +19,7 @@ import com.tvguide.app.domain.scan.ScanLog
 import com.tvguide.app.domain.scan.ScanRequest
 import com.tvguide.app.domain.scan.TitleCache
 import com.tvguide.app.domain.service.ServiceCache
+import com.tvguide.app.domain.watchlist.RuntimeSink
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
@@ -66,7 +67,9 @@ class RoomTasteStore(private val dao: TasteDao) : TasteStore {
     }
 
     override suspend fun upsert(entry: TasteEntry) {
-        dao.upsert(entry.title.toTasteEntity(entry.taste, entry.addedAt.toEpochMilli()))
+        // A refresh without a runtime keeps the one already saved.
+        val runtime = entry.title.runtimeMinutes ?: dao.runtimeOf(entry.title.id)
+        dao.upsert(entry.title.copy(runtimeMinutes = runtime).toTasteEntity(entry.taste, entry.addedAt.toEpochMilli()))
     }
 
     override suspend fun delete(id: String) = dao.delete(id)
@@ -79,7 +82,9 @@ class RoomWatchLaterStore(private val dao: WatchLaterDao) : WatchLaterStore {
     }
 
     override suspend fun upsert(entry: WatchLaterEntry) {
-        dao.upsert(entry.title.toWatchLaterEntity(entry.addedAt.toEpochMilli()))
+        // A refresh without a runtime keeps the one already saved.
+        val runtime = entry.title.runtimeMinutes ?: dao.runtimeOf(entry.title.id)
+        dao.upsert(entry.title.copy(runtimeMinutes = runtime).toWatchLaterEntity(entry.addedAt.toEpochMilli()))
     }
 
     override suspend fun delete(id: String) = dao.delete(id)
@@ -142,4 +147,13 @@ class RoomCreditsStore(private val dao: PersonCreditsDao) : CreditsStore {
             savedAtMillis = saved.savedAt.toEpochMilli(),
         ),
     )
+}
+
+/** [RuntimeSink] on top of Room: fills the runtime on the cache, Liked and Watch later rows of one title (only where it is missing). */
+class RoomRuntimeSink(private val db: AppDatabase) : RuntimeSink {
+    override suspend fun fill(id: String, minutes: Int) {
+        db.cachedTitleDao().setRuntime(id, minutes)
+        db.tasteDao().setRuntime(id, minutes)
+        db.watchLaterDao().setRuntime(id, minutes)
+    }
 }

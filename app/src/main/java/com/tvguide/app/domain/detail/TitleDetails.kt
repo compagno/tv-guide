@@ -4,6 +4,7 @@ import com.tvguide.app.domain.model.Episode
 import com.tvguide.app.domain.model.Title
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.NetworkStatus
+import com.tvguide.app.domain.watchlist.RuntimeSink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -89,6 +90,8 @@ class TitleDetailsRepository(
     private val store: TitleDetailsStore,
     private val network: NetworkStatus,
     private val clock: Clock,
+    /** Told the runtime of every freshly loaded title, so saved Liked / Watch later rows get it (sorting by runtime). */
+    private val runtimeSink: RuntimeSink? = null,
 ) {
     /**
      * The states of one load, in order. [allowMobileData] covers this one load only.
@@ -108,6 +111,7 @@ class TitleDetailsRepository(
             emit(DetailsState.Failed(saved))
         } else {
             saveQuietly(SavedTitleDetails(fresh, clock.instant()))
+            fresh.runtimeMinutes?.let { fillRuntimeQuietly(ref.id, it) }
             emit(DetailsState.Loaded(fresh))
         }
     }
@@ -128,6 +132,17 @@ class TitleDetailsRepository(
     private suspend fun saveQuietly(copy: SavedTitleDetails) {
         try {
             store.save(copy)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (problem: Exception) {
+            // ignored on purpose: see the comment above
+        }
+    }
+
+    /** Filling the runtime is a bonus; a failure must never affect the screen. */
+    private suspend fun fillRuntimeQuietly(id: String, minutes: Int) {
+        try {
+            runtimeSink?.fill(id, minutes)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (problem: Exception) {

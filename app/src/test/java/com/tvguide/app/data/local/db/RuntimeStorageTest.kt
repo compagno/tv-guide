@@ -98,4 +98,30 @@ class RuntimeStorageTest {
         db.watchLaterDao().setRuntime("nope", 10)
         assertEquals(emptyList<WatchLaterEntry>(), RoomWatchLaterStore(db.watchLaterDao()).observeAll().first())
     }
+
+    @Test
+    fun `a refresh without a runtime never wipes a saved one`() = runBlocking {
+        val cache = RoomTitleCache(db.cachedTitleDao())
+        cache.replaceAll(TitleKind.TV, listOf(full))
+        cache.replaceAll(TitleKind.TV, listOf(full.copy(runtimeMinutes = null)))
+        assertEquals(50, cache.load(TitleKind.TV).single().runtimeMinutes)
+
+        val later = RoomWatchLaterStore(db.watchLaterDao())
+        later.upsert(WatchLaterEntry(full, Instant.EPOCH))
+        later.upsert(WatchLaterEntry(full.copy(runtimeMinutes = null), Instant.EPOCH))
+        assertEquals(50, later.observeAll().first().single().title.runtimeMinutes)
+
+        val taste = RoomTasteStore(db.tasteDao())
+        taste.upsert(TasteEntry(full, Taste.LIKED, Instant.EPOCH))
+        taste.upsert(TasteEntry(full.copy(runtimeMinutes = null), Taste.LIKED, Instant.EPOCH))
+        assertEquals(50, taste.observeAll().first().single().title.runtimeMinutes)
+    }
+
+    @Test
+    fun `a refresh with a new runtime replaces the old one`() = runBlocking {
+        val later = RoomWatchLaterStore(db.watchLaterDao())
+        later.upsert(WatchLaterEntry(full, Instant.EPOCH))
+        later.upsert(WatchLaterEntry(full.copy(runtimeMinutes = 55), Instant.EPOCH))
+        assertEquals(55, later.observeAll().first().single().title.runtimeMinutes)
+    }
 }

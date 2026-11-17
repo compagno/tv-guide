@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.domain.watchlist.WatchlistSort
@@ -110,6 +112,14 @@ class WatchlistPreferencesTest {
         val prefs = DataStoreUserPreferencesStore(reopen()).preferences.first()
         assertEquals(WatchlistSort.YEAR_OLDEST, prefs.watchlistSort(TrackingList.WATCH_LATER))
         assertEquals(setOf("Comedy"), prefs.watchlistGenres(TrackingList.WATCH_LATER, TitleKind.TV))
+    }
+
+    @Test
+    fun `an unknown stored sort falls back to smart order`() = runTest {
+        val dataStore = openDataStore()
+        dataStore.edit { it[stringPreferencesKey("watchlist_sort_watch_later")] = "NOT_A_SORT" }
+        val prefs = DataStoreUserPreferencesStore(dataStore).preferences.first()
+        assertEquals(WatchlistSort.SMART, prefs.watchlistSort(TrackingList.WATCH_LATER))
     }
 
     @Test

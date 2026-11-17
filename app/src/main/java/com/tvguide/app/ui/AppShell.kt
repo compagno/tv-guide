@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -135,6 +137,8 @@ fun AppShell(
     val autoHide = rememberAutoHideState(autoHideBottomBar, stack.current, menuOpen = showMore)
     val barShown = BottomBarVisibility.isShown(autoHideBottomBar, stack.current, autoHide.reveal, autoHide.nowMillis)
     val handleShown = BottomBarVisibility.showsHandle(autoHideBottomBar, stack.current, autoHide.reveal, autoHide.nowMillis)
+    // While the bar is hidden by auto-hide a solid strip keeps its place in the layout, so the page ends above it.
+    val stripShown = BottomBarVisibility.reservesStrip(autoHideBottomBar, stack.current, autoHide.reveal, autoHide.nowMillis)
 
     val saveableStateHolder = rememberSaveableStateHolder()
     // A screen that left the stack for good forgets its saved state (scroll position, expanded text), so it starts
@@ -182,6 +186,15 @@ fun AppShell(
                     containerColor = AppColors.Background,
                     snackbarHost = snackbarHost,
                     bottomBar = {
+                      // One Column, because Scaffold would draw several bottom-bar children on top of each other.
+                      Column {
+                        if (!layout.useNavRail && stripShown) {
+                            // Strip colour continues under the system navigation bar, like the open bar does.
+                            Column(Modifier.background(AppColors.Surface)) {
+                                BottomBarStrip(vertical = false)
+                                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                            }
+                        }
                         if (!layout.useNavRail) {
                             this@Column.AnimatedVisibility(
                                 visible = barShown,
@@ -199,6 +212,7 @@ fun AppShell(
                                 }
                             }
                         }
+                      }
                     },
                 ) { padding ->
                     val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
@@ -209,6 +223,7 @@ fun AppShell(
                         bottom = padding.calculateBottomPadding(),
                     )
                     Row(Modifier.fillMaxSize().padding(contentPadding)) {
+                        if (layout.useNavRail && stripShown) BottomBarStrip(vertical = true)
                         if (layout.useNavRail) {
                             this@Row.AnimatedVisibility(
                                 visible = barShown,

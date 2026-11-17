@@ -55,6 +55,12 @@ class WatchlistGenresTest {
     }
 
     @Test
+    fun `a selected genre in another letter case merges with the real one`() {
+        val options = WatchlistGenres.options(listOf(drama), selected = setOf("drama"))
+        assertEquals(listOf(GenreOption("Crime", 1), GenreOption("Drama", 1)), options)
+    }
+
+    @Test
     fun `the same genre in different letter case is counted once`() {
         val titles = listOf(title("a", genres = listOf("sci-fi")), title("b", genres = listOf("Sci-Fi")))
         assertEquals(listOf(2), WatchlistGenres.options(titles, emptySet()).map { it.count })

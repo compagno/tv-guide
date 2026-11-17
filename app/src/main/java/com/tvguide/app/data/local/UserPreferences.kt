@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
+import com.tvguide.app.domain.tracking.TrackingList
+import com.tvguide.app.domain.watchlist.WatchlistSort
 import java.time.LocalTime
 
 /**
@@ -48,7 +50,17 @@ data class UserPreferences(
     val notificationTime: LocalTime = AlertSchedule.DEFAULT_TIME,
     /** Settings > Appearance: accent colour and background. */
     val appearance: Appearance = Appearance.DEFAULT,
-)
+    /** Sort of each list page; a page that is missing here uses smart order. */
+    val watchlistSorts: Map<TrackingList, WatchlistSort> = emptyMap(),
+    /** Genre selection per list page and section; a missing entry means no genre is selected. */
+    val watchlistGenreSelections: Map<Pair<TrackingList, TitleKind>, Set<String>> = emptyMap(),
+) {
+    /** The sort of a list page (shared by TV and Movies). */
+    fun watchlistSort(page: TrackingList): WatchlistSort = watchlistSorts[page] ?: WatchlistSort.SMART
+
+    /** The selected genres of a list page in one section. */
+    fun watchlistGenres(page: TrackingList, kind: TitleKind): Set<String> = watchlistGenreSelections[page to kind].orEmpty()
+}
 
 /** Persistence of [UserPreferences]. */
 interface UserPreferencesStore {
@@ -97,6 +109,12 @@ interface UserPreferencesStore {
 
     /** Saves the accent colour and background. */
     suspend fun setAppearance(appearance: Appearance)
+
+    /** Saves the sort of a list page (Watch later or Liked); TV and Movies share it. */
+    suspend fun setWatchlistSort(page: TrackingList, sort: WatchlistSort)
+
+    /** Saves the genre selection of a list page in one section; an empty set clears it. */
+    suspend fun setWatchlistGenres(page: TrackingList, kind: TitleKind, genres: Set<String>)
 }
 
 /** DataStore-backed implementation. Unknown stored values are ignored instead of crashing. */
@@ -116,6 +134,16 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
     private val backgroundKey = stringPreferencesKey("appearance_background")
     private val customColorKey = stringPreferencesKey("appearance_custom_hex")
     private val newLabelKey = stringPreferencesKey("colour_new_label")
+
+    /** Only Watch later and Liked have the tools; the other pages get no key. */
+    private fun pageKeyName(page: TrackingList): String = if (page == TrackingList.WATCH_LATER) "watch_later" else "liked"
+
+    private fun watchlistSortKey(page: TrackingList) = stringPreferencesKey("watchlist_sort_" + pageKeyName(page))
+
+    private fun watchlistGenresKey(page: TrackingList, kind: TitleKind) =
+        stringSetPreferencesKey("watchlist_genres_" + pageKeyName(page) + "_" + kind.name.lowercase())
+
+    private val watchlistPages = listOf(TrackingList.WATCH_LATER, TrackingList.FAVOURITES)
 
     /** Storage key of each configurable colour, e.g. `colour_like`. */
     private fun colourKey(kind: ColourKind) = stringPreferencesKey("colour_" + kind.name.lowercase())
@@ -155,6 +183,14 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
             mobileDataNoticeDismissed = stored[noticeDismissedKey] ?: false,
             notificationTime = readTime(stored),
             appearance = readAppearance(stored).also { lastKnownAppearance = it },
+            // Only values that are really stored (and readable) are listed; everything else uses the defaults.
+            // An unknown stored sort text therefore falls back to smart order.
+            watchlistSorts = watchlistPages.mapNotNull { page ->
+                WatchlistSort.entries.firstOrNull { it.name == stored[watchlistSortKey(page)] }?.let { page to it }
+            }.toMap(),
+            watchlistGenreSelections = watchlistPages.flatMap { page -> TitleKind.entries.map { page to it } }
+                .mapNotNull { (page, kind) -> stored[watchlistGenresKey(page, kind)]?.takeIf { it.isNotEmpty() }?.let { (page to kind) to it } }
+                .toMap(),
         )
     }
 
@@ -180,6 +216,14 @@ class DataStoreUserPreferencesStore(private val dataStore: DataStore<Preferences
             it[genresKey] = filters.genres
             it[showDislikedKey] = filters.showDisliked
         }
+    }
+
+    override suspend fun setWatchlistSort(page: TrackingList, sort: WatchlistSort) {
+        dataStore.edit { it[watchlistSortKey(page)] = sort.name }
+    }
+
+    override suspend fun setWatchlistGenres(page: TrackingList, kind: TitleKind, genres: Set<String>) {
+        dataStore.edit { it[watchlistGenresKey(page, kind)] = genres }
     }
 
     override suspend fun markLikeHintDone() {

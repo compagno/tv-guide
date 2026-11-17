@@ -38,6 +38,19 @@ object BottomBarVisibility {
     fun isShown(autoHide: Boolean, page: AppDestination, reveal: BottomBarReveal, nowMillis: Long): Boolean =
         !autoHide || page == AppDestination.Home || reveal.isRevealed(nowMillis)
 
+    /** Thickness of the solid strip that marks the hidden bar (height on phones, width beside the rail). */
+    const val STRIP_DP = 16
+
+    /** The invisible area where a drag or tap reveals the bar: the strip plus the part over the page. */
+    const val TOUCH_ZONE_DP = 48
+
+    /**
+     * True while the solid strip takes its own space in the layout: exactly while auto-hide has hidden the bar, so the
+     * page ends above the strip instead of scrolling under it.
+     */
+    fun reservesStrip(autoHide: Boolean, page: AppDestination, reveal: BottomBarReveal, nowMillis: Long): Boolean =
+        showsHandle(autoHide, page, reveal, nowMillis)
+
     /** The small handle at the bottom edge shows exactly where auto-hide has hidden the bar. */
     fun showsHandle(autoHide: Boolean, page: AppDestination, reveal: BottomBarReveal, nowMillis: Long): Boolean =
         autoHide && !isShown(autoHide, page, reveal, nowMillis)

@@ -27,6 +27,8 @@ data class CachedTitleEntity(
     val popularity: Int?,
     val premiered: String?,
     @ColumnInfo(defaultValue = "0") val isEnded: Boolean,
+    /** Nullable: older rows and titles whose runtime was never fetched have none. */
+    val runtimeMinutes: Int? = null,
 )
 
 /**
@@ -46,6 +48,8 @@ data class TasteTitleEntity(
     val popularity: Int?,
     val premiered: String?,
     @ColumnInfo(defaultValue = "0") val isEnded: Boolean,
+    /** Nullable: older rows and titles whose runtime was never fetched have none. */
+    val runtimeMinutes: Int? = null,
     val addedAtMillis: Long,
     val taste: String,
 )
@@ -76,25 +80,25 @@ private fun kindFromName(name: String): TitleKind = TitleKind.entries.firstOrNul
 internal fun Title.toCachedEntity(position: Int) = CachedTitleEntity(
     id = id, kind = kind.name, position = position, name = name, service = service?.name,
     genres = genres.joinGenres(), imageUrl = imageUrl, year = year, rating = rating,
-    popularity = popularity, premiered = premiered, isEnded = isEnded,
+    popularity = popularity, premiered = premiered, isEnded = isEnded, runtimeMinutes = runtimeMinutes,
 )
 
 internal fun CachedTitleEntity.toTitle() = Title(
     id = id, kind = kindFromName(kind), name = name, service = serviceFromName(service),
     genres = genres.splitGenres(), imageUrl = imageUrl, year = year, rating = rating,
-    popularity = popularity, premiered = premiered, isEnded = isEnded,
+    popularity = popularity, premiered = premiered, isEnded = isEnded, runtimeMinutes = runtimeMinutes,
 )
 
 internal fun Title.toTasteEntity(taste: Taste, addedAtMillis: Long) = TasteTitleEntity(
     id = id, kind = kind.name, name = name, service = service?.name, genres = genres.joinGenres(),
     imageUrl = imageUrl, year = year, rating = rating, popularity = popularity, premiered = premiered,
-    isEnded = isEnded, addedAtMillis = addedAtMillis, taste = taste.name,
+    isEnded = isEnded, runtimeMinutes = runtimeMinutes, addedAtMillis = addedAtMillis, taste = taste.name,
 )
 
 internal fun TasteTitleEntity.toTitle() = Title(
     id = id, kind = kindFromName(kind), name = name, service = serviceFromName(service),
     genres = genres.splitGenres(), imageUrl = imageUrl, year = year, rating = rating,
-    popularity = popularity, premiered = premiered, isEnded = isEnded,
+    popularity = popularity, premiered = premiered, isEnded = isEnded, runtimeMinutes = runtimeMinutes,
 )
 
 /** Text form of a [ScanRequest] used as database key: "top:TV" or "top:MOVIE:<genre>". */
@@ -131,6 +135,8 @@ data class WatchLaterTitleEntity(
     val popularity: Int?,
     val premiered: String?,
     @ColumnInfo(defaultValue = "0") val isEnded: Boolean,
+    /** Nullable: older rows and titles whose runtime was never fetched have none. */
+    val runtimeMinutes: Int? = null,
     val addedAtMillis: Long,
 )
 

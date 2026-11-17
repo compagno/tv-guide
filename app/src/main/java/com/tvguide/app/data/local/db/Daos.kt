@@ -28,9 +28,15 @@ interface CachedTitleDao {
     /** Replaces everything saved for a section in one transaction (no half-written list). */
     @Transaction
     suspend fun replaceAll(kind: String, rows: List<CachedTitleEntity>) {
+        // A fresh scan may not know the runtime; it must never wipe one that was already saved.
+        val savedRuntimes = load(kind).associate { it.id to it.runtimeMinutes }
         deleteKind(kind)
-        insertAll(rows)
+        insertAll(rows.map { if (it.runtimeMinutes == null) it.copy(runtimeMinutes = savedRuntimes[it.id]) else it })
     }
+
+    /** Fills a missing runtime; a runtime that is already saved is never overwritten. */
+    @Query("UPDATE cached_titles SET runtimeMinutes = :minutes WHERE id = :id AND runtimeMinutes IS NULL")
+    suspend fun setRuntime(id: String, minutes: Int)
 }
 
 /** The "last scanned" times. */
@@ -54,6 +60,14 @@ interface TasteDao {
 
     @Query("DELETE FROM taste_titles WHERE id = :id")
     suspend fun delete(id: String)
+
+    /** The saved runtime of a title, or null when there is no row or no runtime. */
+    @Query("SELECT runtimeMinutes FROM taste_titles WHERE id = :id")
+    suspend fun runtimeOf(id: String): Int?
+
+    /** Fills a missing runtime; a runtime that is already saved is never overwritten. */
+    @Query("UPDATE taste_titles SET runtimeMinutes = :minutes WHERE id = :id AND runtimeMinutes IS NULL")
+    suspend fun setRuntime(id: String, minutes: Int)
 }
 
 /** The Watch later list. */
@@ -67,6 +81,14 @@ interface WatchLaterDao {
 
     @Query("DELETE FROM watch_later WHERE id = :id")
     suspend fun delete(id: String)
+
+    /** The saved runtime of a title, or null when there is no row or no runtime. */
+    @Query("SELECT runtimeMinutes FROM watch_later WHERE id = :id")
+    suspend fun runtimeOf(id: String): Int?
+
+    /** Fills a missing runtime; a runtime that is already saved is never overwritten. */
+    @Query("UPDATE watch_later SET runtimeMinutes = :minutes WHERE id = :id AND runtimeMinutes IS NULL")
+    suspend fun setRuntime(id: String, minutes: Int)
 }
 
 /** Saved detail copies. */
@@ -152,7 +174,7 @@ interface CollectionDao {
         WatchLaterTitleEntity::class, TitleDetailsEntity::class, CollectionEntity::class, CollectionTitleEntity::class,
         PersonCreditsEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -164,6 +186,18 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun titleDetailsDao(): TitleDetailsDao
     abstract fun collectionDao(): CollectionDao
     abstract fun personCreditsDao(): PersonCreditsDao
+}
+
+/**
+ * Version 7 -> 8 (Watch later tools): a nullable `runtimeMinutes` column on the cache and on both tracked tables.
+ * Existing rows keep all their data and start without a runtime (it is filled later).
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        for (table in listOf("cached_titles", "taste_titles", "watch_later")) {
+            db.execSQL("ALTER TABLE `$table` ADD COLUMN `runtimeMinutes` INTEGER")
+        }
+    }
 }
 
 /** Version 6 -> 7 (Cast page): one new table, `person_credits`. Nothing existing is touched. */

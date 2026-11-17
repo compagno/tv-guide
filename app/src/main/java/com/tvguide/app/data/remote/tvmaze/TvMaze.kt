@@ -54,8 +54,13 @@ object TvMazeParser {
             popularity = show["weight"].asInt(),
             premiered = show["premiered"].asText()?.takeIf { it.leadingYear() != null },
             isEnded = show["status"].asText().equals("Ended", ignoreCase = true),
+            runtimeMinutes = runtimeOf(show),
         )
     }
+
+    /** Average episode length: TVmaze's `averageRuntime`, else `runtime`; null when missing or not positive. */
+    private fun runtimeOf(show: JsonObject): Int? =
+        (show["averageRuntime"].asInt() ?: show["runtime"].asInt())?.takeIf { it > 0 }
 
     /**
      * `/search/shows` hits. The title id is the IMDb id so hits can be merged with Cinemeta;
@@ -79,6 +84,7 @@ object TvMazeParser {
             premiered = show["premiered"].asText()?.takeIf { it.leadingYear() != null },
             isEnded = show["status"].asText().equals("Ended", ignoreCase = true),
             language = show["language"].asText(),
+            runtimeMinutes = runtimeOf(show),
         )
     }
 

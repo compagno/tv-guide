@@ -35,6 +35,17 @@ class RuntimeTopUpTest {
     }
 
     @Test
+    fun `a title with a runtime on the tracked row is not selected even if its cached copy has none`() {
+        val picked = RuntimeTopUp.select(tracked = listOf(t("a", 50)), cached = listOf(t("a")), limit = 10)
+        assertTrue(picked.isEmpty())
+    }
+
+    @Test
+    fun `limit zero selects nothing`() {
+        assertTrue(RuntimeTopUp.select(listOf(t("a")), listOf(t("b")), limit = 0).isEmpty())
+    }
+
+    @Test
     fun `nothing to do when every title has a runtime`() {
         assertTrue(RuntimeTopUp.select(listOf(t("a", 40)), listOf(t("b", 90)), limit = 10).isEmpty())
     }

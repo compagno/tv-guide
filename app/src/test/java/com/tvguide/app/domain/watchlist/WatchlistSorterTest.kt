@@ -5,10 +5,13 @@ import com.tvguide.app.domain.favourites.MyListSorter
 import com.tvguide.app.domain.model.EpisodeInfo
 import com.tvguide.app.domain.model.EpisodeRef
 import com.tvguide.app.testutil.title
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
+import java.util.Locale
 
 /**
  * Sort options of the Watch later and Liked pages. Smart order is the existing [MyListSorter] order; the field sorts
@@ -16,6 +19,17 @@ import java.time.LocalDate
  */
 class WatchlistSorterTest {
     private val today = LocalDate.of(2026, 11, 17)
+    private var savedLocale: Locale = Locale.getDefault()
+
+    /** The rating text must not depend on the phone language (no comma), so the test runs under a comma locale. */
+    @Before
+    fun useCommaLocale() {
+        savedLocale = Locale.getDefault()
+        Locale.setDefault(Locale.GERMANY)
+    }
+
+    @After
+    fun restoreLocale() = Locale.setDefault(savedLocale)
 
     private fun item(id: String, year: Int? = null, rating: Double? = null, runtime: Int? = null, name: String = id) =
         FavouriteItem(title(id, name, year = year, rating = rating, runtimeMinutes = runtime), EpisodeInfo.NONE)
@@ -55,6 +69,18 @@ class WatchlistSorterTest {
     }
 
     @Test
+    fun `a missing value is never treated as zero, in any field or direction`() {
+        val withYear = arrayOf(item("none"), item("old", year = 1950), item("new", year = 2024))
+        assertEquals(listOf("old", "new", "none"), ids(WatchlistSort.YEAR_OLDEST, *withYear))
+        assertEquals(listOf("new", "old", "none"), ids(WatchlistSort.YEAR_NEWEST, *withYear))
+        val withRuntime = arrayOf(item("none"), item("short", runtime = 5), item("long", runtime = 200))
+        assertEquals(listOf("short", "long", "none"), ids(WatchlistSort.RUNTIME_SHORTEST, *withRuntime))
+        assertEquals(listOf("long", "short", "none"), ids(WatchlistSort.RUNTIME_LONGEST, *withRuntime))
+        val withRating = arrayOf(item("none"), item("low", rating = 0.5), item("high", rating = 9.0))
+        assertEquals(listOf("low", "high", "none"), ids(WatchlistSort.RATING_LOWEST, *withRating))
+    }
+
+    @Test
     fun `equal values are ordered by name so the order is stable`() {
         assertEquals(
             listOf("a", "b"),
@@ -80,6 +106,13 @@ class WatchlistSorterTest {
         assertEquals("2024", WatchlistSorter.valueText(item("a", year = 2024), WatchlistSort.YEAR_NEWEST))
         assertEquals("8.7", WatchlistSorter.valueText(item("a", rating = 8.66), WatchlistSort.RATING_HIGHEST))
         assertEquals("52 min", WatchlistSorter.valueText(item("a", runtime = 52), WatchlistSort.RUNTIME_SHORTEST))
+    }
+
+    @Test
+    fun `the rating is rounded half up to one decimal`() {
+        assertEquals("8.7", WatchlistSorter.valueText(item("a", rating = 8.65), WatchlistSort.RATING_HIGHEST))
+        assertEquals("7.1", WatchlistSorter.valueText(item("a", rating = 7.05), WatchlistSort.RATING_HIGHEST))
+        assertEquals("8.0", WatchlistSorter.valueText(item("a", rating = 8.0), WatchlistSort.RATING_HIGHEST))
     }
 
     @Test
