@@ -30,24 +30,16 @@ import com.tvguide.app.ui.theme.Sizes
 /** How far the finger must travel from the edge before the bar is revealed. */
 private val RevealDragDistance = 24.dp
 
-/** Length of the handle zone along the edge. */
-private val ZoneLength = 160.dp
-
-/** Thickness of the handle zone, measured from the edge. */
-private val ZoneThickness = BottomBarVisibility.TOUCH_ZONE_DP.dp
-
 /**
- * The small handle that shows where the auto-hidden bottom bar (or rail, when [vertical]) is. Dragging about 24dp away
- * from the edge, or tapping the zone, calls [onReveal]. The zone sits above the system gesture area (the shell adds the
- * navigation bar padding), so it does not fight Android's own swipe.
+ * Makes a strip react to the reveal gesture: a tap, or a drag of about 24dp away from the screen edge (up for the bottom
+ * strip, to the right when [vertical], beside the rail). It is applied to the visible strip itself, so only a touch ON
+ * the strip counts (see [BottomBarVisibility.hitsStrip]); touches next to it go to the page.
  */
 @Composable
-fun BottomBarHandle(vertical: Boolean, onReveal: () -> Unit, modifier: Modifier = Modifier) {
-    // The visible handle is drawn by [BottomBarStrip]; this is only the invisible touch zone on top of it.
+private fun Modifier.revealOnTouch(vertical: Boolean, onReveal: () -> Unit): Modifier {
     val latestReveal by rememberUpdatedState(onReveal)
     val dragDistancePx = with(LocalDensity.current) { RevealDragDistance.toPx() }
-    val zone = if (vertical) Modifier.width(ZoneThickness).height(ZoneLength) else Modifier.width(ZoneLength).height(ZoneThickness)
-    val dragModifier = if (vertical) {
+    val drag = if (vertical) {
         Modifier.pointerInput(Unit) {
             var travelled = 0f
             detectHorizontalDragGestures(
@@ -70,23 +62,23 @@ fun BottomBarHandle(vertical: Boolean, onReveal: () -> Unit, modifier: Modifier 
             )
         }
     }
-    Box(
-        modifier.then(zone).then(dragModifier)
-            .semantics { contentDescription = "Show navigation" }
-            .clickable(role = Role.Button, onClick = onReveal),
-    )
+    return this.then(drag)
+        .semantics { contentDescription = "Show navigation" }
+        .clickable(role = Role.Button, onClick = onReveal)
 }
 
 /**
  * The solid strip that stands in for the auto-hidden bar. It is a real part of the layout (so the page ends above it)
  * in the colour of the open bar: [BottomBarVisibility.STRIP_DP] high (or wide when [vertical], beside the rail), with
- * a 1dp outline on the inner edge and the small 36x4dp handle. Touches are handled by [BottomBarHandle].
+ * a 1dp outline on the inner edge and the small 36x4dp handle. With [onReveal] the strip itself is the touch target.
  */
 @Composable
-fun BottomBarStrip(vertical: Boolean, modifier: Modifier = Modifier) {
+fun BottomBarStrip(vertical: Boolean, modifier: Modifier = Modifier, onReveal: (() -> Unit)? = null) {
     val size = BottomBarVisibility.STRIP_DP.dp
     val base = if (vertical) modifier.width(size).fillMaxHeight() else modifier.fillMaxWidth().height(size)
-    Box(base.background(AppColors.Surface)) {
+    // Only while the bar is hidden ([onReveal] given) does the strip take touches.
+    val touch = if (onReveal != null) Modifier.revealOnTouch(vertical, onReveal) else Modifier
+    Box(base.then(touch).background(AppColors.Surface)) {
         if (vertical) {
             Box(Modifier.align(Alignment.CenterEnd).width(Sizes.Hairline).fillMaxHeight().background(AppColors.Outline))
             Box(Modifier.align(Alignment.CenterStart).padding(start = Sizes.StripHandleInset).size(width = Sizes.HandlePillShort, height = Sizes.HandlePillLong).clip(CircleShape).background(AppColors.OnMuted))
@@ -96,4 +88,3 @@ fun BottomBarStrip(vertical: Boolean, modifier: Modifier = Modifier) {
         }
     }
 }
-

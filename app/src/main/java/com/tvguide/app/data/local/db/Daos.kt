@@ -28,15 +28,10 @@ interface CachedTitleDao {
     /** Replaces everything saved for a section in one transaction (no half-written list). */
     @Transaction
     suspend fun replaceAll(kind: String, rows: List<CachedTitleEntity>) {
-        // A fresh scan may not know the runtime; it must never wipe one that was already saved.
-        val savedRuntimes = load(kind).associate { it.id to it.runtimeMinutes }
         deleteKind(kind)
-        insertAll(rows.map { if (it.runtimeMinutes == null) it.copy(runtimeMinutes = savedRuntimes[it.id]) else it })
+        insertAll(rows)
     }
 
-    /** Fills a missing runtime; a runtime that is already saved is never overwritten. */
-    @Query("UPDATE cached_titles SET runtimeMinutes = :minutes WHERE id = :id AND runtimeMinutes IS NULL")
-    suspend fun setRuntime(id: String, minutes: Int)
 }
 
 /** The "last scanned" times. */
@@ -61,13 +56,6 @@ interface TasteDao {
     @Query("DELETE FROM taste_titles WHERE id = :id")
     suspend fun delete(id: String)
 
-    /** The saved runtime of a title, or null when there is no row or no runtime. */
-    @Query("SELECT runtimeMinutes FROM taste_titles WHERE id = :id")
-    suspend fun runtimeOf(id: String): Int?
-
-    /** Fills a missing runtime; a runtime that is already saved is never overwritten. */
-    @Query("UPDATE taste_titles SET runtimeMinutes = :minutes WHERE id = :id AND runtimeMinutes IS NULL")
-    suspend fun setRuntime(id: String, minutes: Int)
 }
 
 /** The Watch later list. */
@@ -82,13 +70,6 @@ interface WatchLaterDao {
     @Query("DELETE FROM watch_later WHERE id = :id")
     suspend fun delete(id: String)
 
-    /** The saved runtime of a title, or null when there is no row or no runtime. */
-    @Query("SELECT runtimeMinutes FROM watch_later WHERE id = :id")
-    suspend fun runtimeOf(id: String): Int?
-
-    /** Fills a missing runtime; a runtime that is already saved is never overwritten. */
-    @Query("UPDATE watch_later SET runtimeMinutes = :minutes WHERE id = :id AND runtimeMinutes IS NULL")
-    suspend fun setRuntime(id: String, minutes: Int)
 }
 
 /** Saved detail copies. */
@@ -189,8 +170,9 @@ abstract class AppDatabase : RoomDatabase() {
 }
 
 /**
- * Version 7 -> 8 (Watch later tools): a nullable `runtimeMinutes` column on the cache and on both tracked tables.
- * Existing rows keep all their data and start without a runtime (it is filled later).
+ * Version 7 -> 8: a nullable `runtimeMinutes` column on the cache and on both tracked tables. The feature that used it
+ * was removed again, but phones are already on version 8 (Room cannot go back), so the version, this migration and the
+ * unused column stay. Existing rows keep all their data.
  */
 val MIGRATION_7_8 = object : Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {

@@ -106,7 +106,6 @@ object CinemetaParser {
             premiered = released,
             isEnded = kind == TitleKind.TV && meta["status"].asText().equals("Ended", ignoreCase = true),
             country = meta["country"].asText(),
-            runtimeMinutes = parseRuntimeMinutes(meta["runtime"].asText()),
         )
     }
 

@@ -33,10 +33,6 @@ fun MyListScreen(
             onOpenTitle = onOpenTitle,
             onBrowse = onBrowse,
             onBack = onBack,
-            onSelectSort = viewModel::selectSort,
-            onToggleGenre = viewModel::toggleGenre,
-            onClearGenres = viewModel::clearGenres,
-            onReset = viewModel::reset,
         ),
         modifier = modifier,
     )

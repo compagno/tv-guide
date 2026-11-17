@@ -82,13 +82,12 @@ private fun kindOf(name: String): TitleKind = TitleKind.entries.firstOrNull { it
 internal fun Title.toWatchLaterEntity(addedAtMillis: Long) = WatchLaterTitleEntity(
     id = id, kind = kind.name, name = name, service = service?.name, genres = genres.joinGenres(),
     imageUrl = imageUrl, year = year, rating = rating, popularity = popularity, premiered = premiered,
-    isEnded = isEnded, runtimeMinutes = runtimeMinutes, addedAtMillis = addedAtMillis,
+    isEnded = isEnded, addedAtMillis = addedAtMillis,
 )
 
 internal fun WatchLaterTitleEntity.toTitle() = Title(
     id = id, kind = kindOf(kind), name = name, service = serviceFromName(service), genres = genres.splitGenres(),
     imageUrl = imageUrl, year = year, rating = rating, popularity = popularity, premiered = premiered, isEnded = isEnded,
-    runtimeMinutes = runtimeMinutes,
 )
 
 internal fun SavedTitleDetails.toEntity() = TitleDetailsEntity(

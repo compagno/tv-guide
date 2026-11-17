@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -33,14 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,11 +47,7 @@ import com.tvguide.app.domain.favourites.FavouriteItem
 import com.tvguide.app.domain.taste.Taste
 import com.tvguide.app.domain.taste.TasteRepository
 import com.tvguide.app.domain.episodes.WatchedEpisodes
-import com.tvguide.app.domain.watchlist.GenreOption
-import com.tvguide.app.domain.watchlist.RuntimeBackfill
-import com.tvguide.app.domain.watchlist.WatchlistGenres
-import com.tvguide.app.domain.watchlist.WatchlistSort
-import com.tvguide.app.domain.watchlist.WatchlistSorter
+import com.tvguide.app.domain.favourites.MyListSorter
 import com.tvguide.app.domain.model.EpisodeRef
 import com.tvguide.app.domain.model.EpisodeInfo
 import com.tvguide.app.domain.model.Title
@@ -98,12 +85,7 @@ import java.time.Clock
 import java.time.LocalDate
 
 /** One card of a list page. [alsoInOtherList]: the title is on the other list too (shows the small hint). */
-data class MyListEntry(
-    val item: FavouriteItem,
-    val alsoInOtherList: Boolean,
-    /** The value of the sorted field for the card's meta line ("52 min"); null for smart order or when missing. */
-    val sortValue: String? = null,
-)
+data class MyListEntry(val item: FavouriteItem, val alsoInOtherList: Boolean)
 
 /**
  * Everything a list page (Liked or Watch later) draws. [list] says which page it is, [kind] is the section.
@@ -116,15 +98,6 @@ data class MyListUiState(
     val entries: List<MyListEntry> = emptyList(),
     val count: Int = 0,
     val otherSectionCount: Int = 0,
-    /** Sort and Genre controls exist on Liked and Watch later only (not on Disliked). */
-    val showTools: Boolean = false,
-    val sort: WatchlistSort = WatchlistSort.SMART,
-    /** Selected genres of this page and section (only genres that still exist). */
-    val selectedGenres: Set<String> = emptySet(),
-    /** Genre chips of the shown section, with counts from this page. */
-    val genreOptions: List<GenreOption> = emptyList(),
-    /** Shown entries that have no value for the sorted field (they are listed last). */
-    val missingValueCount: Int = 0,
 )
 
 /** What a list page can do. */
@@ -135,12 +108,6 @@ data class MyListActions(
     val onBrowse: () -> Unit = {},
     /** The back arrow of the Disliked page (opened from More). Null: the page has no back arrow (Liked, Watch later). */
     val onBack: (() -> Unit)? = null,
-    val onSelectSort: (WatchlistSort) -> Unit = {},
-    val onToggleGenre: (String) -> Unit = {},
-    /** Clears the genres of this section (panel "Clear" and the empty-result button). */
-    val onClearGenres: () -> Unit = {},
-    /** The toolbar "Reset": back to smart order and no genres in this section. */
-    val onReset: () -> Unit = {},
 )
 
 /**
@@ -158,7 +125,6 @@ class MyListViewModel @AssistedInject constructor(
     private val episodeInfo: EpisodeInfoProvider,
     private val clock: Clock,
     private val watchedEpisodes: WatchedEpisodes,
-    private val runtimeBackfill: RuntimeBackfill = RuntimeBackfill.None,
 ) : ViewModel() {
 
     /** Creates the ViewModel of the Liked page or of the Watch later page. */
@@ -190,11 +156,6 @@ class MyListViewModel @AssistedInject constructor(
         .combine(taste.observe(TitleKind.TV, Taste.DISLIKED)) { saved, shows -> saved.copy(dislikedShows = shows) }
         .combine(taste.observe(TitleKind.MOVIE, Taste.DISLIKED)) { saved, movies -> saved.copy(dislikedMovies = movies) }
 
-    init {
-        // Liked and Watch later fill in missing runtimes once (Wi-Fi only); the Disliked page has no sorting.
-        if (list != TrackingList.DISLIKED) viewModelScope.launch { runtimeBackfill.runIfNeeded() }
-    }
-
     /** Everything the screen draws. */
     val uiState: StateFlow<MyListUiState> = combine(preferences.preferences, saved, watchedEpisodes.watched) { prefs, saved, watched -> Triple(prefs, saved, watched) }
         .mapLatest { (prefs, saved, watched) -> build(prefs, saved, watched) }
@@ -210,47 +171,21 @@ class MyListViewModel @AssistedInject constructor(
         }
         val otherIds = otherList?.let { other -> saved.of(other, kind).map { it.id }.toSet() }.orEmpty()
         val today = LocalDate.now(clock)
-        val hasTools = list != TrackingList.DISLIKED
-        val allTitles = saved.of(list, kind)
-        val sort = if (hasTools) prefs.watchlistSort(list) else WatchlistSort.SMART
-        // Genres come from this section's titles only; a stored genre no title has any more is dropped.
-        val genreOptions = if (hasTools) WatchlistGenres.options(allTitles, emptySet()) else emptyList()
-        val selectedGenres = prefs.watchlistGenres(list, kind).mapNotNull { stored ->
-            genreOptions.firstOrNull { it.name.equals(stored, ignoreCase = true) }?.name
-        }.toSet().takeIf { hasTools }.orEmpty()
-        pruneStaleGenres(prefs, kind, selectedGenres, hasTools && allTitles.isNotEmpty())
-        val shownTitles = WatchlistGenres.filter(allTitles, selectedGenres)
-        val items = WatchlistSorter.sort(
-            episodeInfoFor(shownTitles).map { (title, info) ->
+        val items = MyListSorter.sort(
+            episodeInfoFor(saved.of(list, kind)).map { (title, info) ->
                 // Only the Liked page lets a watched new episode move a show down.
                 val watchedMark = list == TrackingList.FAVOURITES && WatchedEpisodes.isNewEpisodeWatched(info.newEpisode, watched[title.id])
                 FavouriteItem(title, info, newEpisodeWatched = watchedMark)
             },
-            sort,
             today,
         )
         return MyListUiState(
             kind = kind,
             list = list,
-            entries = items.map { MyListEntry(it, alsoInOtherList = it.title.id in otherIds, sortValue = WatchlistSorter.valueText(it, sort)) },
-            showTools = hasTools,
-            sort = sort,
-            selectedGenres = selectedGenres,
-            genreOptions = genreOptions,
-            missingValueCount = WatchlistSorter.missingValueCount(items, sort),
+            entries = items.map { MyListEntry(it, alsoInOtherList = it.title.id in otherIds) },
             count = saved.of(list, kind).size,
             otherSectionCount = saved.of(list, if (kind == TitleKind.TV) TitleKind.MOVIE else TitleKind.TV).size,
         )
-    }
-
-    /**
-     * Removes stored genres that no title has any more, so they cannot silently apply again later. Skipped while the
-     * page has no titles at all (that may only mean the lists are still loading).
-     */
-    private fun pruneStaleGenres(prefs: UserPreferences, kind: TitleKind, kept: Set<String>, allowed: Boolean) {
-        val stored = prefs.watchlistGenres(list, kind)
-        if (!allowed || stored.isEmpty() || stored.size == kept.size && stored.all { it in kept }) return
-        viewModelScope.launch { preferences.setWatchlistGenres(list, kind, kept) }
     }
 
     /** Looks up episode info for each title; a failed lookup only affects that title. */
@@ -259,41 +194,6 @@ class MyListViewModel @AssistedInject constructor(
     }
 
     // ---- user actions ------------------------------------------------------------------------------
-
-    /** Saves the sort of this page (shared by TV and Movies). */
-    fun selectSort(sort: WatchlistSort) {
-        viewModelScope.launch { preferences.setWatchlistSort(list, sort) }
-    }
-
-    /** Adds or removes one genre of the shown section; any selected genre matches. */
-    fun toggleGenre(genre: String) {
-        viewModelScope.launch {
-            // Read the stored selection (not the screen state, which can lag behind a quick second tap).
-            val prefs = preferences.preferences.first()
-            val current = prefs.watchlistGenres(list, prefs.kind)
-            val updated = if (current.any { it.equals(genre, ignoreCase = true) }) {
-                current.filterNot { it.equals(genre, ignoreCase = true) }.toSet()
-            } else {
-                current + genre
-            }
-            preferences.setWatchlistGenres(list, prefs.kind, updated)
-        }
-    }
-
-    /** Clears the genres of the shown section only. */
-    fun clearGenres() {
-        val kind = uiState.value.kind
-        viewModelScope.launch { preferences.setWatchlistGenres(list, kind, emptySet()) }
-    }
-
-    /** Smart order and no genres in the shown section. */
-    fun reset() {
-        val kind = uiState.value.kind
-        viewModelScope.launch {
-            preferences.setWatchlistSort(list, WatchlistSort.SMART)
-            preferences.setWatchlistGenres(list, kind, emptySet())
-        }
-    }
 
     /** Switches between TV shows and movies (the same choice as on Home). */
     fun selectKind(kind: TitleKind) {
@@ -322,13 +222,10 @@ fun MyListContent(state: MyListUiState, actions: MyListActions, modifier: Modifi
     val layout = LocalLayoutSpec.current
     Column(modifier.fillMaxSize()) {
         ScreenHeader(state, actions)
-        // With tools on, a genre that matches nothing still shows the toolbar (the page itself is not empty).
-        val hasToolsContent = state.showTools && state.count > 0
-        if (state.entries.isEmpty() && !hasToolsContent) {
+        if (state.entries.isEmpty()) {
             EmptyState(state, actions)
         } else {
             val gridState = rememberLazyGridState()
-            var genrePanelOpen by rememberSaveable { mutableStateOf(false) }
             WithBackToTop(gridState) { gridModifier ->
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(layout.listCardMinWidth),
@@ -338,19 +235,7 @@ fun MyListContent(state: MyListUiState, actions: MyListActions, modifier: Modifi
                     verticalArrangement = Arrangement.spacedBy(Spacing.Md),
                     modifier = gridModifier.fillMaxSize(),
                 ) {
-                    if (hasToolsContent) {
-                        item(key = "tools", span = { GridItemSpan(maxLineSpan) }, contentType = "tools") {
-                            Column {
-                                WatchlistToolbar(state, actions, genrePanelOpen) { genrePanelOpen = !genrePanelOpen }
-                                GenrePanel(genrePanelOpen, state, actions)
-                                SummaryLine(state)
-                            }
-                        }
-                    }
-                    if (state.entries.isEmpty()) {
-                        item(key = "no-match", span = { GridItemSpan(maxLineSpan) }, contentType = "no-match") { NoMatchState(state, actions) }
-                    }
-                    items(state.entries, key = { it.item.title.id }) { entry -> MyListCard(entry, state.list, state.sort, actions, Modifier.animateItem()) }
+                    items(state.entries, key = { it.item.title.id }) { entry -> MyListCard(entry, state.list, actions, Modifier.animateItem()) }
                 }
             }
         }
@@ -447,35 +332,9 @@ private fun EmptyStateButton(label: String, primary: Boolean, onClick: () -> Uni
     }
 }
 
-/** The card's meta line; while a field sort is on, the sorted value is added in the secondary accent (muted when missing). */
-@Composable
-private fun MetaLine(title: Title, sortValue: String?, sort: WatchlistSort) {
-    val base = metaLine(title)
-    val missingText = when (sort) {
-        WatchlistSort.RATING_HIGHEST, WatchlistSort.RATING_LOWEST -> "No rating"
-        WatchlistSort.RUNTIME_SHORTEST, WatchlistSort.RUNTIME_LONGEST -> "Runtime not saved yet"
-        else -> null
-    }
-    val isRating = sort == WatchlistSort.RATING_HIGHEST || sort == WatchlistSort.RATING_LOWEST
-    val valueText = when {
-        sortValue == null -> missingText
-        isRating -> "\u2605 $sortValue"
-        else -> sortValue
-    }
-    val text = buildAnnotatedString {
-        append(base)
-        if (valueText != null) {
-            if (base.isNotEmpty()) append(" \u00B7 ")
-            val style = if (sortValue == null) SpanStyle(color = AppColors.OnMuted) else SpanStyle(color = AppColors.AccentSecondary, fontWeight = FontWeight.Bold)
-            withStyle(style) { append(valueText) }
-        }
-    }
-    Text(text, style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MyListCard(entry: MyListEntry, list: TrackingList, sort: WatchlistSort, actions: MyListActions, modifier: Modifier = Modifier) {
+private fun MyListCard(entry: MyListEntry, list: TrackingList, actions: MyListActions, modifier: Modifier = Modifier) {
     val title = entry.item.title
     val layout = LocalLayoutSpec.current
     Row(
@@ -495,7 +354,7 @@ private fun MyListCard(entry: MyListEntry, list: TrackingList, sort: WatchlistSo
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title.name, style = MaterialTheme.typography.titleMedium)
-            MetaLine(title, entry.sortValue, sort)
+            Text(metaLine(title), style = MaterialTheme.typography.bodySmall, color = AppColors.OnMuted)
             // The "- watched" suffix is part of the New episode line; Watch later ignores marks.
             val showWatched = list == TrackingList.FAVOURITES && entry.item.newEpisodeWatched
             EpisodeInfoFormatter.lines(entry.item.episodeInfo, showWatched).forEach { EpisodeLineRow(it) }

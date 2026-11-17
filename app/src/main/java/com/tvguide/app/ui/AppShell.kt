@@ -141,6 +141,9 @@ fun AppShell(
     // never resizes; a revealed bar is drawn over the strip and the page instead of pushing them.
     val stripShown = BottomBarVisibility.reservesStrip(autoHideBottomBar, stack.current, autoHide.reveal, autoHide.nowMillis)
 
+    // Only the visible strip is the touch target for the reveal gesture, and only while the bar is hidden.
+    val revealStrip: (() -> Unit)? = if (handleShown) autoHide::revealBar else null
+
     val saveableStateHolder = rememberSaveableStateHolder()
     // A screen that left the stack for good forgets its saved state (scroll position, expanded text), so it starts
     // fresh when opened again and the holder does not collect state of screens that are gone.
@@ -191,7 +194,7 @@ fun AppShell(
                             if (stripShown) {
                                 // Strip colour continues under the system navigation bar, like the open bar does.
                                 Column(Modifier.background(AppColors.Surface)) {
-                                    BottomBarStrip(vertical = false)
+                                    BottomBarStrip(vertical = false, onReveal = revealStrip)
                                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                                 }
                             } else {
@@ -208,7 +211,7 @@ fun AppShell(
                         bottom = padding.calculateBottomPadding(),
                     )
                     Row(Modifier.fillMaxSize().padding(contentPadding)) {
-                        if (layout.useNavRail && stripShown) BottomBarStrip(vertical = true)
+                        if (layout.useNavRail && stripShown) BottomBarStrip(vertical = true, onReveal = revealStrip)
                         if (layout.useNavRail && !stripShown) {
                             SideNavigationRail(selected, autoHide::onBarTouched, goHome, goLiked, goWatchLater, openMore)
                         }
@@ -246,11 +249,6 @@ fun AppShell(
                 }
                 if (handleShown) {
                     Box(Modifier.fillMaxSize().navigationBarsPadding()) {
-                        BottomBarHandle(
-                            vertical = layout.useNavRail,
-                            onReveal = autoHide::revealBar,
-                            modifier = Modifier.align(if (layout.useNavRail) Alignment.CenterStart else Alignment.BottomCenter),
-                        )
                         if (autoHide.hint == HintState.SHOWING) HintPill(layout.useNavRail, Modifier.align(Alignment.BottomCenter))
                     }
                 }

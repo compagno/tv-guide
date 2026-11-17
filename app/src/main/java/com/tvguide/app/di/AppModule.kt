@@ -19,10 +19,6 @@ import com.tvguide.app.data.local.db.MIGRATION_4_5
 import com.tvguide.app.data.local.db.MIGRATION_5_6
 import com.tvguide.app.data.local.db.MIGRATION_6_7
 import com.tvguide.app.data.local.db.MIGRATION_7_8
-import com.tvguide.app.data.local.db.RoomRuntimeSink
-import com.tvguide.app.data.local.DataStoreRuntimeTopUpState
-import com.tvguide.app.domain.watchlist.RuntimeBackfill
-import com.tvguide.app.domain.watchlist.RuntimeTopUpRunner
 import com.tvguide.app.data.local.db.RoomCollectionStore
 import com.tvguide.app.data.local.db.RoomCreditsStore
 import com.tvguide.app.data.local.db.RoomScanLog
@@ -90,7 +86,6 @@ import com.tvguide.app.domain.search.TitleSearch
 import com.tvguide.app.domain.search.TitleSearcher
 import com.tvguide.app.domain.service.ServiceResolver
 import com.tvguide.app.domain.taste.TasteRepository
-import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.watchlater.WatchLaterRepository
 import com.tvguide.app.domain.widget.LikedEpisodesSaver
 import com.tvguide.app.domain.widget.LiveWidgetContent
@@ -305,30 +300,6 @@ object AppModule {
         RoomTitleDetailsStore(db.titleDetailsDao()),
         network,
         clock,
-        RoomRuntimeSink(db),
-    )
-
-    /** The one-off runtime top-up that list pages start (Wi-Fi only, once). */
-    @Provides @Singleton
-    fun runtimeBackfill(
-        cinemeta: CinemetaRemote,
-        tvMaze: TvMazeRemote,
-        episodes: EpisodeSource,
-        db: AppDatabase,
-        dataStore: DataStore<Preferences>,
-        network: NetworkStatus,
-        taste: TasteRepository,
-        watchLater: WatchLaterRepository,
-        cache: TitleCache,
-    ): RuntimeBackfill = RuntimeTopUpRunner(
-        tracked = {
-            (taste.snapshot().map { it.title } + watchLater.snapshot().map { it.title }).distinctBy { it.id }
-        },
-        cached = { TitleKind.entries.flatMap { cache.load(it) } },
-        remote = RemoteTitleDetails(cinemeta, tvMaze, episodes, TvMazeCastSource(tvMaze, tvMaze)),
-        sink = RoomRuntimeSink(db),
-        state = DataStoreRuntimeTopUpState(dataStore),
-        network = network,
     )
 
     /** Cast page: TV credits from TVmaze, movie credits from Wikidata, saved per person in Room, Wi-Fi only. */
