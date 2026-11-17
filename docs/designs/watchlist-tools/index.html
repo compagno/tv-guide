@@ -1,0 +1,220 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Watch later tools: sort and filter, slim auto-hide bar - mockup</title>
+<link rel="stylesheet" href="../home/assets/home.css">
+<style>
+/* ---- new in this design; everything else is reused from home.css (tokens, seg, chips, filter card, list cards, bars) ---- */
+.fit{display:flex;justify-content:center;padding:16px}
+.viewer-bar .grp{display:inline-flex;gap:4px;align-items:center;padding-right:10px;border-right:1px solid #333}
+.viewer-bar button.cur{background:#8B7BFF;color:#0B0D12}
+.legend{max-width:980px;margin:0 auto 32px;padding:0 16px;color:#aab;font-size:13px;line-height:1.55}
+.legend h2{font-size:16px;color:#F2F4F8;margin:18px 0 4px}
+.legend table{border-collapse:collapse;width:100%;margin:6px 0}.legend td,.legend th{border:1px solid #2a3040;padding:5px 8px;text-align:left;vertical-align:top;font-size:12px}
+.legend li{margin-left:18px}.legend code{color:#CFC8FF}
+.chg{color:#4CD6A0;font-weight:700}.flag{color:#FFB020;font-weight:700}
+.stack{flex:1;min-width:0;position:relative;display:flex;flex-direction:column}
+.stack .main{flex:1;min-height:0}
+.nav-item{min-width:0;max-width:25%}.app-nav .nav-item{max-width:none;width:100%}
+.bottom-nav,.app-nav{transition:transform 220ms var(--ease)}
+/* ---------- part 1: list page toolbar ---------- */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;padding:0 var(--s4) var(--s2);align-items:center}
+.tchip{height:36px;border-radius:999px;border:1px solid var(--outline);background:var(--surface-2);color:var(--on-bg);font:600 13px var(--font);padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;transition:background 220ms,border-color 220ms}
+.tchip svg{width:18px;height:18px;flex:none}
+.tchip.on{background:color-mix(in srgb,var(--accent) 28%,var(--surface-2));border-color:var(--accent)}
+.tchip .n{min-width:18px;height:18px;border-radius:9px;background:var(--accent);color:var(--on-accent);font:700 11px/18px var(--font);text-align:center;padding:0 5px}
+.tchip .ar{font-size:10px;opacity:.7}
+.tlink{background:none;border:0;color:var(--accent);font:700 13px var(--font);height:36px;padding:0 8px;cursor:pointer}
+.sum{padding:0 var(--s4) var(--s3);font-size:12px;color:var(--on-muted);display:flex;gap:8px;align-items:center}
+.sum b{color:var(--on-bg);font-weight:600}
+.anchor{position:relative;display:inline-block}
+.menu{position:absolute;left:0;top:calc(100% + 4px);width:260px;max-height:300px;overflow:auto;background:var(--surface-2);border:1px solid var(--outline);border-radius:12px;padding:6px 0;z-index:30;box-shadow:0 12px 30px #000a;animation:pop 180ms var(--ease)}
+.menu .it{display:flex;align-items:center;gap:12px;height:44px;padding:0 16px;font-size:14px;cursor:pointer}
+.menu .it:hover{background:#ffffff0d}
+.menu .rd{width:18px;height:18px;border-radius:50%;border:2px solid #7B8397;flex:none;display:grid;place-items:center}
+.menu .it.on .rd{border-color:var(--accent)}.menu .it.on .rd::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.menu small{display:block;font-size:11px;color:var(--on-muted)}
+.menu .ft{padding:8px 16px 6px;font-size:11px;color:var(--on-muted);border-top:1px solid var(--outline);margin-top:4px}
+@keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.96)}}
+.chip .ct{opacity:.6;font-size:11px;margin-left:4px}.chip.zero{border-style:dashed}
+.fnote{font-size:11px;color:var(--on-muted);display:flex;justify-content:space-between;align-items:center}
+.sv{color:var(--accent-2);font-weight:700}.sv.unk{color:var(--on-muted);font-weight:500}
+.bigstate{display:grid;justify-items:center;text-align:center;gap:10px;padding:32px var(--s4);max-width:420px;margin:0 auto}
+.bigstate .ic{width:72px;height:72px;border-radius:50%;background:#2B2660;color:#CFC8FF;display:grid;place-items:center}.bigstate .ic svg{width:36px;height:36px}
+.bigstate h3{font-size:18px}.bigstate p{font-size:14px;color:var(--on-muted);line-height:1.45}
+.btnp{border:0;background:var(--accent);color:var(--on-accent);font:700 13px var(--font);border-radius:999px;height:44px;padding:0 22px;cursor:pointer}
+.btns{border:1px solid var(--outline);background:var(--surface-2);color:var(--on-bg);font:700 13px var(--font);border-radius:999px;height:44px;padding:0 22px;cursor:pointer}
+.btnt{border:0;background:none;color:var(--on-muted);font:700 13px var(--font);border-radius:999px;height:44px;padding:0 16px;cursor:pointer}
+.btns[disabled]{opacity:.5;cursor:default}
+/* ---------- part 2: slim auto-hide bar ---------- */
+.edge,.hstrip,.vstrip{display:none}
+.ah .edge{display:block;position:absolute;z-index:6;touch-action:none;cursor:grab;left:0;right:0;bottom:0;height:48px}
+.ah.wide .edge{right:auto;top:0;bottom:0;width:48px;height:auto}
+.ah.before .edge::after{content:"";position:absolute;left:50%;bottom:14px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#fff;opacity:.38}
+.ah.before.wide .edge::after{left:14px;top:50%;bottom:auto;margin:-18px 0 0;width:4px;height:36px}
+.ah:not(.before) .edge{pointer-events:auto}
+.ah.zone .edge{outline:1px dashed var(--accent-2);background:#5EC8FF18}
+.ah.after .hstrip{display:block;flex:none;height:16px;background:var(--surface);border-top:1px solid var(--outline);position:relative}
+.ah.after .hstrip::after{content:"";position:absolute;left:50%;top:5px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#fff;opacity:.38}
+.ah.after.wide .hstrip{display:none}
+.ah.after.wide .vstrip{display:block;flex:none;width:16px;background:var(--surface);border-right:1px solid var(--outline);position:relative}
+.ah.after.wide .vstrip::after{content:"";position:absolute;top:50%;left:5px;width:4px;height:36px;margin-top:-18px;border-radius:2px;background:#fff;opacity:.38}
+.ah.after.wide .edge{left:-16px}
+.ah .main{padding-bottom:16px}.ah.before .main{padding-bottom:24px}
+.ah .bottom-nav{transform:translateY(100%)}
+.ah .app-nav{position:absolute;left:0;top:0;bottom:0;z-index:6;transform:translateX(-100%)}
+.ah.rev .bottom-nav,.ah.rev .app-nav{transform:none}
+.annot{position:absolute;z-index:7;left:50%;transform:translateX(-50%);bottom:56px;background:#FF4D79;color:#fff;font:700 11px var(--font);padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.wide .annot{left:70px;bottom:auto;top:12px;transform:none}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}.compare div{background:#12151c;border:1px solid #2a3040;border-radius:8px;padding:8px 10px}
+.compare b{display:block;color:#F2F4F8;margin-bottom:2px}
+@media (max-width:700px){.compare{grid-template-columns:1fr}}
+</style></head><body>
+<div class="viewer-bar" id="bar">
+  <span class="grp"><b>Device</b><button data-k="dev" data-v="small">Small phone</button><button data-k="dev" data-v="large">Large phone</button><button data-k="dev" data-v="tablet">Tablet</button></span>
+  <span class="grp"><b>Orientation</b><button data-k="ori" data-v="p">Portrait</button><button data-k="ori" data-v="l">Landscape</button></span>
+  <span class="grp"><b>Part</b><button data-k="view" data-v="sf">1 Sort and filter</button><button data-k="view" data-v="bar">2 Slim auto-hide bar</button></span>
+  <span class="grp" data-for="sf"><b>Page</b><button data-k="page" data-v="later">Watch later</button><button data-k="page" data-v="liked">Liked</button></span>
+  <span class="grp" data-for="sf"><b>State</b><button data-k="ss" data-v="default">Default</button><button data-k="ss" data-v="menu">Sort menu</button><button data-k="ss" data-v="panel">Genre panel</button><button data-k="ss" data-v="active">Active</button><button data-k="ss" data-v="nomatch">No match</button></span>
+  <span class="grp" data-for="bar"><b>Bar</b><button data-k="ba" data-v="before">Before (overlaps)</button><button data-k="ba" data-v="after">After (own strip)</button><button data-k="ba" data-v="rev">After, revealed</button></span>
+  <span class="grp" data-for="bar"><b>Touch zone</b><button data-k="zone" data-v="0">Hidden</button><button data-k="zone" data-v="1">Show</button></span>
+  <span id="dim"></span>
+</div>
+<div class="fit"><div id="holder"><div class="device" id="dev">
+  <div class="app" id="app"><div class="vstrip"></div><nav class="app-nav" id="rail"></nav>
+   <div class="stack"><div class="main" id="view"></div><nav class="bottom-nav" id="bnav"></nav><div class="hstrip"></div><div class="edge" id="edge" aria-label="Drag up to show the navigation bar"></div><div class="annot" id="annot">Handle sits ON the content</div></div></div>
+  </div></div></div>
+<div class="legend" id="legend"></div>
+<script>
+const g=i=>{const h=(i*47)%360;return `linear-gradient(160deg,hsl(${h} 45% 32%),hsl(${(h+50)%360} 50% 16%))`};
+const svg=p=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">${p}</svg>`;
+const I={home:svg('<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
+ liked:svg('<path d="M2 10h4v11H2zM6 10l4-8c2 0 3 1 3 3l-1 4h7a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 1H6"/>'),
+ later:svg('<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>'),
+ more:svg('<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>'),
+ dice:svg('<path fill-rule="evenodd" d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm8 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>'),
+ sort:svg('<path d="M3 6h18v2H3zm0 5h12v2H3zm0 5h6v2H3z"/>'),
+ filt:svg('<path d="M3 5h18l-7 8v6l-4-2v-4z"/>'),
+ search:svg('<path d="M10 3a7 7 0 1 0 4.2 12.6l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/>')};
+/* sample data (membership w = Watch later, l = Liked, b = both). r rating, m runtime minutes (null = not stored yet) */
+const D=[
+ {n:'Severance',y:2022,r:8.7,m:52,g:['Drama','Science-Fiction','Thriller'],s:'Apple TV+',t:'tv',in:'l',e:['new','New episode: Season 2, Episode 4']},
+ {n:'Andor',y:2022,r:8.4,m:45,g:['Science-Fiction','Drama','Adventure'],s:'Disney+',t:'tv',in:'b'},
+ {n:'Slow Horses',y:2022,r:8.1,m:45,g:['Thriller','Drama','Comedy'],s:'Apple TV+',t:'tv',in:'l',e:['soon','Coming soon: Wed 19 Nov 2026 - Season 5, Episode 2']},
+ {n:'Silo',y:2023,r:8.1,m:50,g:['Science-Fiction','Drama','Mystery'],s:'Apple TV+',t:'tv',in:'b',e:['soon','Coming soon: Fri 21 Nov 2026 - Season 3, Episode 1']},
+ {n:'Fallout',y:2024,r:8.3,m:60,g:['Science-Fiction','Action'],s:'Prime Video',t:'tv',in:'w',e:['new','New episode: Season 2, Episode 3']},
+ {n:'The Bear',y:2022,r:8.6,m:34,g:['Comedy','Drama'],s:'Hulu',t:'tv',in:'l'},
+ {n:'Shogun',y:2024,r:8.7,m:60,g:['Drama','History'],s:'Hulu',t:'tv',in:'w'},
+ {n:'Ripley',y:2024,r:8.0,m:58,g:['Crime','Thriller','Drama'],s:'Netflix',t:'tv',in:'w'},
+ {n:'Foundation',y:2021,r:7.4,m:60,g:['Science-Fiction','Drama'],s:'Apple TV+',t:'tv',in:'w'},
+ {n:'Dark Matter',y:2024,r:null,m:null,g:['Science-Fiction','Thriller'],s:'Apple TV+',t:'tv',in:'w'},
+ {n:'Dune: Part Two',y:2024,r:8.5,m:166,g:['Sci-Fi','Adventure'],s:'Max',t:'mv',in:'w'},
+ {n:'Oppenheimer',y:2023,r:8.3,m:180,g:['Drama','Biography'],s:'Prime Video',t:'mv',in:'b'},
+ {n:'Past Lives',y:2023,r:7.9,m:106,g:['Drama','Romance'],s:'Netflix',t:'mv',in:'l'},
+ {n:'The Holdovers',y:2023,r:7.9,m:133,g:['Comedy','Drama'],s:'Peacock',t:'mv',in:'w'},
+ {n:'Anora',y:2024,r:7.5,m:139,g:['Comedy','Drama','Romance'],s:'Hulu',t:'mv',in:'w'},
+ {n:'Challengers',y:2024,r:7.2,m:131,g:['Drama','Romance'],s:'Prime Video',t:'mv',in:'l'},
+ {n:'Furiosa',y:2024,r:7.5,m:148,g:['Action','Adventure','Sci-Fi'],s:'Max',t:'mv',in:'w'},
+ {n:'Nosferatu',y:2024,r:7.2,m:null,g:['Horror','Fantasy'],s:'Prime Video',t:'mv',in:'w'}];
+D.forEach((d,i)=>d.i=i);
+const SORTS=[['smart','Smart order','New episodes first (default)'],['yearNew','Year: newest first'],['yearOld','Year: oldest first'],['ratingHigh','Rating: highest first'],['ratingLow','Rating: lowest first'],['runShort','Runtime: shortest first'],['runLong','Runtime: longest first']];
+const KEY={yearNew:['y',-1],yearOld:['y',1],ratingHigh:['r',-1],ratingLow:['r',1],runShort:['m',1],runLong:['m',-1]};
+const S={dev:'small',ori:'p',view:'sf',page:'later',ss:'default',ba:'before',zone:'0',
+ sorts:{later:'smart',liked:'smart'},gen:{later:{tv:[],mv:[]},liked:{tv:[],mv:[]}},sec:'tv',menu:false,panel:false};
+const DEV={small:[360,640],large:[412,915],tablet:[800,1280]};
+const q=s=>document.querySelector(s);
+const SEC={tv:'TV shows',mv:'movies'};
+const inPage=(d,p)=>d.in==='b'||d.in===(p==='later'?'w':'l');
+const base=(p,sec)=>D.filter(d=>d.t===sec&&inPage(d,p));
+function sortList(a,k){if(k==='smart')return a.slice();const [f,dir]=KEY[k];
+ return a.slice().sort((x,y)=>{const u=x[f],v=y[f];if(u==null&&v==null)return x.n.localeCompare(y.n);if(u==null)return 1;if(v==null)return -1;return (u-v)*dir||x.n.localeCompare(y.n)})}
+function shown(p,sec){const gs=S.gen[p][sec];let a=base(p,sec);if(gs.length)a=a.filter(d=>d.g.some(x=>gs.includes(x)));return sortList(a,S.sorts[p])}
+function nav(active){
+ const it=[['home','Home'],['liked','Liked'],['later','Watch later'],['more','More']],ic={home:I.home,liked:I.liked,later:I.later,more:I.more};
+ const h=it.map(([i,l])=>`<a class="nav-item ${i===active?'active':''}"><span class="ic">${ic[i]}</span><span class="lb">${l}</span></a>`);
+ q('#bnav').innerHTML=h.join('');q('#rail').innerHTML=h.slice(0,3).join('')+`<span style="margin-top:auto;width:100%;display:flex">${h[3]}</span>`}
+function fmtM(m){return m==null?null:m>=60&&m!==60&&false?'':`${m} min`}
+function sortVal(d,k){ if(k==='smart')return'';
+ if(k.startsWith('year'))return `<b class="sv">${d.y}</b>`;
+ if(k.startsWith('rating'))return d.r==null?`<b class="sv unk">No rating</b>`:`<b class="sv">&#9733; ${d.r.toFixed(1)}</b>`;
+ return d.m==null?`<b class="sv unk">Runtime not saved yet</b>`:`<b class="sv">${d.m} min</b>`}
+function li(d,k){const meta=[d.s,d.g[0],d.y].join(' - ');const sv=sortVal(d,k);
+ const ep=d.t==='tv'?(d.e?`<div class="li-ep ${d.e[0]}"><i></i><span>${d.e[1]}</span></div>`:`<div class="li-ep none">No new or upcoming episodes known</div>`):'';
+ return `<div class="li"><div class="poster noimg" style="--g:${g(d.i)}"><span class="pt">${d.n}</span></div><div class="li-body"><h4>${d.n}</h4><div class="li-meta">${meta}${sv?` - ${sv}`:''}</div>${ep}</div></div>`}
+function head(p){return `<div class="screen-bar"><h2>${p==='later'?'Watch later':'Liked'}</h2><div class="seg" data-v="${S.sec==='tv'?'tv':'movies'}"><span class="thumb"></span><button data-sec="tv" class="${S.sec==='tv'?'on':''}">TV Shows</button><button data-sec="mv" class="${S.sec==='mv'?'on':''}">Movies</button></div></div>`}
+function genreCounts(p,sec){const m={};base(p,sec).forEach(d=>d.g.forEach(x=>m[x]=(m[x]||0)+1));S.gen[p][sec].forEach(x=>{if(!(x in m))m[x]=0});
+ return Object.entries(m).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
+function toolbar(p){
+ const k=S.sorts[p],gs=S.gen[p][S.sec],act=k!=='smart'||gs.length>0;
+ const sl=k==='smart'?'Sort':SORTS.find(s=>s[0]===k)[1];
+ const menu=S.menu?`<div class="menu" role="menu">${SORTS.map(s=>`<div class="it ${s[0]===k?'on':''}" data-sort="${s[0]}" role="menuitemradio"><span class="rd"></span><span>${s[1]}${s[2]?`<small>${s[2]}</small>`:''}</span></div>`).join('')}<div class="ft">Titles with no value for the chosen field are listed last.</div></div>`:'';
+ const sorted=k!=='smart';
+ return `<div class="toolbar"><span class="anchor"><button class="tchip ${sorted?'on':''}" data-act="menu" aria-haspopup="menu">${I.sort}${sl}<span class="ar">&#9662;</span></button>${menu}</span>
+ <button class="tchip ${gs.length?'on':''}" data-act="panel" aria-expanded="${S.panel}">${I.filt}Genre${gs.length?`<span class="n">${gs.length}</span>`:''}<span class="ar">${S.panel?'&#9652;':'&#9662;'}</span></button>${act?`<button class="tlink" data-act="reset">Reset</button>`:''}</div>
+ <div class="filters ${S.panel?'open':''}"><div><div class="filter-card" style="grid-template-columns:1fr"><div><h4>Genre</h4><div class="chips">${genreCounts(p,S.sec).map(([x,c])=>`<button class="chip ${gs.includes(x)?'on':''} ${c?'':'zero'}" data-g="${x}">${x}<span class="ct">${c}</span></button>`).join('')}</div></div>
+ <div class="fnote"><span>Shows titles with any selected genre. Only genres of this section are listed.</span><button class="tlink" data-act="cleargen">Clear</button></div></div></div></div>`}
+function listPage(p){
+ const all=base(p,S.sec),a=shown(p,S.sec);
+ const k=S.sorts[p],gs=S.gen[p][S.sec],active=gs.length>0;
+ const cnt=active?`Showing <b>${a.length}</b> of ${all.length} ${SEC[S.sec]}`:`<b>${all.length}</b> ${SEC[S.sec]}`;
+ const unk=(k.startsWith('run')?a.filter(d=>d.m==null).length:k.startsWith('rating')?a.filter(d=>d.r==null).length:0);
+ const body=a.length?`<div class="list-grid">${a.map(d=>li(d,k)).join('')}</div>`
+  :`<div class="bigstate"><div class="ic">${I.filt}</div><h3>No titles match</h3><p>Nothing in ${p==='later'?'Watch later':'Liked'} ${S.sec==='tv'?'TV Shows':'Movies'} has the genre ${gs.join(' or ')}. ${S.sec==='tv'?'Your Movies list is not affected.':'Your TV Shows list is not affected.'}</p><button class="btnp" data-act="cleargen">Clear</button></div>`;
+ return head(p)+toolbar(p)+`<div class="sum"><span>${a.length?cnt:`<b>0</b> of ${all.length} ${SEC[S.sec]}`}</span>${unk&&a.length?`<span>- ${unk} without ${k.startsWith('run')?'runtime':'rating'}, listed last</span>`:''}</div>`+body}
+/* part 3 page content */
+function barPage(){return listPage('later')}
+function legend(){
+ const L=q('#legend');
+ if(S.view==='sf')L.innerHTML=`<h2>1. Sort and filter on Watch later and Liked</h2><ul>
+ <li><b>Layout:</b> header (title + TV Shows | Movies toggle) unchanged; below it one wrapping toolbar row of 36dp pill chips: <b>Sort</b> (opens an M3 dropdown with radio items) and <b>Genre</b> (opens the existing animated FilterPanel, 280ms expand, same chip style with the tick). Collapsed by default; the panel and menu are never auto-opened. The toolbar scrolls away with the list (short landscape keeps maximum list height); Back-to-top brings it back.</li>
+ <li><b>Sort options:</b> Smart order (today's <code>MyListSorter</code>, default), Year newest / oldest, Rating highest / lowest, Runtime shortest / longest. Titles without the chosen value always go last (then by name), and a muted line says how many ("2 without runtime, listed last"). While a field sort is on, each card's meta line gets that value in the secondary accent ("&#9733; 8.7", "52 min", "2024") so the order is explainable. Episode line on the card is unchanged.</li>
+ <li><b>Genre filter:</b> multi-select, shows titles that have ANY selected genre (suggested). Chips list only the genres of the current section (TV Shows and Movies have different genre lists: e.g. Science-Fiction, Crime on TV; Sci-Fi, Biography, Horror on Movies), present on that page, with counts, most titles first. Selected genres with 0 titles (e.g. last one removed elsewhere) stay shown as dashed selected chips so the owner understands the empty result.</li>
+ <li><b>Active state:</b> Sort chip tinted accent and renamed to the choice ("Rating: highest first"); Genre chip tinted with a count badge; a "Reset" text button appears (clears sort to Smart order and genres for this section); summary line "Showing 4 of 7 TV shows". Chips show the same state when collapsed.</li>
+ <li><b>Empty result:</b> big state (72dp icon circle, "No titles match", names the genre and the section, notes the other section is unaffected, primary "Clear"). Sort never produces an empty list.</li>
+ <li><b>Section separation:</b> the toggle still shows one section only. Genre selection is stored <b>per page and per section</b> (Watch later TV can be Drama while Movies is unfiltered); sort is stored <b>per page, shared by both sections</b> (one habit, fewer taps). All persisted in DataStore. Switching the toggle re-renders chips, counts and summary instantly with the other section's own selection; the Genre chip badge always counts the visible section only. These controls are independent of the Home filters (Liked and Watch later already ignore them) and do not trigger a scan. Not on the Disliked page.</li></ul>
+ <h2>Data assumptions to flag</h2><table><tr><th>Field</th><th>Today</th><th>Needed</th></tr>
+ <tr><td>Year, genres</td><td>Stored on tracked titles (shown on the cards)</td><td>none</td></tr>
+ <tr><td>Rating</td><td>Shown on detail; <span class="flag">verify it is stored on the tracked row</span></td><td>Nullable column if not</td></tr>
+ <tr><td>Runtime</td><td><span class="flag">Not stored on cached titles</span> (detail-only)</td><td>Nullable <code>runtimeMinutes</code> on the cache and tracked rows (Room migration). TV = average episode runtime, movie = film runtime. Existing saved titles start empty ("Runtime not saved yet"), filled on the next scan or detail open and by one background top-up for saved titles on Wi-Fi.</td></tr></table>`;
+ else L.innerHTML=`<h2>2. Auto-hide bottom bar must not cover content</h2>
+ <div class="compare"><div><b>Before</b>No background. A 48dp transparent zone with a 36x4dp handle lies ON TOP of the page, so list cards and text slide under it and the handle floats over posters.</div><div><b>After</b>A solid strip in the open menu's colour (Surface, 1dp Outline on the inner edge) is its own row of the layout: <b>16dp</b> high = 5dp above, 4dp handle, 7dp below, 1dp border. The page ends above it and never scrolls under it. Rail layouts: the same strip, 16dp wide, on the left edge with a vertical 4x36dp handle.</div></div><ul>
+ <li>The strip sits above the system gesture / navigation inset (edge-to-edge), so total height = 16dp + system inset.</li>
+ <li>The reveal gesture is unchanged (drag up ~24dp or tap): the invisible touch zone stays 48dp (the strip plus 32dp over the page, press "Touch zone: Show"), so it is as easy to hit as before. Only the visible part shrank.</li>
+ <li>On reveal the bar slides over the strip and the page for the 4 seconds it stays open (220ms), then slides away and the strip is visible again; the page does not resize or jump. Hint pill and the other auto-hide rules are unchanged. Auto-hide off: no strip at all.</li>
+ <li>Costs 16dp of list height on every page except Home while auto-hide is on (Home keeps the full bar).</li>
+ <li>Scroll the list in the mockup: Before = cards pass under the handle; After = cards are cut cleanly at the strip.</li></ul>`;
+ L.innerHTML+=`<h2>Open questions (suggested answers)</h2><ol style="margin-left:18px"><li>Genre match: any selected (suggested) or all selected?</li><li>Sort stored per page and shared by sections (suggested) or per section?</li><li>Runtime backfill: one Wi-Fi background top-up (suggested) or only fill on detail open?</li><li>Strip height 16dp (suggested); 12dp is the minimum that still frames the handle.</li></ol>`}
+function render(){
+ const [w0,h0]=DEV[S.dev],land=S.ori==='l',w=land?h0:w0,h=land?w0:h0,d=q('#dev');
+ d.style.setProperty('--w',w+'px');d.style.setProperty('--h',h+'px');d.classList.toggle('short',h<500);d.classList.toggle('wide',w>=600);
+ const sc=Math.min(1,(innerWidth-48)/(w+16),(innerHeight-150)/(h+16));d.style.transform=`scale(${sc})`;q('#holder').style.cssText=`width:${(w+16)*sc}px;height:${(h+16)*sc}px`;
+ q('#dim').textContent=`${w} x ${h} dp, scale ${Math.round(sc*100)}%`;
+ document.querySelectorAll('#bar button[data-k]').forEach(b=>b.classList.toggle('cur',S[b.dataset.k]===b.dataset.v));
+ document.querySelectorAll('#bar .grp[data-for]').forEach(e=>e.style.display=e.dataset.for.split(' ').includes(S.view)?'':'none');
+ const V=S.view,bar=V==='bar';
+ d.classList.toggle('ah',bar);d.classList.toggle('before',bar&&S.ba==='before');d.classList.toggle('after',bar&&S.ba!=='before');d.classList.toggle('rev',bar&&S.ba==='rev');d.classList.toggle('zone',bar&&S.zone==='1');
+ q('#annot').style.display=bar&&S.ba==='before'?'':'none';
+ const page=V==='sf'?S.page:'later';
+ nav(page);
+ q('#view').innerHTML=V==='sf'?listPage(S.page):barPage();
+ if(bar)q('#view').scrollTop=170;
+ legend()}
+function preset(k){const p=S.page;S.menu=false;S.panel=false;S.sorts[p]='smart';S.gen[p]={tv:[],mv:[]};
+ if(k==='menu')S.menu=true;if(k==='panel'){S.panel=true;S.gen[p][S.sec]=['Drama']}
+ if(k==='active'){S.sorts[p]='ratingHigh';S.gen[p][S.sec]=['Drama',S.sec==='tv'?'Science-Fiction':'Sci-Fi']}
+ if(k==='nomatch'){S.gen[p][S.sec]=['Western']}}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button,[data-act],[data-sec],[data-g],[data-sort],.scrim');if(!t)return;
+ if(t.dataset.k){const k=t.dataset.k,v=t.dataset.v;
+  if(false){}
+  else if(k==='ss'){S.ss=v;preset(v)}
+  else{S[k]=v;if(k==='view')S.menu=false}
+  render();return}
+ const p=S.view==='sf'?S.page:'later';
+ if(t.dataset.sec){S.sec=t.dataset.sec;S.menu=false;render();return}
+ if(t.dataset.g){const a=S.gen[p][S.sec],i=a.indexOf(t.dataset.g);i<0?a.push(t.dataset.g):a.splice(i,1);S.menu=false;render();return}
+ if(t.dataset.sort){S.sorts[p]=t.dataset.sort;S.menu=false;render();return}
+ const a=t.dataset.act;
+ if(a==='menu'){S.menu=!S.menu;render()}else if(a==='panel'){S.panel=!S.panel;S.menu=false;render()}
+ else if(a==='reset'){S.sorts[p]='smart';S.gen[p][S.sec]=[];render()}else if(a==='cleargen'){S.gen[p][S.sec]=[];render()}
+
+});
+window.addEventListener('resize',render);render();
+</script></body></html>
