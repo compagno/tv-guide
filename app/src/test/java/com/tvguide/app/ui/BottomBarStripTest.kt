@@ -31,6 +31,13 @@ class BottomBarStripTest {
         assertFalse(BottomBarVisibility.hitsStrip(distanceFromEdgeDp = -0.1f))
     }
 
+    /** The rail uses the same rule: the distance is measured from the bar's OWN edge (left edge for the rail). */
+    @Test
+    fun `the rule is the same for the rail strip, measured from the left edge`() {
+        assertTrue(BottomBarVisibility.hitsStrip(distanceFromEdgeDp = BottomBarVisibility.STRIP_DP - 0.1f))
+        assertFalse(BottomBarVisibility.hitsStrip(distanceFromEdgeDp = BottomBarVisibility.STRIP_DP.toFloat()))
+    }
+
     @Test
     fun `the old 48dp zone is gone, the hit area equals the visible strip`() {
         val firstMissDp = (0..100).first { !BottomBarVisibility.hitsStrip(it.toFloat()) }

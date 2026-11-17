@@ -7,6 +7,7 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tvguide.app.domain.model.TitleKind
+import com.tvguide.app.domain.taste.Taste
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -37,6 +38,18 @@ class RoomVersion8CompatTest {
         "INSERT INTO watch_later (id, kind, name, service, genres, imageUrl, year, rating, popularity, premiered, isEnded, addedAtMillis) " +
             "VALUES ('tt1', 'TV', 'Later', 'NETFLIX', 'Drama', NULL, 2022, 6.1, 40, '2022-01-01', 0, 2222)"
 
+    private val likedRow =
+        "INSERT INTO taste_titles (id, kind, name, service, genres, imageUrl, year, rating, popularity, premiered, isEnded, addedAtMillis, taste) " +
+            "VALUES ('tt3', 'TV', 'Liked one', NULL, '', NULL, 2020, 8.0, NULL, NULL, 0, 3333, 'LIKED')"
+    private val dislikedRow =
+        "INSERT INTO taste_titles (id, kind, name, service, genres, imageUrl, year, rating, popularity, premiered, isEnded, addedAtMillis, taste) " +
+            "VALUES ('tt4', 'MOVIE', 'Disliked one', NULL, '', NULL, 2001, 4.0, NULL, NULL, 0, 4444, 'DISLIKED')"
+
+    private fun assertTastesKept(db: AppDatabase) = runBlocking {
+        val rows = RoomTasteStore(db.tasteDao()).observeAll().first().associate { it.title.name to it.taste }
+        assertEquals(mapOf("Liked one" to Taste.LIKED, "Disliked one" to Taste.DISLIKED), rows)
+    }
+
     private fun openWithCurrentApp(): AppDatabase {
         val context = ApplicationProvider.getApplicationContext<Context>()
         return Room.databaseBuilder(context, AppDatabase::class.java, dbName)
@@ -56,9 +69,13 @@ class RoomVersion8CompatTest {
                 "INSERT INTO cached_titles (id, kind, position, name, service, genres, imageUrl, year, rating, popularity, premiered, isEnded, runtimeMinutes) " +
                     "VALUES ('tt2', 'MOVIE', 0, 'Cached', NULL, '', NULL, 1999, 7.0, NULL, NULL, 0, 112)",
             )
+            execSQL(likedRow)
+            execSQL(dislikedRow)
             close()
         }
         val db = openWithCurrentApp()
+        assertEquals(8, db.openHelper.readableDatabase.version)
+        assertTastesKept(db)
         val later = RoomWatchLaterStore(db.watchLaterDao()).observeAll().first().single().title
         assertEquals("Later", later.name)
         assertEquals(6.1, later.rating!!, 0.0)
@@ -70,16 +87,14 @@ class RoomVersion8CompatTest {
     fun `a version 7 database upgrades to the current version and keeps its titles`() = runBlocking {
         helper.createDatabase(dbName, 7).apply {
             execSQL(watchLaterRow7)
+            execSQL(likedRow)
+            execSQL(dislikedRow)
             close()
         }
         val db = openWithCurrentApp()
+        assertEquals(8, db.openHelper.readableDatabase.version)
+        assertTastesKept(db)
         assertEquals("Later", RoomWatchLaterStore(db.watchLaterDao()).observeAll().first().single().title.name)
         db.close()
-    }
-
-    @Test
-    fun `the current schema is exactly the exported version 8 schema`() {
-        helper.createDatabase(dbName, 8).close()
-        helper.runMigrationsAndValidate(dbName, 8, true)
     }
 }

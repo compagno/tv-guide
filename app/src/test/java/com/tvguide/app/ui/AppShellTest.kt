@@ -13,6 +13,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.click
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.performSemanticsAction
@@ -120,6 +127,75 @@ abstract class AppShellTestBase {
             }
         }
         compose.onNodeWithContentDescription("Show navigation").performClick()
+        compose.onAllNodesWithText("Home").onFirst().assertExists()
+    }
+
+    /**
+     * Hit area of the hidden bar (owner request 2026-11-17): only a touch ON the 16dp strip reveals the bar; a tap
+     * just above it (20dp) belongs to the page. Runs for the phone (strip at the bottom) and the tablet (strip at the left).
+     */
+    private fun showLikedWithClickablePage(pageTaps: MutableList<Int>) {
+        compose.setContent {
+            // The tests do not get a window size class by themselves, so give the shell the one that matches the screen.
+            val config = androidx.compose.ui.platform.LocalConfiguration.current
+            val widthClass = if (config.screenWidthDp >= 600) androidx.compose.material3.windowsizeclass.WindowWidthSizeClass.Expanded
+            else androidx.compose.material3.windowsizeclass.WindowWidthSizeClass.Compact
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.tvguide.app.ui.theme.LocalLayoutSpec provides com.tvguide.app.ui.theme.LayoutSpec.from(widthClass, config.screenHeightDp.dp),
+            ) {
+            TvGuideTheme {
+                AppShell(NavigationStack().selectTopLevel(AppDestination.Liked), {}, autoHideBottomBar = true) {
+                    androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier.fillMaxSize().testTag("page").clickable { pageTaps += 1 },
+                    )
+                }
+            }
+            }
+        }
+    }
+
+    /** A touch point [distanceDp] from the bar's own edge: bottom edge on phones, left edge with a rail (width of 600dp or more). */
+    private fun edgePoint(distanceDp: Float): androidx.compose.ui.geometry.Offset {
+        val size = compose.onRoot().fetchSemanticsNode().size
+        val distancePx = distanceDp * compose.density.density
+        val widthDp = size.width / compose.density.density
+        return if (widthDp >= 600f) androidx.compose.ui.geometry.Offset(distancePx, size.height / 2f)
+        else androidx.compose.ui.geometry.Offset(size.width / 2f, size.height - distancePx)
+    }
+
+    @Test
+    fun `a tap 20dp above the strip reaches the page and does not reveal the bar`() {
+        val pageTaps = mutableListOf<Int>()
+        showLikedWithClickablePage(pageTaps)
+        compose.onRoot().performTouchInput { click(edgePoint(20f)) }
+        compose.waitForIdle()
+        assertEquals(1, pageTaps.size)
+        compose.onAllNodesWithText("Home").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a tap on the strip reveals the bar and the page gets nothing`() {
+        val pageTaps = mutableListOf<Int>()
+        showLikedWithClickablePage(pageTaps)
+        compose.onRoot().performTouchInput { click(edgePoint(8f)) }
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Home").onFirst().assertExists()
+        assertEquals(0, pageTaps.size)
+    }
+
+    @Test
+    fun `sliding away from the edge on the strip reveals the bar`() {
+        val pageTaps = mutableListOf<Int>()
+        showLikedWithClickablePage(pageTaps)
+        val start = edgePoint(8f)
+        val onRail = compose.onRoot().fetchSemanticsNode().size.width / compose.density.density >= 600f
+        val towardsPage = if (onRail) {
+            androidx.compose.ui.geometry.Offset(start.x + 120f, start.y) // rail: slide to the right
+        } else {
+            androidx.compose.ui.geometry.Offset(start.x, start.y - 120f) // phone: slide up
+        }
+        compose.onRoot().performTouchInput { swipe(start, towardsPage, durationMillis = 200) }
+        compose.waitForIdle()
         compose.onAllNodesWithText("Home").onFirst().assertExists()
     }
 

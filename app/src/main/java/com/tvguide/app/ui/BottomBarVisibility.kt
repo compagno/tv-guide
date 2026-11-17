@@ -41,8 +41,12 @@ object BottomBarVisibility {
     /** Thickness of the solid strip that marks the hidden bar (height on phones, width beside the rail). */
     const val STRIP_DP = 16
 
-    /** The invisible area where a drag or tap reveals the bar: the strip plus the part over the page. */
-    const val TOUCH_ZONE_DP = 48
+    /**
+     * True when a touch counts as "on the strip": [distanceFromEdgeDp] is measured from the bar's OWN screen edge (the
+     * bottom edge for the bottom bar, the left edge for the rail) towards the page. Only the visible strip reacts, so a
+     * touch just above (or beside) it belongs to the page. Owner request 2026-11-17: there is no larger invisible zone.
+     */
+    fun hitsStrip(distanceFromEdgeDp: Float): Boolean = distanceFromEdgeDp >= 0f && distanceFromEdgeDp < STRIP_DP
 
     /**
      * True while the solid strip takes its own space in the layout: whenever auto-hide applies (on, and not on Home),
