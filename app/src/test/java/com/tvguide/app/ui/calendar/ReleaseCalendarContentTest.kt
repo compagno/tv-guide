@@ -4,7 +4,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -101,6 +103,14 @@ abstract class ReleaseCalendarContentTestBase {
         compose.setContent { TvGuideTheme { ReleaseCalendarContent(state, actions) } }
     }
 
+    /**
+     * A text inside the day panel only. The implementation must put `Modifier.testTag("dayPanel")` on the container of the
+     * day panel (and of the empty-month state that replaces it), because on tablets and in landscape the same titles
+     * and "More to watch" also appear in the grid chips and in the colour key.
+     */
+    protected fun inPanel(text: String, substring: Boolean = false) =
+        compose.onNode(hasText(text, substring = substring) and hasAnyAncestor(hasTestTag("dayPanel")))
+
     protected fun onSaturday(): ReleaseCalendarViewModel.() -> Unit = { onSelectDay(d(11, 21)) }
 
     // --- month and day ---
@@ -115,27 +125,27 @@ abstract class ReleaseCalendarContentTestBase {
     @Test
     fun `shows the full date and the count of the selected day`() {
         show(stateOf(prepare = onSaturday()))
-        compose.onNodeWithText("Sat 21 Nov 2026").assertExists()
-        compose.onNodeWithText("4 releases").assertExists()
+        inPanel("Sat 21 Nov 2026").assertExists()
+        inPanel("4 releases").assertExists()
     }
 
     @Test
     fun `groups the day into Your Liked shows then More to watch`() {
         show(stateOf(prepare = onSaturday()))
-        val liked = compose.onNodeWithText("Your Liked shows").fetchSemanticsNode().boundsInRoot.top
-        val more = compose.onNodeWithText("More to watch").fetchSemanticsNode().boundsInRoot.top
-        val silo = compose.onNodeWithText("Silo").fetchSemanticsNode().boundsInRoot.top
-        val fallout = compose.onNodeWithText("Fallout").fetchSemanticsNode().boundsInRoot.top
+        val liked = inPanel("Your Liked shows").fetchSemanticsNode().boundsInRoot.top
+        val more = inPanel("More to watch").fetchSemanticsNode().boundsInRoot.top
+        val silo = inPanel("Silo").fetchSemanticsNode().boundsInRoot.top
+        val fallout = inPanel("Fallout").fetchSemanticsNode().boundsInRoot.top
         assertTrue("order was $liked $silo $more $fallout", liked < silo && silo < more && more < fallout)
     }
 
     @Test
     fun `a release row shows the episode text, service and genre, and the New series badge only for a premiere`() {
         show(stateOf(prepare = onSaturday()))
-        compose.onNodeWithText("Season 3, Episode 1").assertExists()
-        compose.onNodeWithText("Apple TV+ - Science-Fiction").assertExists()
-        compose.onNodeWithText("Season 1, Episode 1").assertExists()
-        compose.onAllNodesWithText("New series").assertCountEquals(1)
+        inPanel("Season 3, Episode 1").assertExists()
+        inPanel("Apple TV+ - Science-Fiction").assertExists()
+        inPanel("Season 1, Episode 1").assertExists()
+        compose.onAllNodes(hasText("New series") and hasAnyAncestor(hasTestTag("dayPanel"))).assertCountEquals(1)
     }
 
     @Test
@@ -163,7 +173,7 @@ abstract class ReleaseCalendarContentTestBase {
     @Test
     fun `an already out release says Aired and a future one shows its episode text plain`() {
         show(stateOf(sources = listOf(CalendarSource(silo, true, listOf(Episode(2, 2, d(11, 10))))), prepare = { onSelectDay(d(11, 10)) }))
-        compose.onNodeWithText("Aired: Season 2, Episode 2").assertExists()
+        inPanel("Aired: Season 2, Episode 2").assertExists()
     }
 
     // --- Movies ---
@@ -171,10 +181,10 @@ abstract class ReleaseCalendarContentTestBase {
     @Test
     fun `the Movies section says Your Liked movies and marks rows as Movie`() {
         show(stateOf(sources = listOf(CalendarSource(dune, true)), kind = TitleKind.MOVIE, prepare = { onSelectDay(d(11, 26)) }))
-        compose.onNodeWithText("Your Liked movies").assertExists()
-        compose.onNodeWithText("Movie").assertExists()
-        compose.onNodeWithText("Release day").assertExists()
-        compose.onNodeWithText("Streaming service - Sci-Fi").assertExists()
+        inPanel("Your Liked movies").assertExists()
+        inPanel("Movie").assertExists()
+        inPanel("Release day").assertExists()
+        inPanel("Streaming service - Sci-Fi").assertExists()
     }
 
     // --- empty and special states ---
@@ -182,23 +192,23 @@ abstract class ReleaseCalendarContentTestBase {
     @Test
     fun `an empty day shows Nothing on this day and what is not known`() {
         show(stateOf(prepare = { onSelectDay(d(11, 18)) }))
-        compose.onNodeWithText("Nothing on this day").assertExists()
-        compose.onNodeWithText("No episodes or premieres are known for Wed 18 Nov.").assertExists()
+        inPanel("Nothing on this day").assertExists()
+        inPanel("No episodes or premieres are known for Wed 18 Nov.").assertExists()
     }
 
     @Test
     fun `an empty day in Movies talks about movie releases`() {
         show(stateOf(sources = emptyList(), kind = TitleKind.MOVIE))
-        compose.onNodeWithText("Nothing on this day").assertExists()
-        compose.onNodeWithText("No movie releases are known for Tue 17 Nov.").assertExists()
+        inPanel("Nothing on this day").assertExists()
+        inPanel("No movie releases are known for Tue 17 Nov.").assertExists()
     }
 
     @Test
     fun `an empty day that filters emptied says how many are hidden`() {
         val state = stateOf(sources = tvSources.drop(1), filters = Filters(services = setOf(Service.HULU)), prepare = onSaturday())
         show(state)
-        compose.onNodeWithText("Nothing on this day").assertExists()
-        compose.onNodeWithText("3 hidden by your filters.").assertExists()
+        inPanel("Nothing on this day").assertExists()
+        inPanel("3 hidden by your filters.").assertExists()
     }
 
     @Test
@@ -206,8 +216,8 @@ abstract class ReleaseCalendarContentTestBase {
         var opened = false
         val state = stateOf(filters = Filters(services = setOf(Service.APPLE_TV_PLUS)), prepare = onSaturday())
         show(state, ReleaseCalendarActions(onOpenFilters = { opened = true }))
-        compose.onNodeWithText("2 more hidden by your filters", substring = true).assertExists()
-        compose.onNodeWithText("Show filters").performClick()
+        inPanel("2 more hidden by your filters", substring = true).assertExists()
+        inPanel("Show filters").performClick()
         assertEquals(true, opened)
     }
 
@@ -216,15 +226,15 @@ abstract class ReleaseCalendarContentTestBase {
         var jumped = false
         val state = stateOf(sources = tvSources, prepare = { repeat(2) { onNextMonth() } })
         show(state, ReleaseCalendarActions(onGoToNextMonthWithReleases = { jumped = true }))
-        compose.onNodeWithText("Nothing known for January").assertExists()
-        compose.onNodeWithText("Go to the next month with releases").performClick()
+        inPanel("Nothing known for January").assertExists()
+        inPanel("Go to the next month with releases").performClick()
         assertEquals(true, jumped)
     }
 
     @Test
     fun `an empty month in Movies explains that movie dates appear once known`() {
         show(stateOf(sources = emptyList(), kind = TitleKind.MOVIE, prepare = { repeat(2) { onNextMonth() } }))
-        compose.onNodeWithText("Movie release dates show up here once they are known.").assertExists()
+        inPanel("Movie release dates show up here once they are known.").assertExists()
     }
 
     @Test
@@ -237,7 +247,7 @@ abstract class ReleaseCalendarContentTestBase {
     fun `offline shows the saved data line and still lists releases`() {
         show(stateOf(online = false, prepare = onSaturday()))
         compose.onNodeWithText("Offline - showing saved data").assertExists()
-        compose.onNodeWithText("Silo").assertExists()
+        inPanel("Silo").assertExists()
     }
 
     @Test
@@ -295,7 +305,7 @@ abstract class ReleaseCalendarContentTestBase {
     fun `the legend names the dot colours`() {
         show(stateOf())
         compose.onNodeWithText("Episode of a Liked show").assertExists()
-        compose.onNodeWithText("More to watch", substring = false).assertExists()
+        assertTrue(compose.onAllNodesWithText("More to watch").fetchSemanticsNodes().isNotEmpty()) // also the day panel header, so no exact count
         compose.onNodeWithText("Already out").assertExists()
     }
 
@@ -358,8 +368,11 @@ class ReleaseCalendarContentPhoneTest : ReleaseCalendarContentTestBase()
 @Config(sdk = [34], qualifiers = "w891dp-h411dp-land")
 class ReleaseCalendarContentPhoneLandscapeTest : ReleaseCalendarContentTestBase()
 
-/** Tablet: cells show up to two title chips instead of dots, so a busy day reads "+2 more" in the grid. */
-@Config(sdk = [34], qualifiers = "w800dp-h1280dp-port")
+/**
+ * Tablet = expanded width (840dp or more), the breakpoint where cells show chips instead of dots. A 1280dp landscape
+ * window is also expanded (and uses two panes), so this class covers portrait only on purpose.
+ * Tablet: cells show up to two title chips instead of dots, so a busy day reads "+2 more" in the grid. */
+@Config(sdk = [34], qualifiers = "w840dp-h1280dp-port")
 class ReleaseCalendarContentTabletTest : ReleaseCalendarContentTestBase() {
     @Test
     fun `a tablet cell with four releases writes two titles and plus 2 more`() {

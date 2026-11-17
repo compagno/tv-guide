@@ -81,9 +81,9 @@ class IcsWriterTest {
 
     @Test
     fun `commas, semicolons, backslashes and line breaks in names are escaped`() {
-        val odd = title("odd", "A, B; C\\D")
+        val odd = title("odd", "A, B; C\\D\nE")
         val text = IcsWriter.write(releases(CalendarSource(odd, true, episodesOn(LocalDate.of(2026, 11, 21)))), stamp)
-        assertTrue("SUMMARY:A\\, B\\; C\\\\D - S1E1" in lines(text))
+        assertTrue("SUMMARY:A\\, B\\; C\\\\D\\nE - S1E1" in lines(text))
     }
 
     @Test

@@ -288,21 +288,22 @@ class ReleaseCalendarViewModelTest {
     }
 
     @Test
-    fun `go to the next month with releases jumps over empty months and selects the first release day`() = runTest {
+    fun `go to the next month with releases jumps over to December and selects the first release day`() = runTest {
         val viewModel = start()
-        repeat(2) { viewModel.onNextMonth() }
-        repeat(1) { viewModel.onNextMonth() } // February 2027, empty
-        advanceUntilIdle()
-        viewModel.onGoToNextMonthWithReleases() // nothing later is known: stays
-        advanceUntilIdle()
-        assertEquals(YearMonth.of(2027, 2), viewModel.state().month)
-
-        viewModel.onToday()
-        advanceUntilIdle()
         viewModel.onGoToNextMonthWithReleases()
         advanceUntilIdle()
         assertEquals(YearMonth.of(2026, 12), viewModel.state().month) // December has Silo on the 3rd
         assertEquals(d(12, 3), viewModel.state().selectedDate)
+    }
+
+    @Test
+    fun `go to the next month with releases stays put when nothing later is known`() = runTest {
+        val viewModel = start()
+        repeat(3) { viewModel.onNextMonth() } // February 2027, nothing after it
+        advanceUntilIdle()
+        viewModel.onGoToNextMonthWithReleases()
+        advanceUntilIdle()
+        assertEquals(YearMonth.of(2027, 2), viewModel.state().month)
     }
 
     // --- state restore ---
