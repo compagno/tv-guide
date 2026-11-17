@@ -56,7 +56,6 @@ interface TasteDao {
     @Query("DELETE FROM taste_titles WHERE id = :id")
     suspend fun delete(id: String)
 
-
 }
 
 /** The Watch later list. */
@@ -70,7 +69,6 @@ interface WatchLaterDao {
 
     @Query("DELETE FROM watch_later WHERE id = :id")
     suspend fun delete(id: String)
-
 
 }
 

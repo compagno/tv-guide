@@ -179,7 +179,7 @@ object Sizes {
     /** Outline of the auto-hide strip and other hairlines. */
     val Hairline = 1.dp
 
-    /** Gap between the strip's outline and its handle (the handle sits 5dp inside the strip, past the 1dp outline). */
+    /** Gap between the strip's outline and its handle (1dp outline plus a 5dp gap). */
     val StripHandleInset = 6.dp
 
     /** How far the hint pill floats above the bottom edge, clear of the handle. */

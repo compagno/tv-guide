@@ -88,4 +88,3 @@ fun BottomBarStrip(vertical: Boolean, modifier: Modifier = Modifier, onReveal: (
         }
     }
 }
-
