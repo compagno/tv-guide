@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.domain.watchlist.WatchlistGenres
@@ -56,10 +55,9 @@ import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.Motion
 import com.tvguide.app.ui.theme.PillShape
+import com.tvguide.app.ui.theme.Sizes
 import com.tvguide.app.ui.theme.Spacing
-
-/** Height of the Sort and Genre chips (design: 36dp pills). */
-private val ToolChipHeight = 36.dp
+import com.tvguide.app.ui.theme.TintAlpha
 
 /** Row of tool chips: Sort, Genre and (while something is changed) Reset. [panelOpen] says if the genre panel is open. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -77,7 +75,7 @@ internal fun WatchlistToolbar(state: MyListUiState, actions: MyListActions, pane
         GenreChip(state.selectedGenres.size, panelOpen, onTogglePanel)
         if (changed) {
             Box(
-                Modifier.height(ToolChipHeight).clip(PillShape).clickable(role = Role.Button, onClick = actions.onReset)
+                Modifier.height(Sizes.ToolChipHeight).clip(PillShape).clickable(role = Role.Button, onClick = actions.onReset)
                     .padding(horizontal = Spacing.Md),
                 contentAlignment = Alignment.Center,
             ) {
@@ -90,17 +88,17 @@ internal fun WatchlistToolbar(state: MyListUiState, actions: MyListActions, pane
 /** A 36dp pill. Active (a sort or genres chosen) = accent tint and accent outline. */
 @Composable
 private fun ToolChip(active: Boolean, description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(ToolChipHeight / 2)
+    val shape = RoundedCornerShape(Sizes.ToolChipHeight / 2)
     Row(
         Modifier
-            .height(ToolChipHeight)
+            .height(Sizes.ToolChipHeight)
             .clip(shape)
-            .background(if (active) AppColors.Accent.copy(alpha = 0.28f) else AppColors.SurfaceVariant)
-            .border(BorderStroke(1.dp, if (active) AppColors.Accent else AppColors.Outline), shape)
+            .background(if (active) AppColors.Accent.copy(alpha = TintAlpha.ToolChipActive) else AppColors.SurfaceVariant)
+            .border(BorderStroke(Sizes.Hairline, if (active) AppColors.Accent else AppColors.Outline), shape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
-            .padding(horizontal = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = Sizes.ToolChipPaddingHorizontal),
+        horizontalArrangement = Arrangement.spacedBy(Sizes.ToolChipGap),
         verticalAlignment = Alignment.CenterVertically,
     ) { content() }
 }
@@ -111,9 +109,9 @@ private fun SortChip(sort: WatchlistSort, onSelect: (WatchlistSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         ToolChip(sort != WatchlistSort.SMART, "Sort, now ${sort.label}", { open = true }) {
-            Icon(SortIcon, contentDescription = null, tint = AppColors.OnMuted, modifier = Modifier.size(18.dp))
+            Icon(SortIcon, contentDescription = null, tint = AppColors.OnMuted, modifier = Modifier.size(Sizes.ToolIcon))
             Text(if (sort == WatchlistSort.SMART) "Sort" else sort.label, style = MaterialTheme.typography.labelLarge, color = AppColors.OnBackground)
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = AppColors.OnMuted, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = AppColors.OnMuted, modifier = Modifier.size(Sizes.ToolIcon))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = AppColors.Surface) {
             WatchlistSort.entries.forEach { option ->
@@ -142,11 +140,12 @@ private fun SortChip(sort: WatchlistSort, onSelect: (WatchlistSort) -> Unit) {
     }
 }
 
+/** A round radio indicator for the sort menu: a ring, with an accent dot inside when [selected]. */
 @Composable
 private fun RadioDot(selected: Boolean) {
     val color = if (selected) AppColors.Accent else AppColors.CheckboxBorder
-    Box(Modifier.size(20.dp).border(2.dp, color, CircleShape), contentAlignment = Alignment.Center) {
-        if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(AppColors.Accent))
+    Box(Modifier.size(Sizes.RadioOuter).border(Sizes.RadioStroke, color, CircleShape), contentAlignment = Alignment.Center) {
+        if (selected) Box(Modifier.size(Sizes.RadioInner).clip(CircleShape).background(AppColors.Accent))
     }
 }
 
@@ -155,19 +154,19 @@ private fun RadioDot(selected: Boolean) {
 private fun GenreChip(selectedCount: Int, panelOpen: Boolean, onClick: () -> Unit) {
     val description = if (selectedCount == 0) "Genre filter" else "Genre filter, $selectedCount selected"
     ToolChip(selectedCount > 0, description, onClick) {
-        Icon(Icons.Filled.Menu, contentDescription = null, tint = AppColors.OnMuted, modifier = Modifier.size(18.dp))
+        Icon(Icons.Filled.Menu, contentDescription = null, tint = AppColors.OnMuted, modifier = Modifier.size(Sizes.ToolIcon))
         Text("Genre", style = MaterialTheme.typography.labelLarge, color = AppColors.OnBackground)
         if (selectedCount > 0) {
             Text(
                 selectedCount.toString(),
                 style = MaterialTheme.typography.labelSmall,
                 color = AppColors.OnAccent,
-                modifier = Modifier.clip(CircleShape).background(AppColors.Accent).padding(horizontal = 6.dp, vertical = 1.dp),
+                modifier = Modifier.clip(CircleShape).background(AppColors.Accent).padding(horizontal = Sizes.CountBadgePaddingHorizontal, vertical = Sizes.CountBadgePaddingVertical),
             )
         }
         Icon(
             if (panelOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-            contentDescription = null, tint = AppColors.OnMuted, modifier = Modifier.size(18.dp),
+            contentDescription = null, tint = AppColors.OnMuted, modifier = Modifier.size(Sizes.ToolIcon),
         )
     }
 }
@@ -185,7 +184,7 @@ internal fun GenrePanel(visible: Boolean, state: MyListUiState, actions: MyListA
         Box(Modifier.fillMaxWidth().padding(horizontal = layout.gutter).padding(bottom = Spacing.Md)) {
             Column(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(AppColors.Surface)
-                    .border(BorderStroke(1.dp, AppColors.Outline), MaterialTheme.shapes.large).padding(Spacing.Lg),
+                    .border(BorderStroke(Sizes.Hairline, AppColors.Outline), MaterialTheme.shapes.large).padding(Spacing.Lg),
                 verticalArrangement = Arrangement.spacedBy(Spacing.Sm),
             ) {
                 Text("GENRE", style = MaterialTheme.typography.labelMedium, color = AppColors.OnMuted)
@@ -246,8 +245,8 @@ internal fun NoMatchState(state: MyListUiState, actions: MyListActions) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.Sm),
     ) {
-        Box(Modifier.size(72.dp).clip(CircleShape).background(AppColors.Accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Menu, contentDescription = null, tint = AppColors.Accent, modifier = Modifier.size(36.dp))
+        Box(Modifier.size(Sizes.EmptyStateCircle).clip(CircleShape).background(AppColors.Accent.copy(alpha = TintAlpha.EmptyStateCircle)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Menu, contentDescription = null, tint = AppColors.Accent, modifier = Modifier.size(Sizes.EmptyStateGlyph))
         }
         Text("No titles match", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Text(

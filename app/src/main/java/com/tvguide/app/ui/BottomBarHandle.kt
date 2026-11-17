@@ -88,17 +88,12 @@ fun BottomBarStrip(vertical: Boolean, modifier: Modifier = Modifier) {
     val base = if (vertical) modifier.width(size).fillMaxHeight() else modifier.fillMaxWidth().height(size)
     Box(base.background(AppColors.Surface)) {
         if (vertical) {
-            Box(Modifier.align(Alignment.CenterEnd).width(StripBorder).fillMaxHeight().background(AppColors.Outline))
-            Box(Modifier.align(Alignment.CenterStart).padding(start = StripHandleInset).size(width = Sizes.HandlePillShort, height = Sizes.HandlePillLong).clip(CircleShape).background(AppColors.OnMuted))
+            Box(Modifier.align(Alignment.CenterEnd).width(Sizes.Hairline).fillMaxHeight().background(AppColors.Outline))
+            Box(Modifier.align(Alignment.CenterStart).padding(start = Sizes.StripHandleInset).size(width = Sizes.HandlePillShort, height = Sizes.HandlePillLong).clip(CircleShape).background(AppColors.OnMuted))
         } else {
-            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(StripBorder).background(AppColors.Outline))
-            Box(Modifier.align(Alignment.TopCenter).padding(top = StripHandleInset).size(width = Sizes.HandlePillLong, height = Sizes.HandlePillShort).clip(CircleShape).background(AppColors.OnMuted))
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(Sizes.Hairline).background(AppColors.Outline))
+            Box(Modifier.align(Alignment.TopCenter).padding(top = Sizes.StripHandleInset).size(width = Sizes.HandlePillLong, height = Sizes.HandlePillShort).clip(CircleShape).background(AppColors.OnMuted))
         }
     }
 }
 
-/** The outline on the inner edge of the strip. */
-private val StripBorder = 1.dp
-
-/** Gap between the strip's outline and the handle (the design puts the handle 5dp inside the strip, past the outline). */
-private val StripHandleInset = 6.dp

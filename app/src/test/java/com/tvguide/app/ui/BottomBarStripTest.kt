@@ -18,19 +18,20 @@ class BottomBarStripTest {
     }
 
     @Test
-    fun `the strip takes layout space exactly while auto-hide has hidden the bar`() {
+    fun `the strip takes layout space whenever auto-hide applies, hidden or revealed`() {
         assertTrue(BottomBarVisibility.reservesStrip(true, AppDestination.WatchLater, hidden, now))
+        assertTrue(BottomBarVisibility.reservesStrip(true, AppDestination.WatchLater, revealed, now))
     }
 
     @Test
-    fun `no strip on Home, when auto-hide is off, or while the bar is revealed`() {
+    fun `no strip on Home or when auto-hide is off`() {
         assertFalse(BottomBarVisibility.reservesStrip(true, AppDestination.Home, hidden, now))
         assertFalse(BottomBarVisibility.reservesStrip(false, AppDestination.WatchLater, hidden, now))
-        assertFalse(BottomBarVisibility.reservesStrip(true, AppDestination.WatchLater, revealed, now))
+        assertFalse(BottomBarVisibility.reservesStrip(false, AppDestination.Home, revealed, now))
     }
 
     @Test
-    fun `the strip comes back when the reveal times out`() {
+    fun `the strip stays when the reveal times out`() {
         val later = now + BottomBarReveal.AUTO_HIDE_MILLIS
         assertTrue(BottomBarVisibility.reservesStrip(true, AppDestination.WatchLater, revealed, later))
     }

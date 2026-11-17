@@ -45,11 +45,13 @@ object BottomBarVisibility {
     const val TOUCH_ZONE_DP = 48
 
     /**
-     * True while the solid strip takes its own space in the layout: exactly while auto-hide has hidden the bar, so the
-     * page ends above the strip instead of scrolling under it.
+     * True while the solid strip takes its own space in the layout: whenever auto-hide applies (on, and not on Home),
+     * whether the bar is hidden or revealed. A revealed bar is drawn over the strip, so the page never resizes.
+     * [reveal] and [nowMillis] are not needed for this rule; they stay so callers keep one signature for the bar rules.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun reservesStrip(autoHide: Boolean, page: AppDestination, reveal: BottomBarReveal, nowMillis: Long): Boolean =
-        showsHandle(autoHide, page, reveal, nowMillis)
+        autoHide && page != AppDestination.Home
 
     /** The small handle at the bottom edge shows exactly where auto-hide has hidden the bar. */
     fun showsHandle(autoHide: Boolean, page: AppDestination, reveal: BottomBarReveal, nowMillis: Long): Boolean =

@@ -218,6 +218,7 @@ class MyListViewModel @AssistedInject constructor(
         val selectedGenres = prefs.watchlistGenres(list, kind).mapNotNull { stored ->
             genreOptions.firstOrNull { it.name.equals(stored, ignoreCase = true) }?.name
         }.toSet().takeIf { hasTools }.orEmpty()
+        pruneStaleGenres(prefs, kind, selectedGenres, hasTools && allTitles.isNotEmpty())
         val shownTitles = WatchlistGenres.filter(allTitles, selectedGenres)
         val items = WatchlistSorter.sort(
             episodeInfoFor(shownTitles).map { (title, info) ->
@@ -240,6 +241,16 @@ class MyListViewModel @AssistedInject constructor(
             count = saved.of(list, kind).size,
             otherSectionCount = saved.of(list, if (kind == TitleKind.TV) TitleKind.MOVIE else TitleKind.TV).size,
         )
+    }
+
+    /**
+     * Removes stored genres that no title has any more, so they cannot silently apply again later. Skipped while the
+     * page has no titles at all (that may only mean the lists are still loading).
+     */
+    private fun pruneStaleGenres(prefs: UserPreferences, kind: TitleKind, kept: Set<String>, allowed: Boolean) {
+        val stored = prefs.watchlistGenres(list, kind)
+        if (!allowed || stored.isEmpty() || stored.size == kept.size && stored.all { it in kept }) return
+        viewModelScope.launch { preferences.setWatchlistGenres(list, kind, kept) }
     }
 
     /** Looks up episode info for each title; a failed lookup only affects that title. */
