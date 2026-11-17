@@ -55,11 +55,13 @@ fun title(
     popularity: Int? = null,
     premiered: String? = DEFAULT_PREMIERE,
     isEnded: Boolean = false,
+    runtimeMinutes: Int? = null,
 ) = Title(
     id, kind, name, service, genres, imageUrl, year, rating, popularity,
     // Shows count as aired by default; pass null explicitly to test "no premiere date". Movies have none.
     if (premiered == DEFAULT_PREMIERE) (if (kind == TitleKind.TV) "2020-01-01" else null) else premiered,
     isEnded,
+    runtimeMinutes = runtimeMinutes,
 )
 
 private const val DEFAULT_PREMIERE = "default"
