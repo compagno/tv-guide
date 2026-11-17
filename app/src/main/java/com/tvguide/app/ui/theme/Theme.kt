@@ -163,6 +163,15 @@ object Spacing {
     val Xxl = 32.dp
 }
 
+/** Alpha values of tinted fills (a colour laid over a surface). */
+object TintAlpha {
+    /** Sort / Genre pill while active. */
+    const val ToolChipActive = 0.28f
+
+    /** Icon circle of the "No titles match" state. */
+    const val EmptyStateCircle = 0.25f
+}
+
 /** Fixed component sizes that are not spacing (touch targets, avatars, hero details). */
 object Sizes {
     /** Smallest comfortable tap target. */
@@ -175,6 +184,31 @@ object Sizes {
     /** The thin pill that marks an auto-hidden bar: long side and short side. */
     val HandlePillLong = 36.dp
     val HandlePillShort = 4.dp
+
+    /** Outline of the auto-hide strip and other hairlines. */
+    val Hairline = 1.dp
+
+    /** Gap between the strip's outline and its handle (the handle sits 5dp inside the strip, past the 1dp outline). */
+    val StripHandleInset = 6.dp
+
+    /** Watch later tools: height of the Sort / Genre pills, their icons, horizontal padding and icon gap. */
+    val ToolChipHeight = 36.dp
+    val ToolIcon = 18.dp
+    val ToolChipPaddingHorizontal = 14.dp
+    val ToolChipGap = 6.dp
+
+    /** Count badge on the Genre chip. */
+    val CountBadgePaddingHorizontal = 6.dp
+    val CountBadgePaddingVertical = 1.dp
+
+    /** Radio dot in the sort menu: outer ring (with its stroke) and inner dot. */
+    val RadioOuter = 20.dp
+    val RadioInner = 10.dp
+    val RadioStroke = 2.dp
+
+    /** Icon circle and glyph of the "No titles match" state. */
+    val EmptyStateCircle = 72.dp
+    val EmptyStateGlyph = 36.dp
 
     /** How far the hint pill floats above the bottom edge, clear of the handle. */
     val HintPillLift = 36.dp

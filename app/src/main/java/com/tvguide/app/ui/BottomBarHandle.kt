@@ -5,7 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -31,7 +34,7 @@ private val RevealDragDistance = 24.dp
 private val ZoneLength = 160.dp
 
 /** Thickness of the handle zone, measured from the edge. */
-private val ZoneThickness = 28.dp
+private val ZoneThickness = BottomBarVisibility.TOUCH_ZONE_DP.dp
 
 /**
  * The small handle that shows where the auto-hidden bottom bar (or rail, when [vertical]) is. Dragging about 24dp away
@@ -40,6 +43,7 @@ private val ZoneThickness = 28.dp
  */
 @Composable
 fun BottomBarHandle(vertical: Boolean, onReveal: () -> Unit, modifier: Modifier = Modifier) {
+    // The visible handle is drawn by [BottomBarStrip]; this is only the invisible touch zone on top of it.
     val latestReveal by rememberUpdatedState(onReveal)
     val dragDistancePx = with(LocalDensity.current) { RevealDragDistance.toPx() }
     val zone = if (vertical) Modifier.width(ZoneThickness).height(ZoneLength) else Modifier.width(ZoneLength).height(ZoneThickness)
@@ -70,9 +74,26 @@ fun BottomBarHandle(vertical: Boolean, onReveal: () -> Unit, modifier: Modifier 
         modifier.then(zone).then(dragModifier)
             .semantics { contentDescription = "Show navigation" }
             .clickable(role = Role.Button, onClick = onReveal),
-        contentAlignment = Alignment.Center,
-    ) {
-        val pill = if (vertical) Modifier.size(width = Sizes.HandlePillShort, height = Sizes.HandlePillLong) else Modifier.size(width = Sizes.HandlePillLong, height = Sizes.HandlePillShort)
-        Box(pill.clip(CircleShape).background(AppColors.OnMuted))
+    )
+}
+
+/**
+ * The solid strip that stands in for the auto-hidden bar. It is a real part of the layout (so the page ends above it)
+ * in the colour of the open bar: [BottomBarVisibility.STRIP_DP] high (or wide when [vertical], beside the rail), with
+ * a 1dp outline on the inner edge and the small 36x4dp handle. Touches are handled by [BottomBarHandle].
+ */
+@Composable
+fun BottomBarStrip(vertical: Boolean, modifier: Modifier = Modifier) {
+    val size = BottomBarVisibility.STRIP_DP.dp
+    val base = if (vertical) modifier.width(size).fillMaxHeight() else modifier.fillMaxWidth().height(size)
+    Box(base.background(AppColors.Surface)) {
+        if (vertical) {
+            Box(Modifier.align(Alignment.CenterEnd).width(Sizes.Hairline).fillMaxHeight().background(AppColors.Outline))
+            Box(Modifier.align(Alignment.CenterStart).padding(start = Sizes.StripHandleInset).size(width = Sizes.HandlePillShort, height = Sizes.HandlePillLong).clip(CircleShape).background(AppColors.OnMuted))
+        } else {
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(Sizes.Hairline).background(AppColors.Outline))
+            Box(Modifier.align(Alignment.TopCenter).padding(top = Sizes.StripHandleInset).size(width = Sizes.HandlePillLong, height = Sizes.HandlePillShort).clip(CircleShape).background(AppColors.OnMuted))
+        }
     }
 }
+

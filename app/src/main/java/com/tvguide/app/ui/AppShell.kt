@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -135,6 +137,9 @@ fun AppShell(
     val autoHide = rememberAutoHideState(autoHideBottomBar, stack.current, menuOpen = showMore)
     val barShown = BottomBarVisibility.isShown(autoHideBottomBar, stack.current, autoHide.reveal, autoHide.nowMillis)
     val handleShown = BottomBarVisibility.showsHandle(autoHideBottomBar, stack.current, autoHide.reveal, autoHide.nowMillis)
+    // Off Home with auto-hide on, a solid strip ALWAYS keeps its place in the layout (hidden or revealed), so the page
+    // never resizes; a revealed bar is drawn over the strip and the page instead of pushing them.
+    val stripShown = BottomBarVisibility.reservesStrip(autoHideBottomBar, stack.current, autoHide.reveal, autoHide.nowMillis)
 
     val saveableStateHolder = rememberSaveableStateHolder()
     // A screen that left the stack for good forgets its saved state (scroll position, expanded text), so it starts
@@ -183,20 +188,14 @@ fun AppShell(
                     snackbarHost = snackbarHost,
                     bottomBar = {
                         if (!layout.useNavRail) {
-                            this@Column.AnimatedVisibility(
-                                visible = barShown,
-                                enter = slideInVertically(tween(Motion.STATE_CHANGE)) { it },
-                                exit = slideOutVertically(tween(Motion.STATE_CHANGE)) { it },
-                            ) {
-                                NavigationBar(
-                                    Modifier.heightIn(min = Sizes.ListRowMinHeight).onAnyTouch(autoHide::onBarTouched),
-                                    containerColor = AppColors.Surface,
-                                ) {
-                                    NavItem(selected == TopLevelItem.HOME, "Home", Icons.Filled.Home, goHome)
-                                    NavItem(selected == TopLevelItem.LIKED, "Liked", Icons.Filled.ThumbUp, goLiked)
-                                    NavItem(selected == TopLevelItem.WATCH_LATER, "Watch later", BookmarkFilled, goWatchLater)
-                                    NavItem(selected == TopLevelItem.MORE, "More", MoreIcon, openMore)
+                            if (stripShown) {
+                                // Strip colour continues under the system navigation bar, like the open bar does.
+                                Column(Modifier.background(AppColors.Surface)) {
+                                    BottomBarStrip(vertical = false)
+                                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                                 }
+                            } else {
+                                PhoneNavigationBar(selected, autoHide::onBarTouched, goHome, goLiked, goWatchLater, openMore)
                             }
                         }
                     },
@@ -209,20 +208,9 @@ fun AppShell(
                         bottom = padding.calculateBottomPadding(),
                     )
                     Row(Modifier.fillMaxSize().padding(contentPadding)) {
-                        if (layout.useNavRail) {
-                            this@Row.AnimatedVisibility(
-                                visible = barShown,
-                                enter = slideInHorizontally(tween(Motion.STATE_CHANGE)) { -it },
-                                exit = slideOutHorizontally(tween(Motion.STATE_CHANGE)) { -it },
-                            ) {
-                                NavigationRail(Modifier.onAnyTouch(autoHide::onBarTouched), containerColor = AppColors.Surface) {
-                                    RailItem(selected == TopLevelItem.HOME, "Home", Icons.Filled.Home, goHome)
-                                    RailItem(selected == TopLevelItem.LIKED, "Liked", Icons.Filled.ThumbUp, goLiked)
-                                    RailItem(selected == TopLevelItem.WATCH_LATER, "Watch later", BookmarkFilled, goWatchLater)
-                                    Spacer(Modifier.weight(1f)) // More sits at the bottom of the rail
-                                    RailItem(selected == TopLevelItem.MORE, "More", MoreIcon, openMore)
-                                }
-                            }
+                        if (layout.useNavRail && stripShown) BottomBarStrip(vertical = true)
+                        if (layout.useNavRail && !stripShown) {
+                            SideNavigationRail(selected, autoHide::onBarTouched, goHome, goLiked, goWatchLater, openMore)
                         }
                         // Each screen keeps its own remembered state (scroll positions) while another screen is on top,
                         // so Back returns to exactly where the user was. A tap outside the bar or scrolling down hides a
@@ -233,6 +221,26 @@ fun AppShell(
                                 .pointerInput(Unit) { detectPressesWithoutConsuming(autoHide::onOutsideTap) },
                         ) {
                             saveableStateHolder.SaveableStateProvider(key = stack.current.toString()) { content(stack.current) }
+                        }
+                    }
+                }
+                // The revealed bar (or rail) slides in OVER the strip and the page.
+                if (stripShown) {
+                    Box(Modifier.fillMaxSize()) {
+                        if (layout.useNavRail) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = barShown,
+                                modifier = Modifier.align(Alignment.CenterStart),
+                                enter = slideInHorizontally(tween(Motion.STATE_CHANGE)) { -it },
+                                exit = slideOutHorizontally(tween(Motion.STATE_CHANGE)) { -it },
+                            ) { SideNavigationRail(selected, autoHide::onBarTouched, goHome, goLiked, goWatchLater, openMore) }
+                        } else {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = barShown,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                                enter = slideInVertically(tween(Motion.STATE_CHANGE)) { it },
+                                exit = slideOutVertically(tween(Motion.STATE_CHANGE)) { it },
+                            ) { PhoneNavigationBar(selected, autoHide::onBarTouched, goHome, goLiked, goWatchLater, openMore) }
                         }
                     }
                 }
@@ -272,6 +280,43 @@ fun AppShell(
                 }
             }
         }
+    }
+}
+
+/** The bottom navigation bar of phones (in the layout on Home or without auto-hide; an overlay when revealed). */
+@Composable
+private fun PhoneNavigationBar(
+    selected: TopLevelItem,
+    onTouched: () -> Unit,
+    goHome: () -> Unit,
+    goLiked: () -> Unit,
+    goWatchLater: () -> Unit,
+    openMore: () -> Unit,
+) {
+    NavigationBar(Modifier.heightIn(min = Sizes.ListRowMinHeight).onAnyTouch(onTouched), containerColor = AppColors.Surface) {
+        NavItem(selected == TopLevelItem.HOME, "Home", Icons.Filled.Home, goHome)
+        NavItem(selected == TopLevelItem.LIKED, "Liked", Icons.Filled.ThumbUp, goLiked)
+        NavItem(selected == TopLevelItem.WATCH_LATER, "Watch later", BookmarkFilled, goWatchLater)
+        NavItem(selected == TopLevelItem.MORE, "More", MoreIcon, openMore)
+    }
+}
+
+/** The navigation rail of tablets and landscape (More sits at the bottom). */
+@Composable
+private fun SideNavigationRail(
+    selected: TopLevelItem,
+    onTouched: () -> Unit,
+    goHome: () -> Unit,
+    goLiked: () -> Unit,
+    goWatchLater: () -> Unit,
+    openMore: () -> Unit,
+) {
+    NavigationRail(Modifier.onAnyTouch(onTouched), containerColor = AppColors.Surface) {
+        RailItem(selected == TopLevelItem.HOME, "Home", Icons.Filled.Home, goHome)
+        RailItem(selected == TopLevelItem.LIKED, "Liked", Icons.Filled.ThumbUp, goLiked)
+        RailItem(selected == TopLevelItem.WATCH_LATER, "Watch later", BookmarkFilled, goWatchLater)
+        Spacer(Modifier.weight(1f))
+        RailItem(selected == TopLevelItem.MORE, "More", MoreIcon, openMore)
     }
 }
 

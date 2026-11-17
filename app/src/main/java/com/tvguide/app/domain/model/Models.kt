@@ -39,6 +39,8 @@ data class Title(
     val country: String? = null,
     /** Spoken language as text, e.g. "English" (TVmaze); null when unknown. Used by the English-only rule. */
     val language: String? = null,
+    /** Film length, or the average episode length of a show, in minutes; null until it has been fetched. */
+    val runtimeMinutes: Int? = null,
 )
 
 /** One episode of a show. [airdate] is null when the date is not known yet; [name] when TVmaze has none. */
