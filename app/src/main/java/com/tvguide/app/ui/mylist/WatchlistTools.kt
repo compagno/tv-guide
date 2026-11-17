@@ -44,6 +44,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.tracking.TrackingList
@@ -223,8 +226,14 @@ internal fun SummaryLine(state: MyListUiState) {
     }
     val showNote = field != null && state.missingValueCount > 0 && state.entries.isNotEmpty()
     val note = if (showNote) " - ${state.missingValueCount} without $field, listed last" else ""
+    // The first number (shown count, or the total) is bold, as in the design.
+    val firstNumber = Regex("[0-9]+").find(line)
+    val text = buildAnnotatedString {
+        append(line + note)
+        firstNumber?.let { addStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = AppColors.OnBackground), it.range.first, it.range.last + 1) }
+    }
     Text(
-        line + note,
+        text,
         style = MaterialTheme.typography.labelMedium, color = AppColors.OnMuted,
         modifier = Modifier.fillMaxWidth().padding(horizontal = layout.gutter).padding(bottom = Spacing.Sm),
     )
