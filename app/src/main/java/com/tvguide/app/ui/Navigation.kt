@@ -33,6 +33,9 @@ sealed interface AppDestination {
     /** The Collections page, opened from the More item. */
     data object Collections : AppDestination
 
+    /** The Release calendar page, opened from the More item. */
+    data object ReleaseCalendar : AppDestination
+
     /** One collection's page; [collectionId] is the id of the collection. */
     data class CollectionDetail(val collectionId: Long) : AppDestination
     data object SeeAllTop : AppDestination
@@ -69,7 +72,7 @@ enum class TopLevelItem {
             AppDestination.Home -> HOME
             AppDestination.Liked -> LIKED
             AppDestination.WatchLater -> WATCH_LATER
-            AppDestination.ExportImport, AppDestination.Disliked, AppDestination.Collections, is AppDestination.CollectionDetail,
+            AppDestination.ExportImport, AppDestination.Disliked, AppDestination.Collections, is AppDestination.CollectionDetail, AppDestination.ReleaseCalendar,
             AppDestination.Settings, AppDestination.Appearance, AppDestination.Colours -> MORE
             else -> null
         }
@@ -167,6 +170,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             AppDestination.Disliked -> "disliked"
             AppDestination.ExportImport -> "export_import"
             AppDestination.Collections -> "collections"
+            AppDestination.ReleaseCalendar -> "release_calendar"
             AppDestination.Settings -> "settings"
             AppDestination.Appearance -> "appearance"
             AppDestination.Colours -> "colours"
@@ -185,6 +189,7 @@ data class NavigationStack(val entries: List<AppDestination> = listOf(AppDestina
             this == "disliked" -> AppDestination.Disliked
             this == "export_import" -> AppDestination.ExportImport
             this == "collections" -> AppDestination.Collections
+            this == "release_calendar" -> AppDestination.ReleaseCalendar
             this == "settings" -> AppDestination.Settings
             this == "appearance" -> AppDestination.Appearance
             this == "colours" -> AppDestination.Colours

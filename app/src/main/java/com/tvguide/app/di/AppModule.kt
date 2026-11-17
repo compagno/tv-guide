@@ -58,6 +58,8 @@ import com.tvguide.app.domain.detail.TitleDetailsRepository
 import com.tvguide.app.domain.episodes.EpisodeInfoProvider
 import com.tvguide.app.domain.episodes.EpisodeSource
 import com.tvguide.app.domain.episodes.WatchedEpisodes
+import com.tvguide.app.domain.calendar.CalendarSourceReader
+import com.tvguide.app.domain.calendar.SavedCalendarSources
 import com.tvguide.app.domain.exchange.ExportFileWriter
 import com.tvguide.app.domain.exchange.LastExportStore
 import com.tvguide.app.domain.exchange.ListsExporter
@@ -185,6 +187,10 @@ object AppModule {
 
     @Provides @Singleton
     fun lastExportStore(dataStore: DataStore<Preferences>): LastExportStore = DataStoreLastExportStore(dataStore)
+
+    @Provides @Singleton
+    fun calendarSources(taste: TasteRepository, scanner: TitleScanner, db: AppDatabase): CalendarSourceReader =
+        SavedCalendarSources(taste, scanner, RoomTitleDetailsStore(db.titleDetailsDao()))
 
     @Provides @Singleton
     fun exportFileWriter(@ApplicationContext context: Context): ExportFileWriter = CacheExportFileWriter(context)

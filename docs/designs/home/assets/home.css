@@ -36,8 +36,8 @@ body{background:#05060A;color:var(--on-bg);font-family:var(--font);min-height:10
 
 /* ---------- top bar ---------- */
 .topbar{position:sticky;top:0;z-index:4;padding:var(--s3) var(--s4) var(--s2);background:linear-gradient(var(--bg) 75%,transparent);display:grid;gap:var(--s3);grid-template-columns:1fr auto}
-.brand{font-weight:800;font-size:20px;letter-spacing:.5px}
-.brand b{color:var(--accent)}
+.brand{font-weight:800;font-size:20px;letter-spacing:.5px;color:var(--accent)} /* one solid colour: theme accent (owner-delegated 2026-11-17) */
+.brand b{color:inherit}
 .seg{display:inline-flex;background:var(--surface-2);border-radius:var(--r-pill);padding:3px;position:relative;justify-self:end}
 .seg button{white-space:nowrap;position:relative;z-index:1;border:0;background:none;color:var(--on-muted);font:600 13px var(--font);padding:7px 14px;border-radius:var(--r-pill);cursor:pointer;transition:color var(--dur)}
 .seg button.on{color:var(--on-accent)}

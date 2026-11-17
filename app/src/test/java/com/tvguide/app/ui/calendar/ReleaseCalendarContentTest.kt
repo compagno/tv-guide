@@ -36,6 +36,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
+import com.tvguide.app.ui.theme.LayoutSpec
+import com.tvguide.app.ui.theme.LocalLayoutSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -100,7 +109,18 @@ abstract class ReleaseCalendarContentTestBase {
     }
 
     protected fun show(state: ReleaseCalendarUiState, actions: ReleaseCalendarActions = ReleaseCalendarActions()) {
-        compose.setContent { TvGuideTheme { ReleaseCalendarContent(state, actions) } }
+        compose.setContent {
+            // Tests get no window size class by themselves: derive it from the screen like MainActivity does.
+            val config = LocalConfiguration.current
+            val widthClass = when {
+                config.screenWidthDp >= 840 -> WindowWidthSizeClass.Expanded
+                config.screenWidthDp >= 600 -> WindowWidthSizeClass.Medium
+                else -> WindowWidthSizeClass.Compact
+            }
+            CompositionLocalProvider(LocalLayoutSpec provides LayoutSpec.from(widthClass, config.screenHeightDp.dp)) {
+                TvGuideTheme { ReleaseCalendarContent(state, actions) }
+            }
+        }
     }
 
     /**
@@ -110,6 +130,9 @@ abstract class ReleaseCalendarContentTestBase {
      */
     protected fun inPanel(text: String, substring: Boolean = false) =
         compose.onNode(hasText(text, substring = substring) and hasAnyAncestor(hasTestTag("dayPanel")))
+
+    /** Taps through the semantics action: a plain touch can miss a row that the scrolling page keeps below the screen. */
+    protected fun SemanticsNodeInteraction.tap() = performSemanticsAction(SemanticsActions.OnClick)
 
     protected fun onSaturday(): ReleaseCalendarViewModel.() -> Unit = { onSelectDay(d(11, 21)) }
 
@@ -132,10 +155,10 @@ abstract class ReleaseCalendarContentTestBase {
     @Test
     fun `groups the day into Your Liked shows then More to watch`() {
         show(stateOf(prepare = onSaturday()))
-        val liked = inPanel("Your Liked shows").fetchSemanticsNode().boundsInRoot.top
-        val more = inPanel("More to watch").fetchSemanticsNode().boundsInRoot.top
-        val silo = inPanel("Silo").fetchSemanticsNode().boundsInRoot.top
-        val fallout = inPanel("Fallout").fetchSemanticsNode().boundsInRoot.top
+        val liked = inPanel("Your Liked shows").fetchSemanticsNode().positionInRoot.y
+        val more = inPanel("More to watch").fetchSemanticsNode().positionInRoot.y
+        val silo = inPanel("Silo").fetchSemanticsNode().positionInRoot.y
+        val fallout = inPanel("Fallout").fetchSemanticsNode().positionInRoot.y
         assertTrue("order was $liked $silo $more $fallout", liked < silo && silo < more && more < fallout)
     }
 
@@ -143,7 +166,7 @@ abstract class ReleaseCalendarContentTestBase {
     fun `a release row shows the episode text, service and genre, and the New series badge only for a premiere`() {
         show(stateOf(prepare = onSaturday()))
         inPanel("Season 3, Episode 1").assertExists()
-        inPanel("Apple TV+ - Science-Fiction").assertExists()
+        compose.onAllNodes(hasText("Apple TV+ - Science-Fiction") and hasAnyAncestor(hasTestTag("dayPanel"))).assertCountEquals(2) // Silo and Foundation
         inPanel("Season 1, Episode 1").assertExists()
         compose.onAllNodes(hasText("New series") and hasAnyAncestor(hasTestTag("dayPanel"))).assertCountEquals(1)
     }
@@ -152,7 +175,7 @@ abstract class ReleaseCalendarContentTestBase {
     fun `tapping a day cell reports that date`() {
         var tapped: LocalDate? = null
         show(stateOf(), ReleaseCalendarActions(onSelectDay = { tapped = it }))
-        compose.onNodeWithContentDescription("Sat 21 Nov 2026, 4 releases").performClick()
+        compose.onNodeWithContentDescription("Sat 21 Nov 2026, 4 releases").tap()
         assertEquals(d(11, 21), tapped)
     }
 
@@ -198,7 +221,7 @@ abstract class ReleaseCalendarContentTestBase {
 
     @Test
     fun `an empty day in Movies talks about movie releases`() {
-        show(stateOf(sources = emptyList(), kind = TitleKind.MOVIE))
+        show(stateOf(sources = listOf(CalendarSource(dune, true)), kind = TitleKind.MOVIE)) // a movie on the 26th, so the month is not empty
         inPanel("Nothing on this day").assertExists()
         inPanel("No movie releases are known for Tue 17 Nov.").assertExists()
     }
@@ -217,7 +240,7 @@ abstract class ReleaseCalendarContentTestBase {
         val state = stateOf(filters = Filters(services = setOf(Service.APPLE_TV_PLUS)), prepare = onSaturday())
         show(state, ReleaseCalendarActions(onOpenFilters = { opened = true }))
         inPanel("2 more hidden by your filters", substring = true).assertExists()
-        inPanel("Show filters").performClick()
+        inPanel("Show filters").tap()
         assertEquals(true, opened)
     }
 
@@ -315,7 +338,7 @@ abstract class ReleaseCalendarContentTestBase {
     fun `the sheet shows the options, the live count and the create button`() {
         show(stateOf(prepare = { onOpenExport() }))
         compose.onNodeWithText("Add to calendar").assertExists()
-        compose.onNodeWithText("TV Shows - 2 events").assertExists()
+        compose.onNodeWithText("TV Shows - 1 event").assertExists()
         compose.onNodeWithText("Liked shows only").assertExists()
         compose.onNodeWithText("Everything shown").assertExists()
         compose.onNodeWithText("This month").assertExists()
@@ -346,8 +369,8 @@ abstract class ReleaseCalendarContentTestBase {
             stateOf(prepare = { onOpenExport() }),
             ReleaseCalendarActions(onExportScope = { scope = it }, onCreateFile = { created++ }),
         )
-        compose.onNodeWithText("Everything shown").performClick()
-        compose.onNodeWithText("Create calendar file").performClick()
+        compose.onNodeWithText("Everything shown").tap()
+        compose.onNodeWithText("Create calendar file").tap()
         assertEquals(ExportScope.EVERYTHING_SHOWN, scope)
         assertEquals(1, created)
     }

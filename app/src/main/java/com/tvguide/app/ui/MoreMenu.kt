@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.tvguide.app.ui.calendar.CalendarPlusIcon
 import com.tvguide.app.ui.collections.CollectionsIcon
 import com.tvguide.app.ui.exchange.IconTile
 import com.tvguide.app.ui.exchange.SwapIcon
@@ -64,6 +65,7 @@ fun MoreMenu(
     onOpenCollections: () -> Unit,
     onOpenExportImport: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenReleaseCalendar: () -> Unit = {},
 ) {
     if (asPopup) {
         val bottomGap = with(LocalDensity.current) { 12.dp.roundToPx() }
@@ -79,7 +81,7 @@ fun MoreMenu(
                 Modifier.width(300.dp).clip(shape).background(AppColors.Surface).border(BorderStroke(1.dp, AppColors.Outline), shape),
             ) {
                 MoreHeading(small = true)
-                Column(Modifier.padding(Spacing.Sm)) { MoreItems(dislikedCount, collectionCount, onOpenDisliked, onOpenCollections, onOpenExportImport, onOpenSettings) }
+                Column(Modifier.padding(Spacing.Sm)) { MoreItems(dislikedCount, collectionCount, onOpenDisliked, onOpenCollections, onOpenReleaseCalendar, onOpenExportImport, onOpenSettings) }
             }
         }
     } else {
@@ -90,7 +92,7 @@ fun MoreMenu(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
             MoreHeading(small = false)
-            Column(Modifier.navigationBarsPadding().padding(start = Spacing.Sm, end = Spacing.Sm, bottom = Spacing.Lg)) { MoreItems(dislikedCount, collectionCount, onOpenDisliked, onOpenCollections, onOpenExportImport, onOpenSettings) }
+            Column(Modifier.navigationBarsPadding().padding(start = Spacing.Sm, end = Spacing.Sm, bottom = Spacing.Lg)) { MoreItems(dislikedCount, collectionCount, onOpenDisliked, onOpenCollections, onOpenReleaseCalendar, onOpenExportImport, onOpenSettings) }
         }
     }
 }
@@ -114,6 +116,7 @@ private fun MoreItems(
     collectionCount: Int,
     onOpenDisliked: () -> Unit,
     onOpenCollections: () -> Unit,
+    onOpenReleaseCalendar: () -> Unit,
     onOpenExportImport: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -133,6 +136,7 @@ private fun MoreItems(
         subtitle = if (collectionCount == 0) "None yet" else if (collectionCount == 1) "1 collection" else "$collectionCount collections",
         icon = CollectionsIcon,
     )
+    MoreItem("Release calendar", onOpenReleaseCalendar, subtitle = "Month view of what is coming", icon = CalendarPlusIcon)
     MoreItem("Export and import", onOpenExportImport, subtitle = "Lists and collections")
     MoreItem("Settings", onOpenSettings, subtitle = "Data, alerts, appearance", icon = SettingsIcon)
 }

@@ -22,6 +22,7 @@ import com.tvguide.app.domain.tracking.TrackingList
 import com.tvguide.app.ui.cast.CastScreen
 import com.tvguide.app.ui.collections.CollectionDetailScreen
 import com.tvguide.app.ui.collections.CollectionsAppViewModel
+import com.tvguide.app.ui.calendar.ReleaseCalendarScreen
 import com.tvguide.app.ui.collections.CollectionsScreen
 import com.tvguide.app.ui.components.AppSnackbar
 import com.tvguide.app.ui.components.showBrief
@@ -192,6 +193,7 @@ fun TvGuideApp(
             )
             AppDestination.Appearance -> AppearanceScreen(onBack = goBack, onOpenColours = { show(stack.open(AppDestination.Colours)) })
             AppDestination.Colours -> ColoursScreen(onBack = goBack)
+            AppDestination.ReleaseCalendar -> ReleaseCalendarScreen(snackbarHost, onBack = goBack, onOpenTitle = ::openDetail)
             AppDestination.Collections -> CollectionsScreen(onOpenCollection = { id -> show(stack.open(AppDestination.CollectionDetail(id))) })
             is AppDestination.CollectionDetail -> CollectionDetailScreen(
                 collectionId = destination.collectionId,
