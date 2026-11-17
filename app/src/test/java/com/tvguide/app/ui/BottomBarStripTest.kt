@@ -5,16 +5,36 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Auto-hide: the hidden bar leaves a solid 16dp strip IN the layout (so pages end above it); the touch zone stays 48dp. */
+/** Auto-hide: the hidden bar leaves a solid 16dp strip IN the layout (so pages end above it); reveal touches count ONLY on the visible strip (owner request 2026-11-17). */
 class BottomBarStripTest {
     private val now = 10_000L
     private val hidden = BottomBarReveal()
     private val revealed = BottomBarReveal().reveal(now)
 
     @Test
-    fun `strip is 16dp and the touch zone 48dp`() {
+    fun `strip is 16dp`() {
         assertEquals(16, BottomBarVisibility.STRIP_DP)
-        assertEquals(48, BottomBarVisibility.TOUCH_ZONE_DP)
+    }
+
+    @Test
+    fun `a touch on the strip counts, measured from the screen edge`() {
+        assertTrue(BottomBarVisibility.hitsStrip(distanceFromEdgeDp = 0f))
+        assertTrue(BottomBarVisibility.hitsStrip(distanceFromEdgeDp = 8f))
+        assertTrue(BottomBarVisibility.hitsStrip(distanceFromEdgeDp = 15.9f))
+    }
+
+    @Test
+    fun `a touch just above or beside the strip does not count, so the page gets it`() {
+        assertFalse(BottomBarVisibility.hitsStrip(distanceFromEdgeDp = 16f))
+        assertFalse(BottomBarVisibility.hitsStrip(distanceFromEdgeDp = 16.1f))
+        assertFalse(BottomBarVisibility.hitsStrip(distanceFromEdgeDp = 40f))
+        assertFalse(BottomBarVisibility.hitsStrip(distanceFromEdgeDp = -0.1f))
+    }
+
+    @Test
+    fun `the old 48dp zone is gone, the hit area equals the visible strip`() {
+        val firstMissDp = (0..100).first { !BottomBarVisibility.hitsStrip(it.toFloat()) }
+        assertEquals(BottomBarVisibility.STRIP_DP, firstMissDp)
     }
 
     @Test
