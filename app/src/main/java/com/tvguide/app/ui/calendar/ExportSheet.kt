@@ -54,7 +54,7 @@ internal fun ExportSheet(state: ReleaseCalendarUiState, actions: ReleaseCalendar
     if (layout.useNavRail || layout.isShort) {
         Dialog(onDismissRequest = actions.onCloseExport) {
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(28.dp)).background(AppColors.Surface)
+                Modifier.fillMaxWidth().heightIn(max = CalendarStyle.CardMaxHeight).clip(RoundedCornerShape(CalendarStyle.SheetCorner)).background(AppColors.Surface)
                     .verticalScroll(rememberScrollState()).padding(Spacing.Lg),
             ) { ExportSheetBody(state, actions) }
         }
@@ -63,7 +63,7 @@ internal fun ExportSheet(state: ReleaseCalendarUiState, actions: ReleaseCalendar
             onDismissRequest = actions.onCloseExport,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = AppColors.Surface,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shape = RoundedCornerShape(topStart = CalendarStyle.SheetCorner, topEnd = CalendarStyle.SheetCorner),
         ) {
             Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.Lg).padding(bottom = Spacing.Lg)) {
                 ExportSheetBody(state, actions)
@@ -116,7 +116,7 @@ private fun GroupLabel(text: String) {
 @Composable
 private fun RadioOption(selected: Boolean, label: String, hint: String, onSelect: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).selectable(selected, role = Role.RadioButton, onClick = onSelect)
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(CalendarStyle.CellShape).selectable(selected, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
         verticalAlignment = Alignment.CenterVertically,
@@ -136,14 +136,14 @@ private fun RadioOption(selected: Boolean, label: String, hint: String, onSelect
 private fun InfoNote() {
     Text(
         InfoNoteText, style = MaterialTheme.typography.bodySmall, color = AppColors.OnBackground,
-        modifier = Modifier.padding(vertical = Spacing.Md).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        modifier = Modifier.padding(vertical = Spacing.Md).fillMaxWidth().clip(CalendarStyle.CellShape)
             .background(AppColors.SurfaceVariant).padding(horizontal = 12.dp, vertical = 10.dp),
     )
 }
 
 @Composable
 private fun CreateButton(enabled: Boolean, onClick: () -> Unit) {
-    val alpha = if (enabled) 1f else 0.45f
+    val alpha = if (enabled) 1f else CalendarStyle.DISABLED_ALPHA
     Box(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(PillShape).background(AppColors.Accent.copy(alpha = alpha))
             .then(if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.semantics(mergeDescendants = true) { disabled() }),

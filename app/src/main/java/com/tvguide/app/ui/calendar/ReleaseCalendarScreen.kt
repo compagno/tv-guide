@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -30,7 +31,7 @@ fun ReleaseCalendarScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val files = hiltViewModel<CalendarFileViewModel>()
+    val fileEvent by viewModel.fileEvent.collectAsStateWithLifecycle()
 
     fun addOne(release: Release) {
         val opened = startActivityOrFalse(context, CalendarInsertIntent.create(CalendarEventData.of(release)))
@@ -39,17 +40,18 @@ fun ReleaseCalendarScreen(
         }
     }
 
-    fun createFile() {
-        val text = viewModel.createCalendarFile() ?: return
-        viewModel.onCloseExport()
-        scope.launch {
-            val file = files.write(text)
-            val opened = startActivityOrFalse(
-                context,
-                Intent.createChooser(CalendarFileIntent.create(Uri.parse(file.location), file.fileName), file.fileName),
-            )
-            snackbarHost.showBrief(if (opened) "Calendar file ready" else "No calendar app found")
+    // The file is written by the ViewModel; the screen only opens the calendar app once it is ready.
+    LaunchedEffect(fileEvent) {
+        val event = fileEvent ?: return@LaunchedEffect
+        val message = when (event) {
+            is CalendarFileEvent.Ready -> {
+                val chooser = Intent.createChooser(CalendarFileIntent.create(Uri.parse(event.file.location), event.file.fileName), event.file.fileName)
+                if (startActivityOrFalse(context, chooser)) "Calendar file ready" else "No calendar app found"
+            }
+            CalendarFileEvent.Failed -> "Could not create the calendar file"
         }
+        viewModel.onFileEventHandled()
+        snackbarHost.showBrief(message)
     }
 
     ReleaseCalendarContent(
@@ -69,7 +71,7 @@ fun ReleaseCalendarScreen(
             onCloseExport = viewModel::onCloseExport,
             onExportScope = viewModel::onExportScope,
             onExportPeriod = viewModel::onExportPeriod,
-            onCreateFile = ::createFile,
+            onCreateFile = viewModel::onCreateFile,
         ),
         modifier = modifier,
     )

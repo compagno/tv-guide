@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -36,6 +37,7 @@ import com.tvguide.app.domain.calendar.ReleaseKind
 import com.tvguide.app.domain.calendar.ReleaseText
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.ui.components.PosterImage
+import com.tvguide.app.ui.components.SkeletonBlock
 import com.tvguide.app.ui.exchange.vectorIcon
 import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
@@ -46,7 +48,9 @@ import java.time.LocalDate
 /** Poster width in a release row: 56dp on phones, 64dp on wide screens (design). */
 private val PhonePosterWidth = 56.dp
 private val WidePosterWidth = 64.dp
-private val PosterShape = RoundedCornerShape(10.dp)
+
+/** Height of a grey placeholder row while the dates load (about one release row). */
+private val RowSkeletonHeight = 84.dp
 
 /** Calendar-plus: the "Add to calendar" icon (path built from the Material calendar with a plus). */
 internal val CalendarPlusIcon = vectorIcon(
@@ -77,7 +81,7 @@ private fun LoadingPanel() {
     val layout = LocalLayoutSpec.current
     Column(Modifier.padding(horizontal = layout.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
         repeat(2) {
-            com.tvguide.app.ui.components.SkeletonBlock(Modifier.fillMaxWidth().heightIn(min = 84.dp), RoundedCornerShape(16.dp))
+            SkeletonBlock(Modifier.fillMaxWidth().heightIn(min = RowSkeletonHeight), CalendarStyle.RowShape)
         }
     }
 }
@@ -133,7 +137,7 @@ private fun DayHeader(selected: LocalDate, today: LocalDate, total: Int) {
 }
 
 @Composable
-private fun GroupHeader(text: String, dotColor: androidx.compose.ui.graphics.Color) {
+private fun GroupHeader(text: String, dotColor: Color) {
     val layout = LocalLayoutSpec.current
     Row(
         Modifier.padding(horizontal = layout.gutter, vertical = Spacing.Sm),
@@ -157,7 +161,7 @@ private fun ReleaseRows(releases: List<Release>, today: LocalDate, actions: Rele
 @Composable
 private fun ReleaseRow(release: Release, today: LocalDate, actions: ReleaseCalendarActions) {
     val layout = LocalLayoutSpec.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = CalendarStyle.RowShape
     Row(
         Modifier.fillMaxWidth().clip(shape).background(AppColors.Surface).border(BorderStroke(1.dp, AppColors.Outline), shape)
             .clickable(role = Role.Button) { actions.onOpenTitle(release.title) }.padding(Spacing.Sm),
@@ -166,7 +170,7 @@ private fun ReleaseRow(release: Release, today: LocalDate, actions: ReleaseCalen
     ) {
         PosterImage(
             release.title,
-            Modifier.width(if (layout.isExpanded) WidePosterWidth else PhonePosterWidth).aspectRatio(2f / 3f).clip(PosterShape),
+            Modifier.width(if (layout.isExpanded) WidePosterWidth else PhonePosterWidth).aspectRatio(2f / 3f).clip(CalendarStyle.PosterShape),
             showScrim = false,
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -196,8 +200,8 @@ private fun KindBadge(kind: ReleaseKind) {
     }
     Text(
         label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), color = AppColors.OnBackground,
-        modifier = Modifier.clip(RoundedCornerShape(6.dp))
-            .background(if (kind == ReleaseKind.NEW_SERIES) AppColors.Accent.copy(alpha = 0.35f) else AppColors.SurfaceVariant)
+        modifier = Modifier.clip(CalendarStyle.ChipShape)
+            .background(if (kind == ReleaseKind.NEW_SERIES) AppColors.Accent.copy(alpha = CalendarStyle.NEW_SERIES_TINT) else AppColors.SurfaceVariant)
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }

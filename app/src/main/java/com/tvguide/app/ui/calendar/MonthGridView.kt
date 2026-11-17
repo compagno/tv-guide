@@ -46,7 +46,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 private const val DAYS_IN_WEEK = 7
-private val CellShape = RoundedCornerShape(12.dp)
+private val CellShape = CalendarStyle.CellShape
 private val CellGap = 3.dp
 private val DotSize = 7.dp
 
@@ -112,7 +112,7 @@ private fun WeekdayHeadings() {
 private fun DayCellView(cell: DayCell, today: LocalDate, onSelect: (LocalDate) -> Unit, modifier: Modifier) {
     val layout = LocalLayoutSpec.current
     val background by animateColorAsState(
-        if (cell.isSelected) AppColors.Accent.copy(alpha = 0.28f).compositeOver(AppColors.Surface) else AppColors.Surface,
+        if (cell.isSelected) AppColors.Accent.copy(alpha = CalendarStyle.SELECTED_DAY_TINT).compositeOver(AppColors.Surface) else AppColors.Surface,
         tween(Motion.STATE_CHANGE),
         label = "cellBackground",
     )
@@ -177,13 +177,10 @@ private fun CellDots(cell: DayCell) {
 @Composable
 private fun Dot(dot: MarkerDot) {
     Box(
-        Modifier.size(DotSize).clip(CircleShape).alpha(if (dot.isOut) OUT_ALPHA else 1f)
+        Modifier.size(DotSize).clip(CircleShape).alpha(if (dot.isOut) CalendarStyle.OUT_DOT_ALPHA else 1f)
             .background(if (dot.isLiked) AppColors.Accent else AppColors.AccentSecondary),
     )
 }
-
-/** Releases that are already out are drawn at half strength (design). */
-private const val OUT_ALPHA = 0.5f
 
 /** Two title chips and "+n more" (tablets). */
 @Composable
@@ -197,8 +194,8 @@ private fun CellChips(cell: DayCell) {
                 color = AppColors.OnBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().alpha(if (chip.isOut) 0.6f else 1f).clip(RoundedCornerShape(6.dp))
-                    .background(tint.copy(alpha = 0.24f)).padding(horizontal = 5.dp, vertical = 2.dp),
+                modifier = Modifier.fillMaxWidth().alpha(if (chip.isOut) CalendarStyle.OUT_CHIP_ALPHA else 1f).clip(CalendarStyle.ChipShape)
+                    .background(tint.copy(alpha = CalendarStyle.CHIP_TINT)).padding(horizontal = 5.dp, vertical = 2.dp),
             )
         }
         val more = cell.releaseCount - cell.chips.size

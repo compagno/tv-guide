@@ -82,15 +82,17 @@ object IcsWriter {
         val parts = mutableListOf<String>()
         val current = StringBuilder()
         var bytes = 0
-        for (char in line) {
-            val size = char.toString().toByteArray().size
+        // By code point, not by Char: an emoji is two Chars and must never be split between two lines.
+        for (codePoint in line.codePoints().toArray()) {
+            val text = String(Character.toChars(codePoint))
+            val size = text.toByteArray().size
             val limit = if (parts.isEmpty()) MAX_LINE_BYTES else MAX_LINE_BYTES - 1 // the leading space counts
             if (bytes + size > limit) {
                 parts += current.toString()
                 current.clear()
                 bytes = 0
             }
-            current.append(char)
+            current.append(text)
             bytes += size
         }
         parts += current.toString()

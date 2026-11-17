@@ -16,10 +16,14 @@ import com.tvguide.app.domain.calendar.IcsWriter
 import com.tvguide.app.domain.calendar.MonthGrid
 import com.tvguide.app.domain.calendar.Release
 import com.tvguide.app.domain.calendar.ReleaseCalendar
+import com.tvguide.app.domain.exchange.ExportFileWriter
+import com.tvguide.app.domain.exchange.ExportedFile
 import com.tvguide.app.domain.model.Filters
 import com.tvguide.app.domain.model.TitleKind
 import com.tvguide.app.domain.scan.NetworkStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,11 +32,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
@@ -40,6 +46,15 @@ import javax.inject.Inject
 
 /** A title name written inside a grid cell on wide screens. */
 data class CellChip(val name: String, val isLiked: Boolean, val isOut: Boolean)
+
+/** What happened to "Create calendar file". */
+sealed interface CalendarFileEvent {
+    /** The file is written; [file] is where a calendar app can read it. */
+    data class Ready(val file: ExportedFile) : CalendarFileEvent
+
+    /** The file could not be written. */
+    data object Failed : CalendarFileEvent
+}
 
 /** One day cell of the grid. [chips] are the first titles of the day (Liked first), used on wide screens instead of dots. */
 data class DayCell(
@@ -86,13 +101,25 @@ data class ReleaseCalendarUiState(
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class ReleaseCalendarViewModel @Inject constructor(
+class ReleaseCalendarViewModel internal constructor(
     private val preferences: UserPreferencesStore,
     private val reader: CalendarSourceReader,
+    private val fileWriter: ExportFileWriter,
     private val network: NetworkStatus,
     private val clock: Clock,
     private val savedState: SavedStateHandle,
+    private val computeDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
+    /** Used by Hilt. Reading the saved titles and building the releases runs on [Dispatchers.Default], not on the main thread. */
+    @Inject
+    constructor(
+        preferences: UserPreferencesStore,
+        reader: CalendarSourceReader,
+        fileWriter: ExportFileWriter,
+        network: NetworkStatus,
+        clock: Clock,
+        savedState: SavedStateHandle,
+    ) : this(preferences, reader, fileWriter, network, clock, savedState, Dispatchers.Default)
 
     /** The saved titles of [kind], or null while they are being read. */
     private data class Loaded(val kind: TitleKind, val sources: List<CalendarSource>?)
@@ -100,10 +127,29 @@ class ReleaseCalendarViewModel @Inject constructor(
     /** What the owner chose on screen: month, day and the export sheet. */
     private data class Navigation(val month: YearMonth, val selected: LocalDate, val export: ExportState)
 
-    /** The releases and settings that the screen state is built from. */
-    private data class Data(val prefs: UserPreferences, val loaded: Loaded)
+    /**
+     * The releases and settings that the screen state is built from, worked out ONCE per change of the saved data or the
+     * preferences (not on every tap): [all] before filters, [shown] after filters, [shownByDate] for the grid cells.
+     * [isReady] is false while the saved titles are still being read or belong to the other section.
+     */
+    private class Data(
+        val prefs: UserPreferences,
+        val isReady: Boolean,
+        val all: List<Release>,
+        val shown: List<Release>,
+        val shownByDate: Map<LocalDate, List<Release>>,
+        val monthsWithReleases: Set<YearMonth>,
+    )
 
     private val today: LocalDate get() = LocalDate.now(clock)
+
+    private val _fileEvent = MutableStateFlow<CalendarFileEvent?>(null)
+
+    /**
+     * Set when the .ics file was written (or failed). The screen opens the calendar app and then calls [onFileEventHandled].
+     * The file is written here, in the ViewModel, so a rotation in the middle does not cancel it.
+     */
+    val fileEvent: StateFlow<CalendarFileEvent?> = _fileEvent
 
     private val navigation = MutableStateFlow(restoreNavigation())
 
@@ -114,12 +160,22 @@ class ReleaseCalendarViewModel @Inject constructor(
         }
     }
 
-    private val data: StateFlow<Data?> = combine(preferences.preferences, loaded) { prefs, loaded -> Data(prefs, loaded) }
+    private val data: StateFlow<Data?> = combine(preferences.preferences, loaded) { prefs, loaded -> buildData(prefs, loaded) }
+        .flowOn(computeDispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** Everything the screen draws. */
     val uiState: StateFlow<ReleaseCalendarUiState> = combine(data, navigation) { data, navigation -> buildState(data, navigation) }
+        .flowOn(computeDispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), initialState())
+
+    private fun buildData(prefs: UserPreferences, loaded: Loaded): Data {
+        val sources = loaded.sources
+        if (sources == null || loaded.kind != prefs.kind) return Data(prefs, false, emptyList(), emptyList(), emptyMap(), emptySet())
+        val all = ReleaseCalendar.releases(sources, prefs.kind)
+        val shown = ReleaseCalendar.visible(all, prefs.filters)
+        return Data(prefs, true, all, shown, shown.groupBy { it.date }, all.map { YearMonth.from(it.date) }.toSet())
+    }
 
     private fun initialState(): ReleaseCalendarUiState {
         val nav = navigation.value
@@ -142,7 +198,7 @@ class ReleaseCalendarViewModel @Inject constructor(
     private fun buildState(data: Data?, nav: Navigation): ReleaseCalendarUiState {
         val today = today
         val canGoPrevious = ReleaseCalendar.canGoPrevious(nav.month, today)
-        if (data == null || data.loaded.sources == null || data.loaded.kind != data.prefs.kind) {
+        if (data == null || !data.isReady) {
             return initialState().copy(
                 kind = data?.prefs?.kind ?: preferences.lastKnownKind, filters = data?.prefs?.filters ?: Filters.NONE,
                 month = nav.month, selectedDate = nav.selected, isOffline = !network.isOnWifi(),
@@ -152,27 +208,30 @@ class ReleaseCalendarViewModel @Inject constructor(
         }
         val kind = data.prefs.kind
         val filters = data.prefs.filters
-        val all = ReleaseCalendar.releases(data.loaded.sources, kind)
-        val shown = ReleaseCalendar.visible(all, filters)
         return ReleaseCalendarUiState(
             kind = kind, filters = filters, month = nav.month, selectedDate = nav.selected, today = today,
             isLoading = false, isOffline = !network.isOnWifi(),
-            cells = MonthGrid.cells(nav.month).map { day -> day?.let { cellOf(it, shown, nav.selected, today) } },
-            dayReleases = ReleaseCalendar.onDay(shown, nav.selected),
-            hiddenOnSelectedDay = ReleaseCalendar.hiddenCount(all, filters, nav.selected),
-            monthIsEmpty = all.none { YearMonth.from(it.date) == nav.month }, // filters do not make a month "empty"
+            cells = MonthGrid.cells(nav.month).map { day -> day?.let { cellOf(it, data.shownByDate[it].orEmpty(), nav.selected, today) } },
+            dayReleases = ReleaseCalendar.onDay(data.shownByDate[nav.selected].orEmpty(), nav.selected),
+            hiddenOnSelectedDay = ReleaseCalendar.hiddenCount(data.all, filters, nav.selected),
+            monthIsEmpty = nav.month !in data.monthsWithReleases, // filters do not make a month "empty"
             canGoPrevious = canGoPrevious,
-            export = nav.export.copy(count = CalendarExport.count(all, nav.export.scope, nav.export.period, nav.month, today, filters)),
+            export = nav.export.copy(count = exportCount(data, nav, today)),
         )
     }
 
     private fun emptyCell(date: LocalDate, selected: LocalDate, today: LocalDate) =
         DayCell(date, DayMarkers(emptyList(), 0), isToday = date == today, isSelected = date == selected)
 
-    private fun cellOf(date: LocalDate, shown: List<Release>, selected: LocalDate, today: LocalDate): DayCell {
-        val ofDay = ReleaseCalendar.onDay(shown, date)
+    /** The live count is only needed while the sheet is open. */
+    private fun exportCount(data: Data, nav: Navigation, today: LocalDate): Int =
+        if (nav.export.isOpen) CalendarExport.count(data.all, nav.export.scope, nav.export.period, nav.month, today, data.prefs.filters) else 0
+
+    /** [releasesOfDay] are the shown releases of [date] only (grouped once per change, not searched for in every cell). */
+    private fun cellOf(date: LocalDate, releasesOfDay: List<Release>, selected: LocalDate, today: LocalDate): DayCell {
+        val ofDay = ReleaseCalendar.onDay(releasesOfDay, date)
         val chips = (ofDay.liked + ofDay.moreToWatch).take(MAX_CHIPS).map { CellChip(it.title.name, it.isLiked, it.isOut(today)) }
-        return DayCell(date, ReleaseCalendar.markers(shown, date, today), isToday = date == today, isSelected = date == selected, chips = chips)
+        return DayCell(date, ReleaseCalendar.markers(releasesOfDay, date, today), isToday = date == today, isSelected = date == selected, chips = chips)
     }
 
     private fun showMonth(month: YearMonth, selected: LocalDate = defaultDayOf(month)) {
@@ -204,11 +263,9 @@ class ReleaseCalendarViewModel @Inject constructor(
 
     /** Jumps to the next month that has releases and selects its first release day. Stays put when nothing later is known. */
     fun onGoToNextMonthWithReleases() {
-        val current = data.value ?: return
-        val sources = current.loaded.sources ?: return
-        val shown = ReleaseCalendar.visible(ReleaseCalendar.releases(sources, current.prefs.kind), current.prefs.filters)
-        val target = ReleaseCalendar.nextMonthWithReleases(shown, navigation.value.month) ?: return
-        val firstDay = shown.filter { YearMonth.from(it.date) == target }.minOf { it.date }
+        val current = data.value?.takeIf { it.isReady } ?: return
+        val target = ReleaseCalendar.nextMonthWithReleases(current.shown, navigation.value.month) ?: return
+        val firstDay = current.shown.filter { YearMonth.from(it.date) == target }.minOf { it.date }
         showMonth(target, firstDay)
     }
 
@@ -236,15 +293,33 @@ class ReleaseCalendarViewModel @Inject constructor(
 
     /** The .ics text for the chosen options, or null when there is nothing to add. */
     fun createCalendarFile(): String? {
-        val current = data.value ?: return null
-        val sources = current.loaded.sources ?: return null
+        val current = data.value?.takeIf { it.isReady } ?: return null
         val nav = navigation.value
-        val all = ReleaseCalendar.releases(sources, current.prefs.kind)
-        val chosen = CalendarExport.select(all, nav.export.scope, nav.export.period, nav.month, today, current.prefs.filters)
+        val chosen = CalendarExport.select(current.all, nav.export.scope, nav.export.period, nav.month, today, current.prefs.filters)
         return if (chosen.isEmpty()) null else IcsWriter.write(chosen, clock.instant())
     }
 
+    /** "Create calendar file": closes the sheet and writes the file; the result arrives in [fileEvent]. Nothing to add does nothing. */
+    fun onCreateFile() {
+        val text = createCalendarFile() ?: return
+        onCloseExport()
+        viewModelScope.launch {
+            _fileEvent.value = try {
+                CalendarFileEvent.Ready(fileWriter.write(FILE_NAME, text))
+            } catch (_: IOException) {
+                CalendarFileEvent.Failed
+            }
+        }
+    }
+
+    /** The screen has dealt with [fileEvent]. */
+    fun onFileEventHandled() {
+        _fileEvent.value = null
+    }
+
     companion object {
+        private const val FILE_NAME = "Nudge-releases.ics"
+
         /** SavedStateHandle keys. */
         const val KEY_MONTH = "calendar_month"
         const val KEY_SELECTED = "calendar_selected"

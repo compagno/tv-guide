@@ -97,6 +97,7 @@ import com.tvguide.app.domain.widget.WidgetRefreshWatcher
 import com.tvguide.app.domain.widget.WidgetRefreshingScanner
 import com.tvguide.app.domain.widget.WidgetUpdater
 import com.tvguide.app.util.RandomSource
+import com.tvguide.app.util.SystemZoneClock
 import com.tvguide.app.widget.GlanceWidgetUpdater
 import com.tvguide.app.work.WorkManagerAlertRescheduler
 import dagger.Module
@@ -134,7 +135,7 @@ object AppModule {
     )
     private const val RATE_LIMIT_WAIT_MILLIS = 1_000L
 
-    @Provides @Singleton fun clock(): Clock = Clock.systemDefaultZone()
+    @Provides @Singleton fun clock(): Clock = SystemZoneClock
 
     @Provides @Singleton fun randomSource(): RandomSource = RandomSource.Default
 

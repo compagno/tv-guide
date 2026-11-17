@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,14 +52,16 @@ import com.tvguide.app.ui.theme.AppColors
 import com.tvguide.app.ui.theme.LocalLayoutSpec
 import com.tvguide.app.ui.theme.PillShape
 import com.tvguide.app.ui.theme.Spacing
+import java.time.LocalDate
 
 /** Everything the screen can ask for. Every callback has a default so a test only names what it uses. */
 data class ReleaseCalendarActions(
     val onBack: () -> Unit = {},
     val onSelectKind: (TitleKind) -> Unit = {},
     val onSetFilters: (Filters) -> Unit = {},
+    /** Called when "Show filters" (under a day with hidden releases) opens the filter panel. */
     val onOpenFilters: () -> Unit = {},
-    val onSelectDay: (java.time.LocalDate) -> Unit = {},
+    val onSelectDay: (LocalDate) -> Unit = {},
     val onPreviousMonth: () -> Unit = {},
     val onNextMonth: () -> Unit = {},
     val onToday: () -> Unit = {},
@@ -85,6 +90,7 @@ fun ReleaseCalendarContent(state: ReleaseCalendarUiState, actions: ReleaseCalend
         actions.onOpenFilters()
     }
     BoxWithConstraints(modifier.fillMaxSize().background(AppColors.Background)) {
+        // Two panes whenever the window is wider than tall (a window size class would not tell phone landscape from a tablet portrait).
         val twoPanes = maxWidth > maxHeight
         Column(Modifier.fillMaxSize()) {
             CalendarTopBar(state, filtersOpen, { filtersOpen = !filtersOpen }, actions)
@@ -213,10 +219,11 @@ private fun MonthNavigation(state: ReleaseCalendarUiState, actions: ReleaseCalen
 }
 
 /** What the dot colours mean. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColourKey(kind: TitleKind) {
     val layout = LocalLayoutSpec.current
-    androidx.compose.foundation.layout.FlowRow(
+    FlowRow(
         Modifier.padding(horizontal = layout.gutter).padding(bottom = Spacing.Sm),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -227,7 +234,7 @@ private fun ColourKey(kind: TitleKind) {
 }
 
 @Composable
-private fun KeyItem(color: androidx.compose.ui.graphics.Color, label: String) {
+private fun KeyItem(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         Text(label, style = MaterialTheme.typography.labelSmall, color = AppColors.OnMuted)

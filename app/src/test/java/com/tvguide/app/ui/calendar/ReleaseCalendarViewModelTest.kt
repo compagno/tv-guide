@@ -12,6 +12,7 @@ import com.tvguide.app.testutil.FakeCalendarSourceReader
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeUserPreferencesStore
 import com.tvguide.app.testutil.MainDispatcherRule
+import com.tvguide.app.testutil.RecordingFileWriter
 import com.tvguide.app.testutil.MutableClock
 import com.tvguide.app.testutil.episodesOn
 import com.tvguide.app.testutil.movie
@@ -66,8 +67,9 @@ class ReleaseCalendarViewModelTest {
         reader: FakeCalendarSourceReader = reader(),
         network: FakeNetwork = FakeNetwork(),
         saved: SavedStateHandle = SavedStateHandle(),
+        writer: RecordingFileWriter = RecordingFileWriter(),
     ): ReleaseCalendarViewModel {
-        val viewModel = ReleaseCalendarViewModel(preferences, reader, network, clock, saved)
+        val viewModel = ReleaseCalendarViewModel(preferences, reader, writer, network, clock, saved, mainRule.dispatcher)
         backgroundScope.launch { viewModel.uiState.collect { } }
         advanceUntilIdle()
         return viewModel
@@ -378,6 +380,53 @@ class ReleaseCalendarViewModelTest {
         assertEquals(viewModel.state().export.count, text!!.lines().count { it.trim() == "BEGIN:VEVENT" })
         assertTrue(text.contains("SUMMARY:Silo - S1E1"))
         assertFalse(text.contains("Fallout")) // Liked only by default
+    }
+
+    @Test
+    fun `creating the file writes the calendar text through the writer and reports where it is`() = runTest {
+        val writer = RecordingFileWriter()
+        val viewModel = start(writer = writer)
+        viewModel.onOpenExport()
+        advanceUntilIdle()
+        viewModel.onCreateFile()
+        advanceUntilIdle()
+        val event = viewModel.fileEvent.value as CalendarFileEvent.Ready
+        assertEquals("Nudge-releases.ics", event.file.fileName)
+        assertEquals("Nudge-releases.ics", writer.written.single().first)
+        assertTrue(writer.written.single().second.contains("SUMMARY:Silo - S1E1"))
+        assertFalse(viewModel.state().export.isOpen)
+        viewModel.onFileEventHandled()
+        assertNull(viewModel.fileEvent.value)
+    }
+
+    @Test
+    fun `a writer that fails gives a Failed event and nothing else`() = runTest {
+        val writer = RecordingFileWriter().apply { failWith = java.io.IOException("disk full") }
+        val viewModel = start(writer = writer)
+        viewModel.onOpenExport()
+        advanceUntilIdle()
+        viewModel.onCreateFile()
+        advanceUntilIdle()
+        assertEquals(CalendarFileEvent.Failed, viewModel.fileEvent.value)
+    }
+
+    @Test
+    fun `creating a file with nothing to add writes nothing and keeps the sheet`() = runTest {
+        val writer = RecordingFileWriter()
+        val viewModel = start(writer = writer)
+        repeat(3) { viewModel.onNextMonth() } // February 2027
+        viewModel.onOpenExport()
+        advanceUntilIdle()
+        viewModel.onCreateFile()
+        advanceUntilIdle()
+        assertTrue(writer.written.isEmpty())
+        assertNull(viewModel.fileEvent.value)
+        assertTrue(viewModel.state().export.isOpen)
+    }
+
+    @Test
+    fun `the live count is not worked out while the sheet is closed`() = runTest {
+        assertEquals(0, start().state().export.count)
     }
 
     @Test

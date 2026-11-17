@@ -40,7 +40,7 @@ abstract class MoreMenuCollectionsTestBase {
             TvGuideTheme {
                 MoreMenu(
                     asPopup = asPopup, dislikedCount = dislikedCount, collectionCount = collectionCount, onDismiss = {},
-                    onOpenDisliked = {}, onOpenCollections = onOpenCollections, onOpenExportImport = onOpenExportImport, onOpenSettings = {},
+                    onOpenDisliked = {}, onOpenCollections = onOpenCollections, onOpenExportImport = onOpenExportImport, onOpenSettings = {}, onOpenReleaseCalendar = {},
                 )
             }
         }

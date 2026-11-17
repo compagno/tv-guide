@@ -65,7 +65,7 @@ fun MoreMenu(
     onOpenCollections: () -> Unit,
     onOpenExportImport: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenReleaseCalendar: () -> Unit = {},
+    onOpenReleaseCalendar: () -> Unit,
 ) {
     if (asPopup) {
         val bottomGap = with(LocalDensity.current) { 12.dp.roundToPx() }

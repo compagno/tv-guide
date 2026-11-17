@@ -96,6 +96,21 @@ class IcsWriterTest {
     }
 
     @Test
+    fun `folding never splits an emoji between two lines`() {
+        val emoji = title("emoji", "\uD83D\uDE00".repeat(60)) // 4 bytes each, so the 75 byte limit falls inside a character often
+        val text = IcsWriter.write(releases(CalendarSource(emoji, true, episodesOn(LocalDate.of(2026, 11, 21)))), stamp)
+        assertTrue(lines(text).none { hasLoneSurrogate(it) })
+        assertTrue(text.replace("\r\n ", "").contains("SUMMARY:" + "\uD83D\uDE00".repeat(60) + " - S1E1"))
+    }
+
+    private fun hasLoneSurrogate(line: String): Boolean =
+        line.indices.any { i ->
+            val c = line[i]
+            (Character.isHighSurrogate(c) && (i + 1 >= line.length || !Character.isLowSurrogate(line[i + 1]))) ||
+                (Character.isLowSurrogate(c) && (i == 0 || !Character.isHighSurrogate(line[i - 1])))
+        }
+
+    @Test
     fun `the file has no reminders`() {
         val text = IcsWriter.write(siloSeason3(), stamp)
         assertFalse(text.contains("VALARM"))

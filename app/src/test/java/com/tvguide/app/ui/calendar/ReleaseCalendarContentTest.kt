@@ -25,6 +25,7 @@ import com.tvguide.app.testutil.FakeCalendarSourceReader
 import com.tvguide.app.testutil.FakeNetwork
 import com.tvguide.app.testutil.FakeUserPreferencesStore
 import com.tvguide.app.testutil.MainDispatcherRule
+import com.tvguide.app.testutil.RecordingFileWriter
 import com.tvguide.app.testutil.MutableClock
 import com.tvguide.app.testutil.episodesOn
 import com.tvguide.app.testutil.movie
@@ -98,7 +99,7 @@ abstract class ReleaseCalendarContentTestBase {
         runTest {
             val reader = FakeCalendarSourceReader(mapOf(kind to sources), gate)
             val preferences = FakeUserPreferencesStore(UserPreferences(kind = kind, filters = filters))
-            val viewModel = ReleaseCalendarViewModel(preferences, reader, FakeNetwork(online), clock, SavedStateHandle())
+            val viewModel = ReleaseCalendarViewModel(preferences, reader, RecordingFileWriter(), FakeNetwork(online), clock, SavedStateHandle(), mainRule.dispatcher)
             backgroundScope.launch { viewModel.uiState.collect { } }
             advanceUntilIdle()
             viewModel.prepare()

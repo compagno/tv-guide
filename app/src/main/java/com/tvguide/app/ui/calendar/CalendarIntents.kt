@@ -26,7 +26,7 @@ object CalendarInsertIntent {
 object CalendarFileIntent {
     private const val MIME_TYPE = "text/calendar"
 
-    /** A view intent for the file at [location]; the receiving app may read it once. */
+    /** A view intent for the file at [location]; the receiving app gets read access to this one file. */
     fun create(location: Uri, fileName: String): Intent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(location, MIME_TYPE)
         clipData = ClipData.newRawUri(fileName, location) // lets the chosen app read the file
